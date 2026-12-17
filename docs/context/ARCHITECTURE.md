@@ -1,0 +1,232 @@
+# KOHRA: architecture reference
+
+Sources: (TD x.y) = `docs/TECHNICAL_DESIGN.md`, (PRD x.y) = `docs/PRD.md`, (BP x) = `docs/BUILD_PLAN.md`. Owners: **S** = Shreyas, **M** = Muhir (TD 3 ownership paragraph, BP 2). Region ap-south-1 for everything (ADR-11).
+
+## 1. The two paths
+
+### Fast path (beacon event to follower audio, p95 at most 2.0 s; budget 1,100 ms) (PRD 8, ADR-03, TD 2, TD 5, TD 9.3, TD 9.4)
+
+1. The beacon phone's detector emits HARD_BRAKE, STOPPED, CRASH or RESUMED through `engine.emit(event)` (M, TD 8.3 to 8.6, BP 2 interfaces).
+2. The messaging module stores the event in the IndexedDB outbox, then `@kohra/iot-client` publishes it with QoS 1 to `kohra/v1/evt/{gh5}`, where `gh5` is the phone's current tile; it is removed from the outbox on PUBACK (S, TD 12.4, FR-RES-04). Budget 200 ms (PRD 8).
+3. Mobile uplink to AWS IoT Core in Mumbai (300 ms budget) (PRD 8).
+4. IoT rule `kohra_evt_fast` (SQL on `kohra/v1/evt/+`) adds `sts` and republishes to `kohra/v1/hz/${topic(4)}` with QoS 1; it adds no device ID (S, TD 5). Budget 100 ms.
+5. IoT Core delivers to every phone subscribed to that tile's `hz` topic (downlink 300 ms budget). Each phone subscribes to `hz` and `state` for its tile and 8 neighbours: 18 filters in 3 SUBSCRIBE requests (FR-RLY-02, TD 5).
+6. The follower parses the message with the zod schema, inserts it into the hazard cache keyed by `hz`, or merges it into a known cluster (listed in `hzs`, or same way, direction and layer within 150 m) (S, TD 9.3, TD 12.2).
+7. Relevance on the follower's look-ahead path, the level from `levelOf`, and the warning distance (S, TD 9.3; path from M's `core/match`, TD 9.2). Budget 50 ms.
+8. The alert scheduler picks the highest level then the nearest place and plays tone, voice and beeps through the audio engine (S, TD 9.4, TD 12.5). Budget 150 ms (FR-ALR-09). The screen shows colour, number and word (M, FR-ALR-06).
+9. After audio starts the follower publishes an Ack to `$aws/rules/kohra_ack` (QoS 0) (S, FR-ALR-10, TD 5).
+
+### State path (merged places, queue tails, levels, clears; p95 at most 2.0 s) (NFR-01, ADR-06, TD 4 S2, TD 10)
+
+1. The same `evt` publish also matches IoT rule `kohra_evt_stream`, which adds `did = clientid()` and `sts` and puts the record on Kinesis `kohra-events` with partition key `${home}` (S, TD 5).
+2. Routine events reach the stream by Basic Ingest: QUEUE_JOIN, QUEUE_POS, HEARTBEAT, SOS_OK, SOS_HELP via `$aws/rules/kohra_evt_state`; acks via `$aws/rules/kohra_ack`; responder TEAM_ON and TEAM_OFF via `$aws/rules/kohra_revt` (adds only `sts`; also republishes to `hz`) (S, TD 5, ADR-05).
+3. The Hazard Service Lambda consumes the stream (batch 100, window 0, parallelisation 1, bisect on error, 2 retries, SQS dead-letter queue) (S, TD 4 S2).
+4. Per home tile in the batch: decode and validate (schema, time skew, STOPPED speed, matched road, stage flags); drop exact repeats of `(did, hz, seq, type, t)`; query that tile's active clusters; batch-get devices that start new hazards; rate-limit; apply events in `sts` order with `core/cluster`; recompute head, tail, `qlen`, `lvl`, `kind`, `expires` (S, TD 10.1 to 10.5).
+5. Write changed clusters with `ConditionExpression ver = :old` and changed devices (S, TD 7, TD 10.1).
+6. Publish the TileState retained to `kohra/v1/state/{home}`, waiting so at least 1 s separates publishes for the tile; publish ClusterChange to `kohra/v1/ops/clusters`; put domain events on `kohra-bus`; emit EventsIn, AlertLatencyMs and LeadTimeS (S, TD 10.1, TD 17.1).
+7. Phones subscribed to that `state` topic (and phones subscribing later, through the retained message) replace that tile's clusters if `seq` is newer, merge fast-path hazards listed in `hzs`, and re-measure distance to the tail (S, TD 12.2, FR-QUE-03).
+8. The Sweeper (every minute, 4 loops 15 s apart) queries `byExpiry`, marks expired clusters, republishes their tiles and emits ClusterEnded (S, TD 10.7).
+9. The Incident Service consumes domain events from `kohra-bus`, writes `kohra-incidents` and publishes IncidentChange to `kohra/v1/ops/incidents` for the console (M, TD 4 S4).
+
+## 2. Components and owners
+
+| Component | Job | Built with | Owner | Source |
+| --- | --- | --- | --- | --- |
+| `packages/core/contracts` | Topics, zod schemas, config defaults | TypeScript, zod | S drafts, both approve changes | TD 3, BP 1, BP 2 |
+| `packages/core/estimate` | Stillness test, mount calibration, speed filter | TypeScript | M | TD 3, TD 8.2 |
+| `packages/core/detect` | Stop state machine, hard brake, queue, heartbeat, resume, crash report | TypeScript | M | TD 3, TD 8.3 to 8.6 |
+| `packages/core/match` | Greedy matcher, look-ahead path, stop context | TypeScript, rbush | M | TD 3, TD 8.5, 9.1, 9.2 |
+| `packages/core/relevance` | Path test, distance window, alert scheduler rules | TypeScript | S | TD 3, TD 9.3, 9.4 |
+| `packages/core/severity` | `levelOf` | TypeScript | S | TD 3, TD 10.3 |
+| `packages/core/cluster` | Merging, head and tail, lifecycle, expiry | TypeScript | S | TD 3, TD 10.2 to 10.4 |
+| `packages/core/physics` | Stopping distance, safe speed | TypeScript | S | TD 3, TD 9.5, PRD 13 |
+| `packages/iot-client` | Cognito credentials, SigV4 URL, MQTT (browser and Node) | AWS SDK v3, `@smithy/signature-v4`, `@aws-crypto/sha256-js`, mqtt.js v5 | S | TD 3, TD 12.4 |
+| `packages/tiles-builder` | OpenStreetMap to road tiles (CLI) | Node | M | TD 3, TD 4 S6 |
+| `apps/drive` shell, screens, SOS, debug overlay, route replay, trace recorder | Driver web app UI and sensing adapters | React, Vite, vite-plugin-pwa, zustand | M | TD 3, TD 12 |
+| `apps/drive` messaging, hazard cache, alert scheduler, audio modules | Receive, decide, speak | TypeScript, Web Audio | S | TD 3, TD 12 |
+| `apps/console` | Responder Console | React, Vite, MapLibre, Amazon Location, TanStack Query, Amplify Auth | M | TD 3, TD 13.1 |
+| `apps/simulator` | IDM traffic, virtual devices, live and batch modes | Node CLI | S | TD 3, TD 13.2 |
+| `services/hazard` | Kinesis consumer (S2) | Lambda | S | TD 4 S2 |
+| `services/sweeper` | Scheduled expiry (S3) | Lambda, EventBridge Scheduler | S | TD 4 S3 |
+| `services/incident` | Incidents and console API (S4) | Lambda, EventBridge, API Gateway HTTP API | M | TD 4 S4 |
+| `services/visibility` | Visibility and time API (S5) | Lambda, API Gateway HTTP API, Scheduler | S | TD 4 S5 |
+| `services/iot-attach` | Attach console IoT policy to responders | Lambda | M | TD 3, TD 4 S1 |
+| `infra` | CDK app, one stack per service | AWS CDK v2 | S (Incident and Console stacks: M) | TD 3, TD 15.1 |
+| `stages` | `dev.json`, `demo.json` public values | JSON | S | TD 3, TD 12.6, BP 2 |
+| `audio` | Polly generation script; clips to `apps/drive/public/audio` | Node, Polly (build time) | S | TD 3, TD 15.4 |
+| `data` | `areas.json`, `test-areas.json`, `stop-overrides.json`, built tiles | JSON | M | TD 3, BP 2 |
+| `tools/fake-hazards`, `tools/sample-domain-events`, `tools/smoke`, `tools/create-responder` | Mocks, smoke test, admin script | Node | S | TD 3, BP 2 |
+| `tools/replay-report` | Run traces through the detector | Node | M | TD 3, BP 2 |
+
+### Services (TD 4)
+
+| ID | Service | Consumes | Produces | AWS resources | Owner |
+| --- | --- | --- | --- | --- | --- |
+| S1 | Identity and messaging | Phone, console, simulator connections | Republished hazards on `hz`; records on the stream | Cognito identity pool and user pool, IoT Core, 5 IoT rules, IAM roles | S |
+| S2 | Hazard Service | Kinesis, partitioned by home tile | Retained state, ops topic, domain events, metrics | Lambda, Kinesis, DynamoDB (`kohra-hazards`, `kohra-devices`) | S |
+| S3 | Sweeper | 1-minute schedule, checks every 15 s for 45 s | Same as S2 for expired clusters | Lambda, EventBridge Scheduler | S |
+| S4 | Incident Service | EventBridge domain events; HTTP calls from the console | `kohra-incidents`, `ops/incidents` | Lambda, HTTP API with Cognito JWT authorizer, DynamoDB | M |
+| S5 | Visibility Service | HTTP calls from phones; a schedule | Cached forecasts | Lambda, HTTP API, DynamoDB (`kohra-visibility`), Scheduler | S |
+| S6 | Road tiles | Overpass; stop overrides | `tiles/v1/{gh5}.json` | S3, CloudFront; builder runs on a laptop | M |
+| S7 | Metrics | Metrics from Lambdas | Dashboard and alarms | CloudWatch | S |
+
+## 3. MQTT topics (TD 5)
+
+| Topic | From → to | QoS | Retained | Payload | Owner of the producer |
+| --- | --- | --- | --- | --- | --- |
+| `kohra/v1/evt/{gh5}` | Phone, simulator → rules | 1 | No | Event: HARD_BRAKE, STOPPED, CRASH, RESUMED | M (detectors) via S (messaging) |
+| `$aws/rules/kohra_evt_state` | Phone, simulator → rule | 1 | No | Event: QUEUE_JOIN, QUEUE_POS, HEARTBEAT, SOS_OK, SOS_HELP (PASS_THROUGH in P1) | M via S |
+| `$aws/rules/kohra_ack` | Phone, simulator → rule | 0 | No | Ack | S |
+| `$aws/rules/kohra_revt` | Console (responders) → rule | 1 | No | ResponderEvent | M (console) |
+| `kohra/v1/hz/{gh5}` | Fast rule and responder rule → phones | 1 | No | Event or ResponderEvent plus `sts`, never a device ID | S (rules) |
+| `kohra/v1/state/{gh5}` | Hazard Service, Sweeper → phones, console | 1 | Yes | TileState of clusters whose home tile is `gh5` | S |
+| `kohra/v1/ops/clusters` | Hazard Service, Sweeper → console | 0 | No | ClusterChange | S |
+| `kohra/v1/ops/incidents` | Incident Service → console | 1 | No | IncidentChange | M |
+| `kohra/v1/sim/{runId}` | Simulator → console | 0 | No | SimFrame | S |
+| `kohra/v1/simctl` | Console (admins) → simulator | 1 | No | SimCommand | M (console) |
+
+Subscriptions: 18 per phone (TD 5); IoT allows 8 per SUBSCRIBE and 50 per connection (TD 18.2). Scale-out later: path tiles only, then road-class topics `hz/{gh5}/{hw|local}` (TD 18.4).
+
+## 4. IoT rules (TD 5, TD 4 S1)
+
+| Rule | Input | Adds | Actions | Owner |
+| --- | --- | --- | --- | --- |
+| `kohra_evt_fast` | `kohra/v1/evt/+` | `sts` | Republish to `kohra/v1/hz/${topic(4)}`; no device ID | S |
+| `kohra_evt_stream` | `kohra/v1/evt/+` | `did = clientid()`, `sts` | Kinesis `kohra-events`, partition key `${home}` | S |
+| `kohra_evt_state` | Basic Ingest | `did`, `sts` | Kinesis, partition key `${home}` | S |
+| `kohra_ack` | Basic Ingest | `did`, `sts` | Kinesis, partition key `${home}` | S |
+| `kohra_revt` | Basic Ingest, responders only | `sts` only (decided Q4, TD 5) | Republish to `kohra/v1/hz/${gh5}`; Kinesis, partition key `${home}` | S |
+
+Rule SQL version 2016-03-23; Basic Ingest needs `$aws/rules/<rule>` topic ARNs; the device ID only ever from `clientid()` (BP 4 S-04). P1 adds a quarantine `WHERE` clause on the fast rule (TD 5). Team markers are keyed by their `id`, so `kohra_revt` needs no device ID. Stage separation (decided Q44, TD 5 not yet updated): every topic carries the stage after `v1` (`kohra/v1/{stage}/evt/{gh5}`, `kohra/v1/{stage}/hz/{gh5}`, `kohra/v1/{stage}/state/{gh5}`, `kohra/v1/{stage}/ops/...`, `kohra/v1/{stage}/sim/...`, `kohra/v1/{stage}/simctl`) and every rule name ends in `_{stage}` with `-` written as `_` (`$aws/rules/kohra_evt_state_dev`); the tile is `topic(5)` in rule SQL. The tables above show the TD 5 names without the stage.
+
+## 5. Payloads (TD 5)
+
+- **Event**: `v, hz, seq, ref, home, type, t, gh5, pos{lat,lon,acc}, spd, spdBefore, hdg, road{way,dir,cls,layer,s,name}, prof, decel, flags{noMotion,noMount,gradual,fog,sim,test}, app`. Every event has every field; the zod schema is a discriminated union on `type` that enforces which may be null (TD 5 "Required fields by event type"):
+  - HARD_BRAKE (evt): `hz`, `seq` required; `ref` cluster ID or null; `road` required; `decel` required.
+  - STOPPED (evt): `hz`, `seq` required; `ref` cluster ID or null; `road` required; `spdBefore` ≥ 25 km/h (15 with `flags.test`), checked in Hazard validation.
+  - CRASH (evt): `hz`, `seq` required; `ref` cluster ID or null; `road` = current match, else last match within 30 s, else null; `flags.manual` true from the Report crash button (automatic P1 sends false).
+  - RESUMED (evt): `hz`, `seq`; `ref`; `road` may be null.
+  - HEARTBEAT (state rule): `hz`, `seq`; `ref`; `road` = the stop's road; `pos` = the stop point.
+  - SOS_OK, SOS_HELP (state rule): `hz` = the crash hazard, next `seq`; `ref`; `road` may be null.
+  - QUEUE_JOIN, QUEUE_POS (state rule): `hz`, `seq` null; `ref` required (cluster ID or a fast-path `hz`); `road` required.
+  - `ref` for a beacon: a known cluster whose head or tail lies within 150 m along the phone's look-ahead path (same way, direction, layer when off path), else null. `home` = the tile of the cluster `ref` names; for an `hz` ref, the tile that hazard was published on; else the phone's tile.
+  - Cloud adds `sts` (all rules) and `did` (stream, state and ack rules only, never `kohra_revt`).
+  - Doc lags (OPEN_QUESTIONS Q40, Q41): TD 8.4 still says "same way and direction" and TD 8.6 still writes `manual: true` at top level; TD 5 wins.
+- **Ack**: `v, ref, home, et, rx, play, src (fast|state|cache), dist, spd, vis, lvl, gh5`. Latency = `play - et` for `src = fast` only.
+- **TileState**: `v, gh5, seq, ts, clusters[{id, lvl, kind, state, road{way,dir,layer,cls}, head{lat,lon,way,dir,layer,s}, tail{lat,lon,way,dir,layer,s}, qlen, members, warned, hzs[], since, updated, expires}], cleared[]`.
+- **ResponderEvent**: `v, id, type (TEAM_ON|TEAM_OFF), t, gh5, home (= gh5), pos, road, note, until`.
+- **IncidentChange**: `v, id, kind (CRASH|PILEUP), status (UNCONFIRMED|CONFIRMED|CANCELLED|RESOLVED), pos, roadName, dir, clusterId, members, qlen, sos (NONE|PROMPTED|HELP|OK), updated`.
+- **ClusterChange**: a TileState cluster plus `gh5`.
+- **SimFrame**: `run, kohra, t, vehicles[{i, lat, lon, spd, equipped, status (DRIVING|ALERTED|STOPPED|CRASHED)}]`.
+- **SimCommand**: `cmd (start|stop|reset), scenario, adoption, seed`. SimFrame and SimCommand get `v: 1` (provisional, Q5).
+- **Head and tail** (TD 10.3, decided Q9): head = the live beacon with the largest `s` on the cluster's way (the way of the opening beacon); beacons on other ways (joined via `ref`) become head only when no live beacon is on the cluster's way, choosing the one nearest the previous head; no live beacon → the queue member nearest the previous head. Tail = the member farthest behind the head among those below 15 km/h heard within 60 s: same way by `s` (a member with larger `s` than the head is never tail), other ways by straight-line distance from the head; none → tail = head. `qlen` along the road when head and tail share a way, else straight-line. The cloud merges only on the same way or via `ref`; the phone's 150 m merge and `ref` use the look-ahead path (TD 9.3).
+- Every payload is versioned JSON validated by the same zod schema on both ends (TD 5); breaking changes ship as v2 topics alongside v1 (TD 5 Versioning).
+
+## 6. Domain events on EventBridge bus `kohra-bus` (TD 10.6, ADR-12)
+
+| Event | Emitted when (by the Hazard Service) | Consumer (Incident Service, M) |
+| --- | --- | --- |
+| ClusterOpened, ClusterEnded | A cluster is created; it clears or expires | Resolves linked incidents |
+| CrashReported | A CRASH beacon joins a cluster | Opens an UNCONFIRMED crash incident |
+| CrashConfirmed | SOS_HELP, or a second device joins a cluster holding a crash | Confirms |
+| CrashCancelled | SOS_OK | Cancels |
+| PileupForming | A fog cluster reaches 3 or more devices or a 300 m queue (once per cluster) | Opens a CONFIRMED pileup incident |
+
+Envelope (TD 10.6, decided Q2): source `kohra.hazard`, detail-type = the event name, detail `{ v: 1, clusterId, home, at }` plus:
+
+| Event | Extra detail fields |
+| --- | --- |
+| ClusterOpened | `kind, lvl, pos` (head), `road (way, dir, layer, cls, name), fog` |
+| ClusterEnded | `reason (CLEARED|EXPIRED)` |
+| CrashReported | `hz, pos, roadName, hdg` |
+| CrashConfirmed | `hz, reason (SOS_HELP|SECOND_DEVICE)` |
+| CrashCancelled | `hz` |
+| PileupForming | `pos` (head), `roadName, hdg, members, qlen` |
+
+No device ID anywhere. Detail schemas live in contracts; `tools/sample-domain-events` emits exactly these. Incident keys `I-{hz}` (crash) and `P-{clusterId}` (pileup).
+
+## 7. DynamoDB tables (TD 7), all on-demand with TTL
+
+| Table | Keys | Indexes | TTL | Writer | Owner |
+| --- | --- | --- | --- | --- | --- |
+| `kohra-hazards` | PK `TILE#{home}`; SK `CL#{clusterId}` or `META` | GSI `byExpiry`: PK `EXP#{yyyyMMddHHmm}`, SK `{home}#{clusterId}` | `expires` + 24 h | Hazard Service, Sweeper | S |
+| `kohra-devices` | PK `DEV#{did}` (`recentHz`) | None | 24 h after last write | Hazard Service | S |
+| `kohra-incidents` | PK `INC#{id}` with `I-{hz}` or `P-{clusterId}` | GSI `byStatus`: PK `STATUS#{status}`, SK `updated` | 90 days | Incident Service | M |
+| `kohra-visibility` | PK `CELL#{lat1}_{lon1}` | None | 30 minutes after fetch | Visibility Service | S |
+| `kohra-quarantine` (P1) | PK `did` | None | 24 h | Hazard Service | S (P1, not built) |
+
+Cluster items embed members (role BEACON, QUEUE or TEAM, keyed by device or marker id) and carry `ver` for optimistic concurrency; there is no event-ID table (TD 7, ADR-17).
+
+## 8. S3, tiles and phone storage (TD 7)
+
+- `kohra-tiles-{stage}`: `tiles/v1/{gh5}.json`, `tiles/v1/index.json` (M produces, S hosts).
+- `kohra-web-{stage}`: `/` driver app, `/console/` console (S hosts).
+- Phone Cache Storage: app shell, `audio/*`, tiles (LRU 200, 7 days). IndexedDB keys: `consent`, `language`, `profile`, `visibilitySetting`, `contacts`, `outbox`, `hazardCache`, `serverOffset`, `identityId`, `driveSession`, `traces`.
+
+## 9. HTTP paths, all through one CloudFront distribution (TD 6, TD 15.1)
+
+| Method and path | Caller | Auth | Backend | Owner |
+| --- | --- | --- | --- | --- |
+| `GET /tiles/v1/{gh5}.json` | Phone, simulator, console | None (static) | S3 tiles bucket; `max-age=604800`; 404 if missing | S (hosting), M (content) |
+| `GET /api/v1/visibility?lat=&lon=` | Phone | None, throttled 100 rps (burst 200) | Visibility HTTP API; cached 15 min on rounded coordinates | S |
+| `GET /api/v1/time` | Phone | None | Visibility HTTP API | S |
+| `POST /api/v1/iot/attach` | Console | Cognito JWT | Incident HTTP API (iot-attach) | M |
+| `GET /api/v1/clusters?bbox=` | Console | JWT (responders) | Incident HTTP API | M |
+| `GET /api/v1/incidents?status=&bbox=` | Console | JWT | Incident HTTP API | M |
+| `GET /api/v1/incidents/{id}` | Console | JWT | Incident HTTP API | M |
+| `GET /api/v1/metrics?window=15m` | Console | JWT | Incident HTTP API (CloudWatch GetMetricData) | M |
+| `POST /api/v1/incidents/{id}/ack`, `/notes`, `/resolve` | Console | JWT | P1 | M (P1) |
+| `POST /api/v1/privacy/delete` | Phone | IAM | P1 | M (P1) |
+| `/` and `/console/*` | Browsers | None | S3 web bucket; SPA fallback via a CloudFront function on app behaviours only; `index.html` and the service worker no-cache; hashed assets 1 year | S |
+
+Errors: RFC 7807 problem documents; 400, 401, 403, 404, 409, 429, 5xx (TD 6).
+
+## 10. CDK stacks (TD 15.1)
+
+| Stack | Resources | Owner |
+| --- | --- | --- |
+| Identity | User pool (groups responders, admins; email sign-in), identity pool (unauth drivers, auth responders), IAM roles, console IoT policy, simulator role (dev, demo) | S |
+| Messaging | Kinesis `kohra-events` (2 provisioned shards), the 5 IoT rules and their roles | S |
+| Hazard | `kohra-hazards`, `kohra-devices`, Hazard Lambda with Kinesis source and SQS DLQ, Sweeper Lambda and schedule, EventBridge bus `kohra-bus` | S |
+| Incident | `kohra-incidents`, EventBridge rules, incident Lambdas, HTTP API with JWT authorizer, iot-attach Lambda | M |
+| Visibility | `kohra-visibility`, visibility and time Lambdas, public HTTP API, refresh schedule | S |
+| Edge | Private S3 buckets (OAC), one CloudFront distribution with the behaviours in section 9. Each API behaviour is added only once `visibilityApiDomain` / `incidentApiDomain` is set in `stages/<stage>.json`; no lookups, no cross-stack references to Muhir's stacks (decided Q6). Default `*.cloudfront.net` domain; TLSv1.2_2021 with a custom domain is a launch item (decided Q18) | S (M supplies tiles and console build) |
+| Observability | Dashboard, alarms, alarm email topic, AWS Budgets | S |
+| Console | Amazon Location API key (map tiles only, restricted to the CloudFront domain) | M |
+| CI | GitHub OIDC provider and the deploy role | S |
+
+`cdk deploy <Stack> -c stage=<stage>` selects the stage (TD 15.2).
+
+## 11. Stages (TD 15.2)
+
+| Stage | Purpose | Deployed by |
+| --- | --- | --- |
+| `dev` | Shared integration; test areas and simulation on; stage suffix on every resource name | GitHub Actions on every merge to main |
+| `demo` | Gates, filming, judging; test areas and simulation on | Manual workflow from main |
+| `sbx-shreyas`, `sbx-muhir` | Optional personal sandboxes | Each owner from his laptop |
+
+`stages/<stage>.json` holds public values only: region, identity pool ID, IoT ATS endpoint, user pool and client IDs, web origin, test-area and simulation switches, and the Visibility and Incident API domains once deployed (TD 12.6, TD 15.1, BP 3 step 8). Key names (provisional, Q38): `stage, region, identityPoolId, iotEndpoint, userPoolId, userPoolClientId, webOrigin, testAreas, simulation, visibilityApiDomain, incidentApiDomain`; `local.json` adds `brokerUrl` for aedes.
+
+Logs and DLQ (decided Q17, TD 4 S2, TD 16.1, TD 17.2): logs never contain positions or event payloads; log retention 14 days; the Hazard DLQ holds only batch pointers, retention 1 day.
+
+## 12. IAM principals (TD 16.2, 16.3)
+
+| Principal | Allowed |
+| --- | --- |
+| Driver (Cognito unauthenticated role) | Connect as `client/${cognito-identity.amazonaws.com:sub}`; publish `kohra/v1/evt/*`, `$aws/rules/kohra_evt_state`, `$aws/rules/kohra_ack`; subscribe and receive `hz/*`, `state/*` |
+| Responder (authenticated role plus console IoT policy) | Connect as itself; publish `$aws/rules/kohra_revt`; subscribe and receive `hz`, `state`, `ops/*`, and `sim/*` on dev and demo |
+| Admin | Responder rights plus publish `kohra/v1/simctl` |
+| Simulator (IAM role, dev and demo) | Connect as `sim-*`; publish `evt/*`, `kohra_evt_state`, `kohra_ack`, `sim/*`; subscribe and receive `hz`, `state`, `simctl` |
+| Hazard Service and Sweeper | Read/write `kohra-hazards`, `kohra-devices`; publish `state/*` (retained, needs `iot:RetainPublish`) and `ops/clusters`; put events on `kohra-bus`; metrics |
+| Incident Service | Read/write `kohra-incidents`; read `kohra-hazards`; publish `ops/incidents`; `iot:AttachPolicy` (iot-attach only); CloudWatch GetMetricData |
+| Visibility Service | Read/write its table; outbound HTTPS to Open-Meteo |
+| IoT rule roles | Put records on `kohra-events`; republish to `hz/*` |
+| Muhir (IAM Identity Center, `KohraDeveloper`) | ReadOnlyAccess, `sts:AssumeRole` on `cdk-hnb659fds-*`, IoT test client rights, Logs Insights query rights |
+
+The console API checks `cognito:groups` in each Lambda (TD 16.3).
+
+## 13. CI/CD (TD 15.3)
+
+- Every push and PR: `pnpm install`, lint, type-check, unit and property tests, `cdk synth`, web apps built once they exist; the 3-seed simulator smoke joins when S-15 exists (BP 4 S-01, decided Q7). No AWS role on PR CI.
+- Merge to main: `cdk deploy --all -c stage=dev`, sync driver app, console and tiles to S3, invalidate CloudFront, run `tools/smoke` once S-04 exists (synthetic STOPPED on `hz` and the stream within 3 s; the `state` check joins with S-07). GitHub OIDC; the deploy role trusts only `repo:shreyasbs31/winter-hacks:ref:refs/heads/main` (decided Q8). TD 15.3 and TD 21 still list the simulator smoke and the `state` topic unconditionally (doc lag, Q42).
+- Deploy demo: manual workflow on main with `stage=demo`.

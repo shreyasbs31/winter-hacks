@@ -1,0 +1,39 @@
+name: deploy
+
+on:
+  workflow_call:
+    inputs:
+      stage:
+        required: true
+        type: string
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  deploy:
+    # Skipped until the KohraCi stack exists and its role ARN is set as a repository variable.
+    if: github.ref == 'refs/heads/main' && vars.KOHRA_DEPLOY_ROLE_ARN != ''
+    runs-on: ubuntu-latest
+    concurrency:
+      group: deploy-${{ inputs.stage }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.KOHRA_DEPLOY_ROLE_ARN }}
+          aws-region: ap-south-1
+      - name: cdk deploy --all
+        working-directory: infra
+        run: pnpm exec cdk deploy --all -c stage=${{ inputs.stage }} --require-approval never --no-notices --no-lookups
+      - name: Smoke test
+        if: hashFiles('tools/smoke/package.json') != ''
+        run: pnpm --filter @kohra/smoke run smoke --stage ${{ inputs.stage }}

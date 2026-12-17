@@ -1,0 +1,9 @@
+pnpm-lock.yaml
+cdk.out/
+coverage/
+dist/
+.turbo/
+.cursor/
+docs/
+AGENTS.md
+CLAUDE.md

@@ -1,0 +1,52 @@
+import { CfnOutput, Stack, type StackProps } from 'aws-cdk-lib';
+import * as iam from 'aws-cdk-lib/aws-iam';
+import type { Construct } from 'constructs';
+
+const GITHUB_OIDC_HOST = 'token.actions.githubusercontent.com';
+
+export interface CiStackProps extends StackProps {
+  /** `owner/name` of the only repository allowed to deploy. */
+  readonly repository: string;
+  /** The only branch allowed to deploy. */
+  readonly branch: string;
+}
+
+/**
+ * Account-level stack (TD 15.1 CI): the GitHub OIDC provider and the deploy role.
+ * One OIDC provider per issuer can exist in an account, so this stack is shared by all stages.
+ */
+export class CiStack extends Stack {
+  readonly deployRole: iam.Role;
+
+  constructor(scope: Construct, id: string, props: CiStackProps) {
+    super(scope, id, props);
+
+    const provider = new iam.OidcProviderNative(this, 'GitHubOidc', {
+      url: `https://${GITHUB_OIDC_HOST}`,
+      clientIds: ['sts.amazonaws.com'],
+    });
+
+    this.deployRole = new iam.Role(this, 'DeployRole', {
+      roleName: 'kohra-github-deploy',
+      description: `GitHub Actions deploys from ${props.repository} ${props.branch} only`,
+      assumedBy: new iam.WebIdentityPrincipal(provider.oidcProviderArn, {
+        StringEquals: {
+          [`${GITHUB_OIDC_HOST}:aud`]: 'sts.amazonaws.com',
+          [`${GITHUB_OIDC_HOST}:sub`]: `repo:${props.repository}:ref:refs/heads/${props.branch}`,
+        },
+      }),
+    });
+
+    // Deploys go through the CDK bootstrap roles; later briefs add S3 sync, invalidation and smoke rights.
+    this.deployRole.addToPolicy(
+      new iam.PolicyStatement({
+        actions: ['sts:AssumeRole'],
+        resources: [
+          `arn:${this.partition}:iam::${this.account}:role/cdk-hnb659fds-*-${this.account}-${this.region}`,
+        ],
+      }),
+    );
+
+    new CfnOutput(this, 'DeployRoleArn', { value: this.deployRole.roleArn });
+  }
+}

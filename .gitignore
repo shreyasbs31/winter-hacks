@@ -1,0 +1,13 @@
+node_modules/
+dist/
+coverage/
+.turbo/
+cdk.out/
+*.log
+.DS_Store
+
+# Secrets never enter the repo
+.env
+.env.*
+*.pem
+*.key

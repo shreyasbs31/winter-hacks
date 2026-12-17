@@ -1,0 +1,58 @@
+import { App } from 'aws-cdk-lib';
+import { Match, Template } from 'aws-cdk-lib/assertions';
+import { describe, expect, it } from 'vitest';
+import { buildApp } from '../lib/app';
+import { loadStage } from '../lib/stage';
+
+function ciTemplate(): Template {
+  return Template.fromStack(buildApp(new App(), loadStage('dev')).ci);
+}
+
+describe('CI stack', () => {
+  it('NFR-07 deploy role trusts only main of shreyasbs31/winter-hacks through GitHub OIDC', () => {
+    ciTemplate().hasResourceProperties('AWS::IAM::Role', {
+      AssumeRolePolicyDocument: {
+        Statement: [
+          Match.objectLike({
+            Action: 'sts:AssumeRoleWithWebIdentity',
+            Condition: {
+              StringEquals: {
+                'token.actions.githubusercontent.com:aud': 'sts.amazonaws.com',
+                'token.actions.githubusercontent.com:sub':
+                  'repo:shreyasbs31/winter-hacks:ref:refs/heads/main',
+              },
+            },
+          }),
+        ],
+      },
+    });
+  });
+
+  it('NFR-07 deploy role may only assume the CDK bootstrap roles', () => {
+    const policies = ciTemplate().findResources('AWS::IAM::Policy');
+    const statements = Object.values(policies).flatMap(
+      (p) =>
+        (p as { Properties: { PolicyDocument: { Statement: unknown[] } } }).Properties
+          .PolicyDocument.Statement,
+    );
+    expect(statements).toHaveLength(1);
+    expect(statements[0]).toMatchObject({ Action: 'sts:AssumeRole', Effect: 'Allow' });
+    expect(JSON.stringify(statements[0])).toContain(':role/cdk-hnb659fds-*-');
+  });
+
+  it('NFR-07 no stored keys: the stack creates no IAM users or access keys', () => {
+    const template = ciTemplate();
+    template.resourceCountIs('AWS::IAM::User', 0);
+    template.resourceCountIs('AWS::IAM::AccessKey', 0);
+    template.resourceCountIs('AWS::IAM::OIDCProvider', 1);
+  });
+
+  it('NFR-13 the stack carries the project and stage cost tags', () => {
+    ciTemplate().hasResourceProperties('AWS::IAM::Role', {
+      Tags: Match.arrayWith([
+        { Key: 'project', Value: 'kohra' },
+        { Key: 'stage', Value: 'shared' },
+      ]),
+    });
+  });
+});

@@ -1,0 +1,35 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: ['**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      # From Gate 4 add --enforce-p0 (BP 4 S-01).
+      - run: pnpm traceability
+      - run: pnpm synth
+      - run: pnpm build
+      - name: Simulator smoke (3 seeds)
+        if: hashFiles('apps/simulator/package.json') != ''
+        run: pnpm --filter simulator batch --scenario replay-nuh --seeds 3

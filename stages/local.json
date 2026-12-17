@@ -1,0 +1,14 @@
+{
+  "stage": "local",
+  "region": "ap-south-1",
+  "identityPoolId": null,
+  "iotEndpoint": null,
+  "userPoolId": null,
+  "userPoolClientId": null,
+  "webOrigin": "http://localhost:5173",
+  "testAreas": true,
+  "simulation": true,
+  "visibilityApiDomain": null,
+  "incidentApiDomain": null,
+  "brokerUrl": "ws://localhost:9001"
+}

@@ -1,0 +1,13 @@
+{
+  "stage": "sbx-shreyas",
+  "region": "ap-south-1",
+  "identityPoolId": null,
+  "iotEndpoint": null,
+  "userPoolId": null,
+  "userPoolClientId": null,
+  "webOrigin": null,
+  "testAreas": true,
+  "simulation": true,
+  "visibilityApiDomain": null,
+  "incidentApiDomain": null
+}
