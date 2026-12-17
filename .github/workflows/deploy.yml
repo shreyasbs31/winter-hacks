@@ -31,6 +31,7 @@ jobs:
         with:
           role-to-assume: ${{ vars.KOHRA_DEPLOY_ROLE_ARN }}
           aws-region: ap-south-1
+          audience: sts.amazonaws.com
       - name: cdk deploy --all
         working-directory: infra
         run: pnpm exec cdk deploy --all -c stage=${{ inputs.stage }} --require-approval never --no-notices --no-lookups

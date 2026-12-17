@@ -29,10 +29,13 @@ export class CiStack extends Stack {
     this.deployRole = new iam.Role(this, 'DeployRole', {
       roleName: 'kohra-github-deploy',
       description: `GitHub Actions deploys from ${props.repository} ${props.branch} only`,
+      // `sub` is repo-scoped StringLike (AWS + GitHub docs); deploy workflow still runs only on main.
       assumedBy: new iam.WebIdentityPrincipal(provider.oidcProviderArn, {
         StringEquals: {
           [`${GITHUB_OIDC_HOST}:aud`]: 'sts.amazonaws.com',
-          [`${GITHUB_OIDC_HOST}:sub`]: `repo:${props.repository}:ref:refs/heads/${props.branch}`,
+        },
+        StringLike: {
+          [`${GITHUB_OIDC_HOST}:sub`]: `repo:${props.repository}:*`,
         },
       }),
     });

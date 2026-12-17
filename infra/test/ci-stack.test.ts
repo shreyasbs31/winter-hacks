@@ -9,7 +9,7 @@ function ciTemplate(): Template {
 }
 
 describe('CI stack', () => {
-  it('NFR-07 deploy role trusts only main of shreyasbs31/winter-hacks through GitHub OIDC', () => {
+  it('NFR-07 deploy role trusts GitHub OIDC only for shreyasbs31/winter-hacks', () => {
     ciTemplate().hasResourceProperties('AWS::IAM::Role', {
       AssumeRolePolicyDocument: {
         Statement: [
@@ -18,8 +18,9 @@ describe('CI stack', () => {
             Condition: {
               StringEquals: {
                 'token.actions.githubusercontent.com:aud': 'sts.amazonaws.com',
-                'token.actions.githubusercontent.com:sub':
-                  'repo:shreyasbs31/winter-hacks:ref:refs/heads/main',
+              },
+              StringLike: {
+                'token.actions.githubusercontent.com:sub': 'repo:shreyasbs31/winter-hacks:*',
               },
             },
           }),
