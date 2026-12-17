@@ -14,7 +14,6 @@ export function buildApp(app: App, stage: StageConfig): { ci: CiStack } {
     stackName: 'KohraCi',
     env,
     repository: GITHUB_REPOSITORY,
-    branch: DEPLOY_BRANCH,
   });
   Tags.of(ci).add('stage', 'shared');
 

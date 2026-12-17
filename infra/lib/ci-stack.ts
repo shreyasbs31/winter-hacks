@@ -13,8 +13,20 @@ const GITHUB_OIDC_THUMBPRINTS = [
 export interface CiStackProps extends StackProps {
   /** `owner/name` of the only repository allowed to deploy. */
   readonly repository: string;
-  /** The only branch allowed to deploy. */
-  readonly branch: string;
+}
+
+function parseRepository(repository: string): { owner: string; repo: string } {
+  const slash = repository.indexOf('/');
+  if (slash <= 0 || slash === repository.length - 1) {
+    throw new Error(`repository must be owner/name, got "${repository}"`);
+  }
+  return { owner: repository.slice(0, slash), repo: repository.slice(slash + 1) };
+}
+
+/** GitHub OIDC `sub` (2024+): `repo:owner@ownerId/repo@repoId:ref:refs/heads/main`. */
+function githubOidcSubPattern(repository: string): string {
+  const { owner, repo } = parseRepository(repository);
+  return `repo:${owner}@*/${repo}@*:*`;
 }
 
 /**
@@ -35,13 +47,15 @@ export class CiStack extends Stack {
 
     this.deployRole = new iam.Role(this, 'DeployRole', {
       roleName: 'kohra-github-deploy',
-      description: `GitHub Actions deploys from ${props.repository} ${props.branch} only`,
-      // Repo-scoped `sub` only (GitHub AWS OIDC guide); workflow `if` limits deploys to main.
+      description: `GitHub Actions deploys from ${props.repository} on main only (workflow enforces branch)`,
       assumedBy: new iam.FederatedPrincipal(
         provider.oidcProviderArn,
         {
+          StringEquals: {
+            [`${GITHUB_OIDC_HOST}:aud`]: 'sts.amazonaws.com',
+          },
           StringLike: {
-            [`${GITHUB_OIDC_HOST}:sub`]: `repo:${props.repository}:*`,
+            [`${GITHUB_OIDC_HOST}:sub`]: githubOidcSubPattern(props.repository),
           },
         },
         'sts:AssumeRoleWithWebIdentity',

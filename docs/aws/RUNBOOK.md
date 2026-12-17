@@ -72,7 +72,7 @@ Cost: the bootstrap stack creates an S3 staging bucket, an empty ECR repository,
 pnpm --filter @kohra/infra exec cdk deploy Ci -c stage=dev --profile kohra
 ```
 
-CDK shows the IAM changes (an OIDC provider for `token.actions.githubusercontent.com` and the role `kohra-github-deploy`) and asks `Do you wish to deploy these changes (y/n)?`. Check that the role's condition says `repo:shreyasbs31/winter-hacks:ref:refs/heads/main`, then answer `y`.
+CDK shows the IAM changes (an OIDC provider for `token.actions.githubusercontent.com` and the role `kohra-github-deploy`) and asks `Do you wish to deploy these changes (y/n)?`. Check that the role's `sub` condition uses GitHub's ID-based form, for example `repo:shreyasbs31@*/winter-hacks@*:*` (tokens look like `repo:owner@ownerId/repo@repoId:ref:refs/heads/main`, not `repo:owner/repo:...`), then answer `y`.
 
 Expected output ends with:
 
