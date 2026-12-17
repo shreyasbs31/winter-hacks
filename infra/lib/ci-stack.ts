@@ -4,6 +4,12 @@ import type { Construct } from 'constructs';
 
 const GITHUB_OIDC_HOST = 'token.actions.githubusercontent.com';
 
+/** GitHub Actions OIDC provider thumbprints (GitHub docs + AWS configure OIDC guide). */
+const GITHUB_OIDC_THUMBPRINTS = [
+  '6938fd4d98bab03faadb97b34396831e8c60b289',
+  '1c58a3a8518e8779fa71a8168397ad6ae9d5d8a9',
+];
+
 export interface CiStackProps extends StackProps {
   /** `owner/name` of the only repository allowed to deploy. */
   readonly repository: string;
@@ -24,6 +30,7 @@ export class CiStack extends Stack {
     const provider = new iam.OidcProviderNative(this, 'GitHubOidc', {
       url: `https://${GITHUB_OIDC_HOST}`,
       clientIds: ['sts.amazonaws.com'],
+      thumbprints: GITHUB_OIDC_THUMBPRINTS,
     });
 
     this.deployRole = new iam.Role(this, 'DeployRole', {

@@ -41,6 +41,13 @@ describe('CI stack', () => {
     expect(JSON.stringify(statements[0])).toContain(':role/cdk-hnb659fds-*-');
   });
 
+  it('NFR-07 GitHub OIDC provider registers thumbprints for token.actions.githubusercontent.com', () => {
+    ciTemplate().hasResourceProperties('AWS::IAM::OIDCProvider', {
+      Url: 'https://token.actions.githubusercontent.com',
+      ThumbprintList: ['6938fd4d98bab03faadb97b34396831e8c60b289', '1c58a3a8518e8779fa71a8168397ad6ae9d5d8a9'],
+    });
+  });
+
   it('NFR-07 no stored keys: the stack creates no IAM users or access keys', () => {
     const template = ciTemplate();
     template.resourceCountIs('AWS::IAM::User', 0);
