@@ -36,15 +36,16 @@ export class CiStack extends Stack {
     this.deployRole = new iam.Role(this, 'DeployRole', {
       roleName: 'kohra-github-deploy',
       description: `GitHub Actions deploys from ${props.repository} ${props.branch} only`,
-      // `sub` is repo-scoped StringLike (AWS + GitHub docs); deploy workflow still runs only on main.
-      assumedBy: new iam.WebIdentityPrincipal(provider.oidcProviderArn, {
-        StringEquals: {
-          [`${GITHUB_OIDC_HOST}:aud`]: 'sts.amazonaws.com',
+      // Repo-scoped `sub` only (GitHub AWS OIDC guide); workflow `if` limits deploys to main.
+      assumedBy: new iam.FederatedPrincipal(
+        provider.oidcProviderArn,
+        {
+          StringLike: {
+            [`${GITHUB_OIDC_HOST}:sub`]: `repo:${props.repository}:*`,
+          },
         },
-        StringLike: {
-          [`${GITHUB_OIDC_HOST}:sub`]: `repo:${props.repository}:*`,
-        },
-      }),
+        'sts:AssumeRoleWithWebIdentity',
+      ),
     });
 
     // Deploys go through the CDK bootstrap roles; later briefs add S3 sync, invalidation and smoke rights.

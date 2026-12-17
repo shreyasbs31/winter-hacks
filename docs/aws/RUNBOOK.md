@@ -2,7 +2,26 @@
 
 Every AWS step for KOHRA, in the order Shreyas runs them. The agent writes these steps and never runs them. All commands use profile `kohra` and region `ap-south-1`; run them from the repo root on Node 22 unless a step says otherwise. CDK commands use the repo's own CDK (`pnpm --filter @kohra/infra exec cdk ...`), so a global `aws-cdk` is not needed.
 
-Placeholders: `<ACCOUNT_ID>` is the 12-digit account ID. Never commit it; `stages/*.json` holds public IDs only.
+Placeholders: `<ACCOUNT_ID>` is the 12-digit account ID. Type the digits in place of the whole placeholder, angle brackets included (zsh reads `<` as a file redirect). Never commit it; `stages/*.json` holds public IDs only. Paste commands without trailing `# comments`; zsh passes them as arguments unless `setopt interactivecomments` is on.
+
+---
+
+## S-00 Laptop access (BP 3 steps 1 to 3), once
+
+Gives the laptop short-lived credentials through IAM Identity Center (single sign-on) under the profile name `kohra`. No access keys are created or stored.
+
+0. **Root, once.** If only the root login exists: sign in as root, add MFA to root (account menu, Security credentials, Assign MFA device), and turn on IAM access to billing (account menu, Account, "IAM user and role access to Billing information", Edit, Activate). Never create root access keys. Do steps 1 to 5 as root; from step 6 on use the Identity Center user and leave root alone.
+1. **Console, Mumbai region.** Top-right region menu: Asia Pacific (Mumbai) `ap-south-1`. Billing and Cost Management, Credits: confirm the credits are there. Budgets, Create budget, monthly cost budget, alerts at US$10 and US$25, credits excluded from the calculation (BP 3 step 1).
+2. **Enable IAM Identity Center** (in ap-south-1): search "IAM Identity Center", Enable (with AWS Organizations; it creates an organization with this account as the management account). Settings: note the **AWS access portal URL** (`https://d-xxxxxxxxxx.awsapps.com/start` or similar).
+3. **Your user:** Users, Add user: username `shreyas`, your email. Accept the email invitation, set a password, register MFA.
+4. **Permission set:** Permission sets, Create, Predefined, `AdministratorAccess`; session duration 8 hours.
+5. **Assign:** AWS accounts, select the account, Assign users or groups: `shreyas` with `AdministratorAccess`.
+6. **Laptop:** `aws --version` (must be `aws-cli/2.x`; otherwise `brew install awscli`). Then `aws configure sso` with: SSO session name `kohra`; SSO start URL = the portal URL; SSO region `ap-south-1`; registration scopes: press Enter for the default; approve in the browser; pick the account and `AdministratorAccess`; default client region `ap-south-1`; output format `json`; profile name `kohra`.
+7. **Verify:** `aws sts get-caller-identity --profile kohra`. Expected: JSON with `"Account": "<12 digits>"` and an `Arn` containing `AWSReservedSSO_AdministratorAccess`. That `Account` value is the `<ACCOUNT_ID>` used below.
+
+Daily use: when credentials expire (after the session duration), run `aws sso login --profile kohra`.
+
+Cost: Identity Center and Organizations are free. Teardown: delete the assignment, permission set and user in Identity Center.
 
 ---
 

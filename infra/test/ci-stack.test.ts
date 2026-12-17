@@ -16,9 +16,6 @@ describe('CI stack', () => {
           Match.objectLike({
             Action: 'sts:AssumeRoleWithWebIdentity',
             Condition: {
-              StringEquals: {
-                'token.actions.githubusercontent.com:aud': 'sts.amazonaws.com',
-              },
               StringLike: {
                 'token.actions.githubusercontent.com:sub': 'repo:shreyasbs31/winter-hacks:*',
               },
