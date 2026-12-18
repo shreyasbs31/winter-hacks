@@ -1,0 +1,37 @@
+{
+  "v": 1,
+  "gh5": "tsyzb",
+  "built": "2026-12-18T16:04:10.116Z",
+  "osm": "2026-12-15T00:00:00.000Z",
+  "ways": [
+    {
+      "id": 123456789,
+      "c": 0,
+      "lnk": 0,
+      "o": 1,
+      "l": 0,
+      "b": 0,
+      "t": 0,
+      "ms": 100,
+      "n": "Delhi-Mumbai Expressway",
+      "g": "}odqt@_hy|qC~uFnAhfR~Cr{TfE",
+      "nx": [123456795, 1334567890001],
+      "pv": []
+    },
+    {
+      "id": 123456790,
+      "c": 0,
+      "lnk": 0,
+      "o": 1,
+      "l": 0,
+      "b": 0,
+      "t": 0,
+      "ms": 100,
+      "n": "Delhi-Mumbai Expressway",
+      "g": "oqnnt@way|qCotLwB_mVgEs{TgEifR_D_vFoA",
+      "nx": [],
+      "pv": []
+    }
+  ],
+  "stops": []
+}

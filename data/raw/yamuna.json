@@ -1,0 +1,54 @@
+{
+  "osm3s": {
+    "timestamp_osm_base": "2026-12-15T00:00:00Z",
+    "copyright": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL."
+  },
+  "elements": [
+    { "type": "node", "id": 3001, "lat": 27.575, "lon": 77.742 },
+    { "type": "node", "id": 3002, "lat": 27.562, "lon": 77.7425 },
+    { "type": "node", "id": 3003, "lat": 27.553711, "lon": 77.7428 },
+    { "type": "node", "id": 3004, "lat": 27.54, "lon": 77.7433 },
+    {
+      "type": "node",
+      "id": 3005,
+      "lat": 27.522,
+      "lon": 77.744,
+      "tags": { "barrier": "toll_booth" }
+    },
+    { "type": "node", "id": 3011, "lat": 27.522, "lon": 77.7443 },
+    { "type": "node", "id": 3012, "lat": 27.54, "lon": 77.7436 },
+    { "type": "node", "id": 3013, "lat": 27.553711, "lon": 77.7431 },
+    { "type": "node", "id": 3014, "lat": 27.562, "lon": 77.7428 },
+    { "type": "node", "id": 3015, "lat": 27.575, "lon": 77.7423 },
+    { "type": "node", "id": 3020, "lat": 27.535, "lon": 77.7435 },
+    { "type": "node", "id": 3021, "lat": 27.535, "lon": 77.737 },
+    {
+      "type": "way",
+      "id": 323456781,
+      "nodes": [3001, 3002, 3003, 3004, 3005],
+      "tags": {
+        "highway": "motorway",
+        "name": "Yamuna Expressway",
+        "maxspeed": "100",
+        "oneway": "yes"
+      }
+    },
+    {
+      "type": "way",
+      "id": 323456782,
+      "nodes": [3011, 3012, 3013, 3014, 3015],
+      "tags": {
+        "highway": "motorway",
+        "name": "Yamuna Expressway",
+        "maxspeed": "100",
+        "oneway": "yes"
+      }
+    },
+    {
+      "type": "way",
+      "id": 323456783,
+      "nodes": [3020, 3021],
+      "tags": { "highway": "service", "name": "Mathura Rest Area Access" }
+    }
+  ]
+}

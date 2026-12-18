@@ -1,1 +1,81 @@
-export {};
+export {
+  compileOsmToTiles,
+  MAX_TILE_GZIP_BYTES,
+  OSM_ATTRIBUTION,
+  type CompileOptions,
+  type CompiledTileArtifact,
+  type CompileResult,
+} from './compiler';
+export {
+  areaBboxGeohashes,
+  encodeGh5,
+  haversineM,
+  pointToPolylineDistM,
+  pointToSegmentDistM,
+  polylineGeohashes,
+  segmentIntersectsBbox,
+  type LatLonCoord,
+} from './geo';
+export { formatPrettierJson } from './json-format';
+export {
+  classifyHighway,
+  classifyStopArea,
+  classifyStopNode,
+  DRIVABLE_HIGHWAY_REGEX,
+  isRoundaboutWay,
+  parseBridgeFlag,
+  parseLayer,
+  parseMaxspeedKmh,
+  parseOneway,
+  parseRoadName,
+  parseTunnelFlag,
+  type HighwayClassInfo,
+} from './osm-tags';
+export {
+  buildOverpassQuery,
+  DEFAULT_OVERPASS_ENDPOINT,
+  fetchOverpassArea,
+  type FetchOverpassOptions,
+  type HttpPostFn,
+  type HttpResponse,
+} from './overpass';
+export { decodePolyline6, encodePolyline6 } from './polyline';
+export {
+  runBuild,
+  resolveDefaultDataDir,
+  type BuildRunOptions,
+  type BuildRunSummary,
+} from './runner';
+export {
+  AreaBboxSchema,
+  AreasFileSchema,
+  OverpassElementSchema,
+  OverpassNodeSchema,
+  OverpassRelationMemberSchema,
+  OverpassRelationSchema,
+  OverpassResponseSchema,
+  OverpassTagsSchema,
+  OverpassWaySchema,
+  StopOverrideSchema,
+  StopOverridesFileSchema,
+  TestAreaBoxSchema,
+  TestAreasFileSchema,
+  TileIndexAreaSchema,
+  TileIndexEntrySchema,
+  TileIndexSchema,
+  type AreaBbox,
+  type AreasFile,
+  type OverpassElement,
+  type OverpassNode,
+  type OverpassRelation,
+  type OverpassResponse,
+  type OverpassTags,
+  type OverpassWay,
+  type StopOverride,
+  type StopOverridesFile,
+  type TestAreaBox,
+  type TestAreasFile,
+  type TileIndex,
+  type TileIndexArea,
+  type TileIndexEntry,
+} from './schemas';

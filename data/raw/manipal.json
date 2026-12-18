@@ -1,0 +1,88 @@
+{
+  "osm3s": {
+    "timestamp_osm_base": "2026-12-15T00:00:00Z",
+    "copyright": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL."
+  },
+  "elements": [
+    { "type": "node", "id": 1001, "lat": 13.341, "lon": 74.745 },
+    { "type": "node", "id": 1002, "lat": 13.3435, "lon": 74.752 },
+    {
+      "type": "node",
+      "id": 1003,
+      "lat": 13.346,
+      "lon": 74.762,
+      "tags": { "highway": "traffic_signals" }
+    },
+    { "type": "node", "id": 1004, "lat": 13.3485, "lon": 74.774 },
+    { "type": "node", "id": 1005, "lat": 13.35, "lon": 74.7885 },
+    { "type": "node", "id": 1006, "lat": 13.3515, "lon": 74.7935 },
+    { "type": "node", "id": 1007, "lat": 13.343, "lon": 74.774, "tags": { "highway": "stop" } },
+    { "type": "node", "id": 1008, "lat": 13.354, "lon": 74.774 },
+    { "type": "node", "id": 1009, "lat": 13.352, "lon": 74.7885 },
+    { "type": "node", "id": 1010, "lat": 13.354, "lon": 74.792 },
+    { "type": "node", "id": 1011, "lat": 13.354, "lon": 74.788, "tags": { "highway": "give_way" } },
+    {
+      "type": "node",
+      "id": 1012,
+      "lat": 13.338,
+      "lon": 74.745,
+      "tags": { "highway": "traffic_signals" }
+    },
+    { "type": "node", "id": 1013, "lat": 13.344, "lon": 74.745 },
+    {
+      "type": "node",
+      "id": 1014,
+      "lat": 13.3472,
+      "lon": 74.768,
+      "tags": { "highway": "bus_stop" }
+    },
+    { "type": "node", "id": 1015, "lat": 13.3488, "lon": 74.779, "tags": { "amenity": "fuel" } },
+    {
+      "type": "node",
+      "id": 1016,
+      "lat": 13.3528,
+      "lon": 74.7905,
+      "tags": { "amenity": "parking" }
+    },
+    { "type": "node", "id": 1020, "lat": 13.3502, "lon": 74.7885 },
+    { "type": "node", "id": 1021, "lat": 13.3503, "lon": 74.7887 },
+    { "type": "node", "id": 1022, "lat": 13.3501, "lon": 74.7888 },
+    { "type": "node", "id": 1023, "lat": 13.35, "lon": 74.7886 },
+    {
+      "type": "way",
+      "id": 223344,
+      "nodes": [1001, 1002, 1003, 1004, 1005, 1006],
+      "tags": { "highway": "primary", "name": "Udupi-Manipal Road", "maxspeed": "50" }
+    },
+    {
+      "type": "way",
+      "id": 223345,
+      "nodes": [1012, 1001, 1013],
+      "tags": { "highway": "trunk", "name": "NH 66", "maxspeed": "60", "oneway": "no" }
+    },
+    {
+      "type": "way",
+      "id": 223346,
+      "nodes": [1007, 1004, 1008],
+      "tags": { "highway": "secondary", "name": "End Point Road", "maxspeed": "40" }
+    },
+    {
+      "type": "way",
+      "id": 223347,
+      "nodes": [1005, 1009, 1010, 1011],
+      "tags": { "highway": "tertiary", "name": "MIT Campus Road" }
+    },
+    {
+      "type": "way",
+      "id": 223348,
+      "nodes": [1011, 1009],
+      "tags": { "highway": "residential", "name": "Hostel Lane" }
+    },
+    {
+      "type": "way",
+      "id": 223349,
+      "nodes": [1005, 1020, 1021, 1022, 1023, 1005],
+      "tags": { "highway": "primary", "junction": "roundabout", "name": "Tiger Circle" }
+    }
+  ]
+}
