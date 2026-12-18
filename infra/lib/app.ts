@@ -1,12 +1,13 @@
 import { type App, type Environment, Tags } from 'aws-cdk-lib';
 import type { StageConfig } from '@kohra/core/contracts';
 import { CiStack } from './ci-stack';
+import { IncidentStack } from './incident-stack';
 
 export const GITHUB_REPOSITORY = 'shreyasbs31/winter-hacks';
 export const DEPLOY_BRANCH = 'main';
 
 /** Builds every stack for one stage. Stack construct IDs are what `cdk deploy <Stack>` selects. */
-export function buildApp(app: App, stage: StageConfig): { ci: CiStack } {
+export function buildApp(app: App, stage: StageConfig): { ci: CiStack; incident: IncidentStack } {
   const account = process.env.CDK_DEFAULT_ACCOUNT;
   const env: Environment =
     account !== undefined && account !== ''
@@ -21,5 +22,12 @@ export function buildApp(app: App, stage: StageConfig): { ci: CiStack } {
   });
   Tags.of(ci).add('stage', 'shared');
 
-  return { ci };
+  const incident = new IncidentStack(app, 'Incident', {
+    stackName: `Kohra-${stage.stage}-Incident`,
+    env,
+    stage,
+  });
+  Tags.of(incident).add('stage', stage.stage);
+
+  return { ci, incident };
 }
