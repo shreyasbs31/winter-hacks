@@ -1,6 +1,7 @@
 import { type App, type Environment, Tags } from 'aws-cdk-lib';
 import type { StageConfig } from '@kohra/core/contracts';
 import { CiStack } from './ci-stack';
+import { EdgeStack } from './edge-stack';
 import { HazardStack } from './hazard-stack';
 import { IdentityStack } from './identity-stack';
 import { MessagingStack } from './messaging-stack';
@@ -12,7 +13,13 @@ export const DEPLOY_BRANCH = 'main';
 export function buildApp(
   app: App,
   stage: StageConfig,
-): { ci: CiStack; identity: IdentityStack; messaging: MessagingStack; hazard: HazardStack } {
+): {
+  ci: CiStack;
+  identity: IdentityStack;
+  messaging: MessagingStack;
+  hazard: HazardStack;
+  edge: EdgeStack;
+} {
   const account = process.env.CDK_DEFAULT_ACCOUNT;
   const env: Environment =
     account !== undefined && account !== ''
@@ -49,5 +56,13 @@ export function buildApp(
   hazard.addDependency(messaging);
   Tags.of(hazard).add('stage', stage.stage);
 
-  return { ci, identity, messaging, hazard };
+  // No dependency on the other stacks, and no lookup of an API that is not deployed yet (Q6).
+  const edge = new EdgeStack(app, 'Edge', {
+    stackName: `Kohra-${stage.stage}-Edge`,
+    env,
+    stageConfig: stage,
+  });
+  Tags.of(edge).add('stage', stage.stage);
+
+  return { ci, identity, messaging, hazard, edge };
 }

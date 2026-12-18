@@ -65,7 +65,8 @@ export class CiStack extends Stack {
       ),
     });
 
-    // Deploys go through the CDK bootstrap roles; later briefs add S3 sync, invalidation and smoke rights.
+    // Deploys go through the CDK bootstrap roles. S-10 did not add S3 sync:
+    // the apps are not in the tree, and a sync would need new rights or a Lambda (Q52).
     this.deployRole.addToPolicy(
       new iam.PolicyStatement({
         actions: ['sts:AssumeRole'],

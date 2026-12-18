@@ -692,3 +692,103 @@ pnpm --filter @kohra/sweeper run live-check -- --stage dev
 ```
 
 Expected: exit 0, and a line `HARD_BRAKE <id> listed in cleared on kohra/v1/dev/state/tdbmz`.
+
+---
+
+## S-10 Edge and hosting
+
+Creates the per-stage stack `Kohra-<stage>-Edge` (construct id `Edge`): private buckets `kohra-tiles-<stage>` and `kohra-web-<stage>`, one origin access control, one CloudFront distribution on the default `cloudfront.net` certificate, and one function that sends extension-less app paths to `index.html`. There is no custom domain. `/api/v1` is not on the distribution while `visibilityApiDomain` and `incidentApiDomain` are null. Do not edit `stages/*.json`.
+
+The driver app, the console and the road tiles are not in the repo, so this check cannot load them. It uploads one page that says KOHRA, and one JSON object that is not a road tile. A missing tile stays 404. GitHub does not copy files into the buckets: the deploy role cannot, and this stack adds no uploader. You copy the probe yourself.
+
+### 0. Sign in
+
+The session expires. Sign in again before this deploy.
+
+```sh
+aws sso login --profile kohra
+aws sts get-caller-identity --profile kohra --region ap-south-1
+export AWS_PROFILE=kohra
+export CDK_DEFAULT_ACCOUNT=$(aws sts get-caller-identity --profile kohra --region ap-south-1 --query Account --output text)
+export PATH=/usr/local/bin:$PATH
+```
+
+The identity command should print `"Account"` and an `Arn` containing `AWSReservedSSO_AdministratorAccess`. Do not paste that JSON into chat.
+
+### 1. Deploy `Edge` on dev
+
+From the repo root, on the `s-10-edge` branch, before you merge. This command updates only Edge. Merging later runs `deploy-dev`, which updates every stack and still does not upload the page.
+
+Read this before you answer `y`.
+
+The IAM changes table should be empty. This stack creates no role, no user and no access key. The CDK bootstrap roles create `kohra-tiles-dev`, `kohra-web-dev`, the origin access control `kohra-oac-dev`, the distribution and the function `kohra-spa-dev`. Each bucket policy lets `cloudfront.amazonaws.com` `s3:GetObject` and `s3:ListBucket` on that bucket only, for this distribution, and denies requests that are not HTTPS.
+
+Answer `n` if the driver role changes, if anyone can publish `hz`, if a new user or access key appears, if Messaging's rule roles change, or if the Hazard consumer or Sweeper role changes. Answer `n` if Identity, Messaging or Hazard is in the list of stacks being updated.
+
+The `addDependency` warning is the one this CDK version already prints. Leave it. It does not change this deploy.
+
+```sh
+pnpm --filter @kohra/infra exec cdk deploy Edge -c stage=dev --profile kohra
+```
+
+Expected outputs (not stage-file keys). `DistributionDomain` is a hostname ending in `.cloudfront.net`, with no scheme and no path:
+
+```
+TilesBucket = kohra-tiles-dev
+WebBucket = kohra-web-dev
+```
+
+### 2. Probe
+
+Run this after the deploy finishes. Do not open the CloudFront console. Do not edit `stages/dev.json`.
+
+```sh
+export PATH=/usr/local/bin:$PATH
+DOMAIN=$(aws cloudformation describe-stacks --stack-name Kohra-dev-Edge \
+  --profile kohra --region ap-south-1 \
+  --query "Stacks[0].Outputs[?OutputKey=='DistributionDomain'].OutputValue" --output text)
+echo "$DOMAIN"
+```
+
+Expected: one hostname ending in `.cloudfront.net`, with no scheme and no path.
+
+```sh
+PROBE=$(mktemp -d)
+printf 'KOHRA\n' > "$PROBE/index.html"
+printf '%s\n' '{"probe":"KOHRA"}' > "$PROBE/bbbbb.json"
+aws s3 cp "$PROBE/index.html" s3://kohra-web-dev/index.html \
+  --cache-control 'no-cache' --content-type 'text/html; charset=utf-8' \
+  --profile kohra --region ap-south-1
+aws s3 cp "$PROBE/index.html" s3://kohra-web-dev/console/index.html \
+  --cache-control 'no-cache' --content-type 'text/html; charset=utf-8' \
+  --profile kohra --region ap-south-1
+aws s3 cp "$PROBE/bbbbb.json" s3://kohra-tiles-dev/tiles/v1/bbbbb.json \
+  --cache-control 'max-age=604800' --content-type 'application/json' \
+  --profile kohra --region ap-south-1
+curl --compressed -fsS "https://${DOMAIN}/"
+echo
+curl --compressed -fsS "https://${DOMAIN}/console/"
+echo
+curl --compressed -fsS "https://${DOMAIN}/tiles/v1/bbbbb.json"
+echo
+curl --compressed -sS -o /dev/null -w 'missing tile %{http_code}\n' "https://${DOMAIN}/tiles/v1/zzzzz.json"
+curl --compressed -sS -o /dev/null -w 'time %{http_code}\n' "https://${DOMAIN}/api/v1/time"
+```
+
+Expected:
+
+- `GET /` prints `KOHRA` and exits 0.
+- `GET /console/` prints `KOHRA` and exits 0.
+- `GET /tiles/v1/bbbbb.json` prints `{"probe":"KOHRA"}` and exits 0.
+- the missing-tile line is `missing tile 404`.
+- the time line is `time 404`.
+
+If a curl cannot resolve the host, wait a minute and run that curl once more. Do not upload `ttnfv`, `tsyz8`, `tdm5v`, `tszhr` or `tdbmz`.
+
+Paste back the five results and the `cloudfront.net` host, with no scheme and no path. Do not paste an account id. Do not put the host into `stages/dev.json` unless you have decided to.
+
+### Cost
+
+Two private buckets and one PriceClass_200 distribution. The probe is a few requests. Hackathon cost is about US$0. This is not a Pricing API quote.
+
+Dev and sandboxes delete the buckets and the distribution with the stack, and only after the buckets are empty. Demo keeps them. Do not destroy Edge as part of this check.

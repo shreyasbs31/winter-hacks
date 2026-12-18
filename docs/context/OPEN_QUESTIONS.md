@@ -8,7 +8,7 @@ Status at a glance (updated 18 Dec, after the doc update of 03:48):
 | --- | --- |
 | Decided (docs updated) | Q1, Q2, Q3, Q4, Q6, Q7, Q8, Q9, Q13, Q17, Q18, Q26, Q27, Q33 |
 | Decided (docs not yet updated) | Q44 (Shreyas, 18 Dec message 3: stage segment in topics and rule names) |
-| Provisional (agent's choice, awaiting confirmation) | Q5, Q10, Q11, Q12, Q14, Q15, Q16, Q19 to Q25, Q28 to Q32, Q34 to Q39, Q43, Q45, Q46, Q47, Q48, Q49, Q50, Q51 |
+| Provisional (agent's choice, awaiting confirmation) | Q5, Q10, Q11, Q12, Q14, Q15, Q16, Q19 to Q25, Q28 to Q32, Q34 to Q39, Q43, Q45, Q46, Q47, Q48, Q49, Q50, Q51, Q52 |
 | Open, needs Shreyas | none |
 | Doc lags to fix in the docs (agent follows the newer section) | Q40, Q41, Q42 |
 
@@ -207,6 +207,18 @@ Each is the smallest choice that lets TD 10.7 run on the Hazard stack. Q34 stays
 6. **The Sweeper environment names both tables and has no `KOHRA_HASH_SALT`.** The devices table is granted, the same grant as the consumer (TD 16.3). This function does not read devices. The handler ignores the scheduler payload, so it does not parse that event with zod. An index row that fails the schema throws `expiry item failed schema` and does not log the item.
 7. **A cleared id can stay on the retained message after `clear.listedS`.** A cluster that expires at 00:01:50 can be settled at 00:02:00, and `listedAsCleared` keeps the id until 00:03:00. The 00:03 run queries the 00:03 and 00:02 buckets, so the 00:01 key is gone and nothing republishes that tile. Phones already ignore a place past `expires` (TD 21). The console can keep the id in `cleared` until the next publish on that tile. This follows from Q34. There is no second index.
 8. **Powertools stays deferred to S-11** (Q50 item 13). GitHub Actions still skips the IoT smoke. A green deploy is not a passed smoke. The live check for this brief is a simulated HARD_BRAKE. The 10-minute stop with no heartbeat is the unit test.
+
+### Q52. Edge hosting choices the TD leaves open (provisional, S-10)
+
+Each is the smallest choice that lets TD 15.1 deploy before the apps, the tiles and the APIs exist. Q6 and Q18 are unchanged.
+
+1. **Demo retains the two buckets, the distribution, the origin access control and the CloudFront function** if the stack is deleted. Dev and sandboxes destroy them. Same split as the Cognito pools (Q46). This is not a new product rule. There is no Lambda that empties the buckets. A dev delete fails while objects remain; empty the buckets, then destroy.
+2. **Cache-Control is set on the object at upload**, from `cacheControlForKey` in `infra/lib/edge-cache.ts`. Keys under `tiles/` get `max-age=604800`. `index.html`, `sw.js` and `workbox-*.js` get `no-cache`. Every other web object gets `max-age=31536000`. The distribution does not add a second header. The three static behaviours share one AWS managed cache policy, UseOriginCacheControlHeaders (minimum 0, maximum one year, default 0), so that object header is the TTL. No custom cache policy is created. API behaviours, when a hostname is set, use the managed CachingDisabled policy and AllViewerExceptHostHeader, so the query string and the console token are forwarded and an authenticated response is not stored. That managed policy is not a second policy for tiles versus the app shell.
+3. **GitHub does not sync the buckets.** `kohra-github-deploy` can only assume the CDK bootstrap roles. `aws s3 sync` from the workflow would need new rights, or a new use of the bootstrap deploy role. CDK `BucketDeployment` adds a Lambda and can fall back to Docker. This brief adds no Lambda and no Docker. `apps/drive`, `apps/console` and the tile files are not in the tree, so a sync would also have nothing to copy. The workflow is unchanged. The upload is the command in the S-10 runbook. The same command shape copies Muhir's builds later, until a brief can sync without new IAM and without Docker.
+4. **The build plan's "done when" is not met.** The driver app, the console and a real tile are not in the repo. The live check uploads one HTML page that says KOHRA, as `index.html` and `console/index.html`, and one JSON object as `tiles/v1/bbbbb.json`. A missing tile and `/api/v1/time` return 404. `webOrigin` stays null until Shreyas asks to record it.
+5. **The viewer-request function cannot ask S3 if a file exists.** A path whose last segment contains a dot is left as a file. Any other driver path becomes `/index.html`. `/console` and `/console/...` without a file become `/console/index.html`. `/api` and `/api/...` are not rewritten, so they 404 from the web bucket while the API behaviours are absent. `/tiles/*` does not use the function.
+6. **A missing key is 404 because the bucket policy also allows `s3:ListBucket` for this distribution only.** Without that, S3 answers 403. The policy also allows `s3:GetObject` for this distribution only, and denies insecure transport. There is no website endpoint and no legacy origin access identity. No custom domain and no ACM certificate. The template sets no viewer TLS policy: the default `*.cloudfront.net` certificate stays on TLSv1, which is the only policy that certificate allows (Q18). The price class is PriceClass_200.
+7. **No new dependency, no new Lambda, no reserved concurrency.**
 
 ---
 

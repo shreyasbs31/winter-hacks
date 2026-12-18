@@ -182,19 +182,19 @@ Cluster items embed members (role BEACON, QUEUE or TEAM, keyed by device or mark
 
 | Method and path | Caller | Auth | Backend | Owner |
 | --- | --- | --- | --- | --- |
-| `GET /tiles/v1/{gh5}.json` | Phone, simulator, console | None (static) | S3 tiles bucket; `max-age=604800`; 404 if missing | S (hosting), M (content) |
-| `GET /api/v1/visibility?lat=&lon=` | Phone | None, throttled 100 rps (burst 200) | Visibility HTTP API; cached 15 min on rounded coordinates | S |
-| `GET /api/v1/time` | Phone | None | Visibility HTTP API | S |
-| `POST /api/v1/iot/attach` | Console | Cognito JWT | Incident HTTP API (iot-attach) | M |
-| `GET /api/v1/clusters?bbox=` | Console | JWT (responders) | Incident HTTP API | M |
-| `GET /api/v1/incidents?status=&bbox=` | Console | JWT | Incident HTTP API | M |
-| `GET /api/v1/incidents/{id}` | Console | JWT | Incident HTTP API | M |
-| `GET /api/v1/metrics?window=15m` | Console | JWT | Incident HTTP API (CloudWatch GetMetricData) | M |
-| `POST /api/v1/incidents/{id}/ack`, `/notes`, `/resolve` | Console | JWT | P1 | M (P1) |
-| `POST /api/v1/privacy/delete` | Phone | IAM | P1 | M (P1) |
-| `/` and `/console/*` | Browsers | None | S3 web bucket; SPA fallback via a CloudFront function on app behaviours only; `index.html` and the service worker no-cache; hashed assets 1 year | S |
+| `GET /tiles/v1/{gh5}.json` | Phone, simulator, console | None (static) | S3 `kohra-tiles-<stage>` on `/tiles/*`. No CloudFront function. Object `Cache-Control: max-age=604800`. A missing object is 404 | S (hosting), M (content) |
+| `GET /api/v1/visibility?lat=&lon=` | Phone | None, throttled 100 rps (burst 200) | Added when the stage file has `visibilityApiDomain`. Not on the distribution while that value is null | S |
+| `GET /api/v1/time` | Phone | None | Added when the stage file has `visibilityApiDomain`. Not on the distribution while that value is null | S |
+| `POST /api/v1/iot/attach` | Console | Cognito JWT | Added when the stage file has `incidentApiDomain`. Not on the distribution while that value is null | M |
+| `GET /api/v1/clusters?bbox=` | Console | JWT (responders) | Added when the stage file has `incidentApiDomain`. Not on the distribution while that value is null | M |
+| `GET /api/v1/incidents?status=&bbox=` | Console | JWT | Added when the stage file has `incidentApiDomain`. Not on the distribution while that value is null | M |
+| `GET /api/v1/incidents/{id}` | Console | JWT | Added when the stage file has `incidentApiDomain`. Not on the distribution while that value is null | M |
+| `GET /api/v1/metrics?window=15m` | Console | JWT | Added when the stage file has `incidentApiDomain`. Not on the distribution while that value is null | M |
+| `POST /api/v1/incidents/{id}/ack`, `/notes`, `/resolve` | Console | JWT | P1. Added when the stage file has `incidentApiDomain` | M (P1) |
+| `POST /api/v1/privacy/delete` | Phone | IAM | P1. Added when the stage file has `incidentApiDomain` | M (P1) |
+| `/` and `/console/*` | Browsers | None | S3 `kohra-web-<stage>`. Viewer-request function on these two behaviours only: an extension-less path falls back to `index.html`. `index.html`, `sw.js` and `workbox-*.js` are no-cache; other web objects are cached one year (Q52) | S |
 
-Errors: RFC 7807 problem documents; 400, 401, 403, 404, 409, 429, 5xx (TD 6).
+Dev and demo leave both API domains null, so the distribution has no `/api/v1` behaviour. `/api/v1/time` then falls through to the web bucket and returns 404. When a later brief sets a hostname, the visibility paths are listed before `/api/v1/*`. Errors: RFC 7807 problem documents; 400, 401, 403, 404, 409, 429, 5xx (TD 6).
 
 ## 10. CDK stacks (TD 15.1)
 
@@ -205,7 +205,7 @@ Errors: RFC 7807 problem documents; 400, 401, 403, 404, 409, 429, 5xx (TD 6).
 | Hazard | Stack `Kohra-<stage>-Hazard` (construct id `Hazard`). Tables `kohra-hazards-<stage>` (PK/SK, GSI `byExpiry`, TTL `ttl`) and `kohra-devices-<stage>`; Lambda `kohra-hazard-<stage>` on `kohra-events-<stage>` (batch 100, window 0, parallelisation 1, bisect, 2 retries, starting position LATEST); SQS `kohra-hazard-dlq-<stage>` (1 day, batch pointers); bus `kohra-bus-<stage>`; Lambda `kohra-sweeper-<stage>` (timeout `sweeperLoops` × `sweeperLoopGapS`, memory 256 MB, no reserved concurrency) and EventBridge schedule `kohra-sweeper-<stage>` at rate 1 minute (in place, S-08). The schedule has no dead-letter queue and does not retry. Outputs are not stage-file keys. Provisional choices: Q50, Q51 | S |
 | Incident | `kohra-incidents`, EventBridge rules, incident Lambdas, HTTP API with JWT authorizer, iot-attach Lambda | M |
 | Visibility | `kohra-visibility`, visibility and time Lambdas, public HTTP API, refresh schedule | S |
-| Edge | Private S3 buckets (OAC), one CloudFront distribution with the behaviours in section 9. Each API behaviour is added only once `visibilityApiDomain` / `incidentApiDomain` is set in `stages/<stage>.json`; no lookups, no cross-stack references to Muhir's stacks (decided Q6). Default `*.cloudfront.net` domain; TLSv1.2_2021 with a custom domain is a launch item (decided Q18) | S (M supplies tiles and console build) |
+| Edge | In place (S-10). Stack `Kohra-<stage>-Edge` (construct id `Edge`). Private buckets `kohra-tiles-<stage>` and `kohra-web-<stage>` (block public access, no website endpoint, one origin access control, this distribution only). One CloudFront distribution, PriceClass_200, default `*.cloudfront.net` certificate (no viewer TLS policy; Q18). Behaviours in section 9. No lookups and no cross-stack references (Q6). Demo retains the buckets and the distribution; dev and sandboxes destroy them (Q52). The apps and the tiles are not uploaded yet | S (M supplies tiles and console build) |
 | Observability | Dashboard, alarms, alarm email topic, AWS Budgets | S |
 | Console | Amazon Location API key (map tiles only, restricted to the CloudFront domain) | M |
 | CI | GitHub OIDC provider and the deploy role | S |
