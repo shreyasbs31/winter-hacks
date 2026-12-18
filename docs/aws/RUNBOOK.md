@@ -623,3 +623,72 @@ pnpm --filter @kohra/smoke run smoke -- --stage dev
 Expected: exit 0, and a line `STOPPED <id> on kohra/v1/dev/state/tdbmz within 3000ms, then resumed`. The first deploy can be cold and miss 3 seconds; run it once more before treating a timeout as a product failure. A timeout still attempts RESUMED when the STOPPED was seen.
 
 `deploy-dev` runs the same command and exits 0 without connecting. That skip is deliberate until the workflow can assume the simulator role. Do not read a green deploy as a passed smoke.
+
+---
+
+## S-08 Sweeper
+
+Adds the Sweeper to the existing stack `Kohra-<stage>-Hazard`. There is no new stack. The function is `kohra-sweeper-<stage>`. The schedule has the same name and runs once a minute. Messaging, the consumer, the tables, the bus and `kohra-hazard-dlq-<stage>` stay as they are. No new value is pasted into `stages/*.json`.
+
+A car that stops messaging leaves the retained tile after its own timer: about 90 seconds for a hard brake, 10 minutes for a stop, 30 minutes for a crash. The id stays in the cleared list for a minute. The database row stays for a day, so the same report cannot reopen.
+
+### 0. Sign in
+
+The session that failed the first S-07 deploy had expired. Sign in again before this deploy.
+
+```sh
+aws sso login --profile kohra
+aws sts get-caller-identity --profile kohra --region ap-south-1
+export AWS_PROFILE=kohra
+export CDK_DEFAULT_ACCOUNT=$(aws sts get-caller-identity --profile kohra --region ap-south-1 --query Account --output text)
+export PATH=/usr/local/bin:$PATH
+```
+
+The identity command should print `"Account"` and an `Arn` containing `AWSReservedSSO_AdministratorAccess`. Do not paste that JSON into chat.
+
+### 1. Deploy `Hazard` on dev
+
+From the repo root, on the `s-08-sweeper` branch, before you merge. Merging runs `deploy-dev`, which updates this stack and skips the real IoT check.
+
+```sh
+pnpm --filter @kohra/infra exec cdk deploy Hazard -c stage=dev --profile kohra
+```
+
+The `addDependency` warning is the one this CDK version already prints. Leave it. It does not change the deploy.
+
+Stop at the IAM prompt. Answer `y` only when the change is the new Sweeper function role and the new schedule role.
+
+The Sweeper function role may:
+
+- read and write `kohra-hazards-dev` and `kohra-devices-dev`, including the `byExpiry` index. The actions are `BatchGetItem`, `BatchWriteItem`, `ConditionCheckItem`, `DeleteItem`, `DescribeTable`, `GetItem`, `GetRecords`, `GetShardIterator`, `PutItem`, `Query`, `Scan` and `UpdateItem`. `GetRecords` and `GetShardIterator` are on those tables, the same grant the consumer already has. This role has no Kinesis permission.
+- `events:PutEvents` on `kohra-bus-dev`
+- `iot:Publish` on `kohra/v1/dev/state/*` and `kohra/v1/dev/ops/clusters`
+- `iot:RetainPublish` on `kohra/v1/dev/state/*` only
+- the AWS managed policy `AWSLambdaBasicExecutionRole`, which lets the function write its own log group
+
+The schedule role may `lambda:InvokeFunction` on `kohra-sweeper-dev` and on that function's versions. The schedule shows retry attempts 0, and a maximum event age of 86400 seconds (the CDK default). With zero retries a failed minute is left for the next minute, which still queries the previous bucket.
+
+Answer `n` if the driver role changes, if anyone can publish `hz`, if a new user or access key appears, if Messaging's rule roles change, or if the consumer role changes. The consumer stays at the account default concurrency and a 30 second timeout. The Sweeper has no reserved concurrency either: this account's Lambda quota is 10, and AWS keeps 10 executions unreserved, so a reservation of 1 was rejected on the first S-08 deploy. That attempt rolled back. The IAM table on the next deploy is the same one above.
+
+Expected outputs, unchanged:
+
+```
+HazardsTable = kohra-hazards-dev
+DevicesTable = kohra-devices-dev
+BusName = kohra-bus-dev
+```
+
+### 2. Hard-brake check on a laptop
+
+Run this after the deploy finishes. It uses a Cognito driver, the same way `tools/smoke` does. It does not use the `kohra` admin profile and it does not use the deploy role. Do not run `tools/smoke` for this check. The 3-second STOPPED smoke already passed. The 10-minute stop is a unit test, not this check.
+
+The command publishes one simulated HARD_BRAKE on tile `tdbmz` (Arabian Sea). The road position is about a million metres from the TD 5 sample at 1534.2, so it does not merge with the old smoke stops (the merge distance is 150 m). Other stops on that tile may still be there. Do not delete those rows.
+
+The command keeps looking until that cluster id is in `cleared`. The first wait can be up to about two minutes: the hard-brake timer, the 15 second loop gap, and one minute in case the run had just finished its fourth pass. If it misses, run the command once more. A second miss is the failure.
+
+```sh
+export PATH=/usr/local/bin:$PATH
+pnpm --filter @kohra/sweeper run live-check -- --stage dev
+```
+
+Expected: exit 0, and a line `HARD_BRAKE <id> listed in cleared on kohra/v1/dev/state/tdbmz`.

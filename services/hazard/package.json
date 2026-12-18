@@ -3,6 +3,18 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "exports": {
+    "./aws": "./src/aws.ts",
+    "./canon": "./src/canon.ts",
+    "./clock": "./src/clock.ts",
+    "./domain": "./src/domain.ts",
+    "./errors": "./src/errors.ts",
+    "./expiry": "./src/expiry.ts",
+    "./item": "./src/item.ts",
+    "./metrics": "./src/metrics.ts",
+    "./tile": "./src/tile.ts",
+    "./types": "./src/types.ts"
+  },
   "scripts": {
     "typecheck": "tsc -p .",
     "test": "vitest run"

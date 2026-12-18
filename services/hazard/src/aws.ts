@@ -11,6 +11,7 @@ import {
 } from '@aws-sdk/lib-dynamodb';
 import type { DomainPutEventsEntry } from '@kohra/core/contracts';
 import { ConflictError } from './errors';
+import { EXPIRY_INDEX, eachExpiryPage, type ExpiryHit } from './expiry';
 import {
   META_SK,
   deviceItem,
@@ -67,7 +68,13 @@ async function put(
   }
 }
 
-export function createPorts(names: TableNames): HazardPorts {
+export interface HazardBindings {
+  readonly ports: HazardPorts;
+  queryExpiry(exp: string): Promise<readonly ExpiryHit[]>;
+}
+
+/** Dynamo, EventBridge and IoT clients shared by the Hazard Service and the Sweeper. */
+export function createBindings(names: TableNames): HazardBindings {
   const doc = DynamoDBDocumentClient.from(new DynamoDBClient({ region: names.region }), {
     marshallOptions: { removeUndefinedValues: true },
   });
@@ -80,7 +87,7 @@ export function createPorts(names: TableNames): HazardPorts {
           endpoint: `https://${names.iotEndpoint}`,
         });
 
-  return {
+  const ports: HazardPorts = {
     async loadTile(home: string): Promise<TileStore> {
       const clusters = [];
       let meta = emptyMeta();
@@ -189,4 +196,28 @@ export function createPorts(names: TableNames): HazardPorts {
       return Date.now();
     },
   };
+
+  return {
+    ports,
+    queryExpiry(exp: string): Promise<readonly ExpiryHit[]> {
+      return eachExpiryPage<NonNullable<QueryCommandInput['ExclusiveStartKey']>>(
+        async (startKey) => {
+          const page = await doc.send(
+            new QueryCommand({
+              TableName: names.hazards,
+              IndexName: EXPIRY_INDEX,
+              KeyConditionExpression: 'exp = :exp',
+              ExpressionAttributeValues: { ':exp': exp },
+              ExclusiveStartKey: startKey,
+            }),
+          );
+          return { items: itemsOf(page.Items), lastKey: page.LastEvaluatedKey };
+        },
+      );
+    },
+  };
+}
+
+export function createPorts(names: TableNames): HazardPorts {
+  return createBindings(names).ports;
 }

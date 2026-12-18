@@ -8,7 +8,7 @@ Status at a glance (updated 18 Dec, after the doc update of 03:48):
 | --- | --- |
 | Decided (docs updated) | Q1, Q2, Q3, Q4, Q6, Q7, Q8, Q9, Q13, Q17, Q18, Q26, Q27, Q33 |
 | Decided (docs not yet updated) | Q44 (Shreyas, 18 Dec message 3: stage segment in topics and rule names) |
-| Provisional (agent's choice, awaiting confirmation) | Q5, Q10, Q11, Q12, Q14, Q15, Q16, Q19 to Q25, Q28 to Q32, Q34 to Q39, Q43, Q45, Q46, Q47, Q48, Q49, Q50 |
+| Provisional (agent's choice, awaiting confirmation) | Q5, Q10, Q11, Q12, Q14, Q15, Q16, Q19 to Q25, Q28 to Q32, Q34 to Q39, Q43, Q45, Q46, Q47, Q48, Q49, Q50, Q51 |
 | Open, needs Shreyas | none |
 | Doc lags to fix in the docs (agent follows the newer section) | Q40, Q41, Q42 |
 
@@ -55,7 +55,7 @@ Status at a glance (updated 18 Dec, after the doc update of 03:48):
 | Q30 | Muhir's stack: HTTP API route throttling at 20 rps (per-user is not available on HTTP APIs); recorded for him | M-09 |
 | Q31 | Visibility `level` enum `CLEAR` (over 1,000 m), `SHALLOW`, `MODERATE`, `DENSE`, `VERY_DENSE` with the IMD bands in FR-SPD-07; `worst3h` is in the schema and built in S-09 because the P0 response shape includes it | S-02, S-09 |
 | Q32 | Clear sits between Amber and safe-speed advice; Fault lines are status lines | S-14 |
-| Q34 | Accept the two-bucket Sweeper query; the Hazard Service catches anything missed on the tile's next event | S-08 |
+| Q34 | Accept the two-bucket Sweeper query; the Hazard Service catches anything missed on the tile's next event. S-08 implements the two buckets and does not scan the table | S-08 |
 | Q35 | `warnedBy` hashes are 12 bytes (24 hex characters) | S-07 |
 | Q36 | A team marker's cluster ID is `C-{id}`; ResponderEvent `road` uses the Event `road` shape; `note` is free text up to 140 characters | S-02, S-07 |
 | Q37 | The road-tile zod schema lives in contracts (shared, both approve at Gate 0), written from TD 7; Muhir's builder validates against it | S-02 |
@@ -67,7 +67,8 @@ Status at a glance (updated 18 Dec, after the doc update of 03:48):
 | Q47 | Messaging stack choices (S-04): stream name `kohra-events-<stage>`, DESTROY on every stage, AWS-managed encryption, rule role names, no rule error action, no smoke package yet; list below | S-04 |
 | Q48 | iot-client AWS mode choices (S-05): IndexedDB database `kohra`, Node identity id in memory, presign expiry = remaining credential life, presign before every open, `clientId` rejected in AWS mode, dev page on 5174 and `pnpm tunnel`; list below | S-05 |
 | Q49 | Severity, cluster fold and physics choices (S-06): a held hazard stays in its cluster, an ended hazard is never re-added, `hzs` keeps every id that joined, one queue cluster per device, batch retry for order, CLEARED vs EXPIRED tie-break, member fields; list below | S-06, S-07 |
-| Q50 | Hazard Service wiring (S-07): stage-suffixed table names, load every cluster row for the tile, LATEST iterator, no Sweeper yet, smoke tile `tdbmz`, GitHub smoke skip; list below | S-07 |
+| Q50 | Hazard Service wiring (S-07): stage-suffixed table names, load every cluster row for the tile, LATEST iterator, smoke tile `tdbmz`, GitHub smoke skip; the Sweeper arrived in S-08 (Q51); list below | S-07 |
+| Q51 | Sweeper on the Hazard stack (S-08): timeout is `sweeperLoops` × `sweeperLoopGapS`, no reserved concurrency, no scheduler dead-letter queue, retry attempts 0, gauges once per run, two buckets, a cleared id can linger after `clear.listedS`; list below | S-08 |
 
 ## New since the doc update
 
@@ -180,7 +181,7 @@ Each is the smallest choice that lets the S-06 fold run as the Kinesis consumer.
 1. **Table names carry the stage:** `kohra-hazards-<stage>` and `kohra-devices-<stage>`. TD 7 writes `kohra-hazards`; TD 15.2 says every resource name carries the stage, which is what S-04 did for the stream.
 2. **Load every cluster row for the home tile, not only `ACTIVE`.** Settled. TD 10.1 says query `state ACTIVE`. Q49 drops a later event for an ended hazard only when that ended cluster is in the fold. The ended row is the flag: its `hzs` list is what stops that hazard from opening again. A second flag would have to be kept for the same time, and the fold would ignore it unless the row was still shaped like a cluster. Drivers leave the cleared list after `clear.listedS` (60 s). The row stays so a replay still finds it.
 3. **Kinesis starting position is `LATEST`.** A new consumer does not replay the stream's 24 hours. TD 4 S2 does not say. There is no enhanced fan-out consumer; the Lambda event source is the consumer, with the TD 4 S2 batch settings.
-4. **The Sweeper Lambda and its schedule are not in this stack.** TD 15.1 lists them on the Hazard stack. S-08 adds them and uses the `byExpiry` index this stack creates.
+4. **The Sweeper was not in the S-07 stack.** S-08 adds `kohra-sweeper-<stage>` and a one-minute schedule on this same stack, and queries the `byExpiry` index this stack creates. The function and the schedule are Q51.
 5. **Item TTL is one day**, settled. TD 7 sets a cluster row to `expires` plus one day, and a device row to one day after the write. NFR-08 deletes event data within 24 hours, and the stream keeps a record for 24 hours, so a shorter row would forget a hazard while Kinesis can still deliver it again. There is no config key; adding one needs a contracts change both owners approve. The tile META row has no TTL: it holds `seq`, and a reset would make phones ignore later tile messages. It stores no positions and no device id.
 6. **Demo retains the tables, the bus and the dead-letter queue** if the stack is deleted. Dev and sandboxes destroy them. Same split as the Cognito pools (Q46).
 7. **Once-only domain tokens are per hazard where the incident key is per hazard:** `CRASH_REPORTED:{hz}`, `CRASH_CONFIRMED:{hz}`, `CRASH_CANCELLED:{hz}`, plus `OPENED`, `ENDED` and `PILEUP` per cluster. Q24 names the three cluster-level flags. A second crash merged into the same place must still open `I-{hz}`. The bus put happens before the cluster write, so a failed put is retried. A put that lands and a write that does not can emit the same event twice.
@@ -193,6 +194,19 @@ Each is the smallest choice that lets the S-06 fold run as the Kinesis consumer.
 14. **Lambda memory is 256 MB and the timeout is 30 s.** Not product thresholds. The timeout covers one batch plus one retained-publish wait.
 15. **The IoT data endpoint** is `https://` plus the stage file's `iotEndpoint` (the ATS host already stored for S-05). Sandboxes with a null endpoint still synth; a publish without it fails the batch.
 16. **`flags.sim` and `flags.test` follow the stage file** (`simulation`, `testAreas`), including a sandbox whose file turns them on. TD 10.5 names dev and demo, which is where those files have them on.
+
+### Q51. Sweeper choices the TD leaves open (provisional, S-08)
+
+Each is the smallest choice that lets TD 10.7 run on the Hazard stack. Q34 stays: two minute buckets, and the Hazard Service still settles a missed bucket when that tile next receives an event. The Sweeper does not scan the table.
+
+1. **Timeout is `sweeperLoops` × `sweeperLoopGapS` (60 s with the current config). Memory is 256 MB, the same figure as the consumer.** The sleeps inside one run are `(sweeperLoops - 1) × sweeperLoopGapS` (45 s). The extra gap is the time for the queries, the writes, and one throttled publish. There is no reserved concurrency. On 19 Dec the dev deploy rejected a reservation of 1: the account's Lambda concurrency quota is 10, and AWS keeps 10 executions unreserved, so any reservation drops the account below that floor. The consumer stays at 30 s and at the account default concurrency. A run that uses the whole timeout can still overlap the next minute by a few seconds. The conditional write on `ver` makes the second settle a no-op once the first write has landed. A race before either write lands can emit `ClusterEnded` twice, which Q24 already accepts.
+2. **No Sweeper dead-letter queue.** The scheduler target does not require one. Failed runs are not sent to `kohra-hazard-dlq-<stage>`, which holds Kinesis batch pointers. Schedule retries are 0. The CDK default is 185, which would start many copies of a failed minute. The next minute queries the previous bucket again (Q34), so that minute is the retry. The flexible time window is off, so the minute is not spread. The schedule is destroyed with the stack on every stage, including demo. The Sweeper log group is destroyed with the stack; retention is `config.ops.logRetentionDays` (14). Table, bus and hazard-queue removal policies are unchanged. The schedule target also carries CDK's default maximum event age of 86400 seconds. With zero retries that age does not start another run.
+3. **Gauges once per invocation**, after the four passes, for AMBER, RED and RED_PLUS. Counts come from the latest post-settle state of the homes this invocation loaded. When nothing was loaded, both gauges are zero for each level. Tiles that were not loaded are not counted. `PileupsForming` is a gauge only: an active publishable cluster in fog whose live non-team devices reach `config.inc.pileupDevices`, or whose queue length reaches `config.inc.pileupQueueM`. The Sweeper does not put `PileupForming`. A second invocation that finds nothing due can still print zeros. It writes nothing and emits no `ClusterEnded`.
+4. **Domain events go out before the cluster write**, the same order as Q50 item 7 and Q24. A conflict retry can emit `ClusterEnded` twice. That double send is the one Q24 already accepts. A later minute does not emit again, because `ENDED` is already in `sent`.
+5. **A throttled retained publish is tried once more** after `retainedGapMs()` (from `config.hazard.retainedPerTilePerS`). Throttle means `ThrottlingException`, `LimitExceededException`, or HTTP 429. Any other publish error is surfaced on the first try. If the retained publish still fails, the cluster row is already written and `META.published` is unchanged, so the next run publishes (Q50 item 9).
+6. **The Sweeper environment names both tables and has no `KOHRA_HASH_SALT`.** The devices table is granted, the same grant as the consumer (TD 16.3). This function does not read devices. The handler ignores the scheduler payload, so it does not parse that event with zod. An index row that fails the schema throws `expiry item failed schema` and does not log the item.
+7. **A cleared id can stay on the retained message after `clear.listedS`.** A cluster that expires at 00:01:50 can be settled at 00:02:00, and `listedAsCleared` keeps the id until 00:03:00. The 00:03 run queries the 00:03 and 00:02 buckets, so the 00:01 key is gone and nothing republishes that tile. Phones already ignore a place past `expires` (TD 21). The console can keep the id in `cleared` until the next publish on that tile. This follows from Q34. There is no second index.
+8. **Powertools stays deferred to S-11** (Q50 item 13). GitHub Actions still skips the IoT smoke. A green deploy is not a passed smoke. The live check for this brief is a simulated HARD_BRAKE. The 10-minute stop with no heartbeat is the unit test.
 
 ---
 
