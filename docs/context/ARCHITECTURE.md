@@ -188,7 +188,7 @@ Errors: RFC 7807 problem documents; 400, 401, 403, 404, 409, 429, 5xx (TD 6).
 
 | Stack | Resources | Owner |
 | --- | --- | --- |
-| Identity | User pool (groups responders, admins; email sign-in), identity pool (unauth drivers, auth responders), IAM roles, console IoT policy, simulator role (dev, demo) | S |
+| Identity | Stack `Kohra-<stage>-Identity` (construct id `Identity`). User pool `kohra-users-<stage>` (groups `responders`, `admins`; email is the username; self-sign-up off), app client `kohra-console-<stage>` (no secret), identity pool `kohra-identities-<stage>` (unauth drivers, auth responders), roles `kohra-driver-<stage>`, `kohra-responder-<stage>`, `kohra-admin-<stage>`, IoT policies `kohra-console-<stage>` and `kohra-admin-<stage>`, simulator role `kohra-simulator-<stage>` on dev and demo when simulation is on. Names and the removal policy are in section 12 | S |
 | Messaging | Kinesis `kohra-events` (2 provisioned shards), the 5 IoT rules and their roles | S |
 | Hazard | `kohra-hazards`, `kohra-devices`, Hazard Lambda with Kinesis source and SQS DLQ, Sweeper Lambda and schedule, EventBridge bus `kohra-bus` | S |
 | Incident | `kohra-incidents`, EventBridge rules, incident Lambdas, HTTP API with JWT authorizer, iot-attach Lambda | M |
@@ -214,19 +214,23 @@ Logs and DLQ (decided Q17, TD 4 S2, TD 16.1, TD 17.2): logs never contain positi
 
 ## 12. IAM principals (TD 16.2, 16.3)
 
-| Principal | Allowed |
-| --- | --- |
-| Driver (Cognito unauthenticated role) | Connect as `client/${cognito-identity.amazonaws.com:sub}`; publish `kohra/v1/evt/*`, `$aws/rules/kohra_evt_state`, `$aws/rules/kohra_ack`; subscribe and receive `hz/*`, `state/*` |
-| Responder (authenticated role plus console IoT policy) | Connect as itself; publish `$aws/rules/kohra_revt`; subscribe and receive `hz`, `state`, `ops/*`, and `sim/*` on dev and demo |
-| Admin | Responder rights plus publish `kohra/v1/simctl` |
-| Simulator (IAM role, dev and demo) | Connect as `sim-*`; publish `evt/*`, `kohra_evt_state`, `kohra_ack`, `sim/*`; subscribe and receive `hz`, `state`, `simctl` |
-| Hazard Service and Sweeper | Read/write `kohra-hazards`, `kohra-devices`; publish `state/*` (retained, needs `iot:RetainPublish`) and `ops/clusters`; put events on `kohra-bus`; metrics |
-| Incident Service | Read/write `kohra-incidents`; read `kohra-hazards`; publish `ops/incidents`; `iot:AttachPolicy` (iot-attach only); CloudWatch GetMetricData |
-| Visibility Service | Read/write its table; outbound HTTPS to Open-Meteo |
-| IoT rule roles | Put records on `kohra-events`; republish to `hz/*` |
-| Muhir (IAM Identity Center, `KohraDeveloper`) | PowerUserAccess + boundary (`docs/aws/kohra-developer-permission-boundary.json`), `sts:AssumeRole` on `cdk-hnb659fds-*` (any stage), IoT test client, Logs Insights; not admin, not `kohra-github-deploy` |
+As built (S-03). Topics include the stage (Q44). `<suffix>` is `stageRuleSuffix(stage)` (`sbx-muhir` → `sbx_muhir`).
+
+| Principal | Name | Allowed |
+| --- | --- | --- |
+| Driver (Cognito unauthenticated role) | `kohra-driver-<stage>` | Connect as `client/${cognito-identity.amazonaws.com:sub}`; publish `kohra/v1/<stage>/evt/*`, `$aws/rules/kohra_evt_state_<suffix>`, `$aws/rules/kohra_ack_<suffix>`; subscribe and receive `hz/*` and `state/*`. IAM role only |
+| Responder (authenticated role plus IoT policy `kohra-console-<stage>`) | `kohra-responder-<stage>` | Connect as itself; publish `$aws/rules/kohra_revt_<suffix>`; subscribe and receive `hz/*`, `state/*`, `ops/*`, and `sim/*` when simulation is on and the stage is dev or demo |
+| Admin (role plus IoT policy `kohra-admin-<stage>`) | `kohra-admin-<stage>` | Responder rights plus publish `kohra/v1/<stage>/simctl`. The identity pool maps group `admins` to this role; every other authenticated identity gets the responder role |
+| Simulator (IAM role, dev and demo, and only when `simulation` is true) | `kohra-simulator-<stage>` | Connect as `sim-*`; publish `evt/*`, the state rule, the ack rule, and `sim/*`; subscribe and receive `hz/*`, `state/*`, and `simctl`. No ops. Trusts the account root (provisional Q46) |
+| Hazard Service and Sweeper | (S-07) | Read/write `kohra-hazards`, `kohra-devices`; publish `state/*` (retained, needs `iot:RetainPublish`) and `ops/clusters`; put events on `kohra-bus`; metrics |
+| Incident Service | (M-09) | Read/write `kohra-incidents`; read `kohra-hazards`; publish `ops/incidents`; `iot:AttachPolicy` (iot-attach only); CloudWatch GetMetricData |
+| Visibility Service | (S-09) | Read/write its table; outbound HTTPS to Open-Meteo |
+| IoT rule roles | (S-04) | Put records on `kohra-events`; republish to `hz/*` |
+| Muhir (IAM Identity Center, `KohraDeveloper`) | not in CDK (Q21) | PowerUserAccess + boundary (`docs/aws/kohra-developer-permission-boundary.json`), `sts:AssumeRole` on `cdk-hnb659fds-*` (any stage), IoT test client, Logs Insights; not admin, not `kohra-github-deploy` |
 
 The console API checks `cognito:groups` in each Lambda (TD 16.3).
+
+User pool `kohra-users-<stage>`, app client `kohra-console-<stage>` (no client secret), identity pool `kohra-identities-<stage>`. On demo the two pools are retained; on dev and sandboxes they are destroyed with the stack (provisional Q46). `tools/create-responder` calls Cognito AdminCreateUser and adds the group. It reads `userPoolId` from the stage file and refuses to run while that value is null.
 
 ## 13. CI/CD (TD 15.3)
 
