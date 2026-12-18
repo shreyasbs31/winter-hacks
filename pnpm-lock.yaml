@@ -240,12 +240,24 @@ importers:
 
   packages/iot-client:
     dependencies:
+      '@aws-crypto/sha256-js':
+        specifier: ^6.0.1
+        version: 6.0.1
+      '@aws-sdk/client-cognito-identity':
+        specifier: ^3.1192.0
+        version: 3.1192.0
       '@kohra/core':
         specifier: workspace:*
         version: link:../core
+      '@smithy/signature-v4':
+        specifier: ^5.7.6
+        version: 5.7.6
       mqtt:
         specifier: ^5.18.0
         version: 5.18.0
+      ws:
+        specifier: ^8.23.3
+        version: 8.23.3
     devDependencies:
       '@types/ws':
         specifier: ^8.18.1
@@ -253,15 +265,18 @@ importers:
       aedes:
         specifier: ^1.3.0
         version: 1.3.0
+      tsx:
+        specifier: ^4.23.16
+        version: 4.23.16
       typescript:
         specifier: ~5.9.3
         version: 5.9.3
+      vite:
+        specifier: ^8.4.4
+        version: 8.4.4(@types/node@22.20.8)(esbuild@0.28.2)(tsx@4.23.16)
       vitest:
         specifier: ^5.1.2
         version: 5.1.2(@types/node@22.20.8)(vite@8.4.4(@types/node@22.20.8)(esbuild@0.28.2)(tsx@4.23.16))
-      ws:
-        specifier: ^8.23.3
-        version: 8.23.3
 
   tools/create-responder:
     dependencies:
@@ -397,8 +412,19 @@ packages:
       - jsonschema
       - semver
 
+  '@aws-crypto/sha256-js@6.0.1':
+    resolution: {integrity: sha512-mCuicv5ytI6EeyXFLFZLf0rkSrlT7LjU2iQKtFdzwcz9DCh1sfvItBLYWZN06kfwGbjyG3gZ7eAGZLilxZ/YTQ==}
+    engines: {node: '>=18.0.0'}
+
+  '@aws-crypto/util@6.0.1':
+    resolution: {integrity: sha512-K9EMCgWbnoFW4bbM8E/QoQUYWB/yosMVfgKOY5EeRwpS7GVmtoZ4128hnRinYakHCWNUNrYrmnu2+VvNJl2UKA==}
+
   '@aws-sdk/client-cognito-identity-provider@3.1192.0':
     resolution: {integrity: sha512-/GWhdr+IGuFXSqFMSRVRgOw+m2NmvdZ514avXkbzYKUwcO37CHjSPvZoAvboO0a1xIwxHaMuDt3UdRbsoDxPEw==}
+    engines: {node: '>=20.0.0'}
+
+  '@aws-sdk/client-cognito-identity@3.1192.0':
+    resolution: {integrity: sha512-/spkyqzJwTtOdTL/bWs1ScNAyp6dLKeS+YNiKTdSKFxt/r+BHr6MvKJK+JXfLSNoO/S57RgJ0F7qveV7NOTDAw==}
     engines: {node: '>=20.0.0'}
 
   '@aws-sdk/core@3.982.1':
@@ -448,6 +474,10 @@ packages:
   '@aws-sdk/token-providers@3.1192.0':
     resolution: {integrity: sha512-kl5a3i30s8AbbEhYX/zh+fjnKiHhalCXGiT1/vbJlc/skHP3vOk/miubAFiJC09ce0MldVFY6L9OoRrDnG1Q9g==}
     engines: {node: '>=20.0.0'}
+
+  '@aws-sdk/types@3.413.0':
+    resolution: {integrity: sha512-j1xib0f/TazIFc5ySIKOlT1ujntRbaoG4LJFeEezz4ji03/wSJMI8Vi4KjzpBp8J1tTu0oRDnsxRIGixsUBeYQ==}
+    engines: {node: '>=14.0.0'}
 
   '@aws-sdk/types@3.975.2':
     resolution: {integrity: sha512-i5x3rnVFwM3ILVRDwCYDEFME/ij1peaqXyS0QiQprTMlUSkjIDp/YQ54KvUkKSjowovJstHVkqafog25RzfTTg==}
@@ -835,8 +865,16 @@ packages:
     resolution: {integrity: sha512-pUD4rYByPT0JzealoFbIO5XkyeJxYjrXCjMAdKL16pOKH4aVIY3PnD3RUfWrHv0/NLxQDV4r/uS6RVDdB3sANw==}
     engines: {node: '>=18.0.0'}
 
+  '@smithy/types@2.12.0':
+    resolution: {integrity: sha512-QwYgloJ0sVNBeBuBs65cIkTbfzV/Q6ZNPCJ99EICFEdJYG50nGIY/uYXp+TbsdJReIuPr0a0kXmCvren3MbRRw==}
+    engines: {node: '>=14.0.0'}
+
   '@smithy/types@4.21.0':
     resolution: {integrity: sha512-4zXqqxCPZFUQ5ByaqaCrMCiaKo2aJ7df05sVEy+hdWMtDzNXIkPoy8S0ZpgYZSrBAii/3YtLAAkfq92lNeEd0g==}
+    engines: {node: '>=18.0.0'}
+
+  '@smithy/util-utf8@4.5.2':
+    resolution: {integrity: sha512-7wNWV7SugHpcMA7uzEawJNpE0GrasXM7a9E+1+Wm6NxVuDClESac/AKt+G7jMZNUz5vBLWqKlqVV7Sv7AtUr6Q==}
     engines: {node: '>=18.0.0'}
 
   '@turbo/darwin-64@2.11.17':
@@ -1547,6 +1585,9 @@ packages:
     peerDependencies:
       typescript: '>=4.8.4'
 
+  tslib@2.6.3:
+    resolution: {integrity: sha512-xNvxJEOUiWPGhUuUdQgAJPKOOJfGnIyKySOc09XkKsgdUV/3E2zvwZYdejjmRgPCgcym1juLH3226yA7sEFJKQ==}
+
   tslib@2.9.1:
     resolution: {integrity: sha512-a4Ux9VKuIMHsOS7ENbEq6hK2ZGYIT27Rtl0E4eD9KqwxhKiQeMZE/9xb3IdYwWaSOyIBQLExhQgXDTYoiCxnWA==}
 
@@ -1728,7 +1769,30 @@ snapshots:
 
   '@aws-cdk/cloud-assembly-schema@55.7.0': {}
 
+  '@aws-crypto/sha256-js@6.0.1':
+    dependencies:
+      '@aws-crypto/util': 6.0.1
+      '@aws-sdk/types': 3.413.0
+      tslib: 2.6.3
+
+  '@aws-crypto/util@6.0.1':
+    dependencies:
+      '@aws-sdk/types': 3.413.0
+      '@smithy/util-utf8': 4.5.2
+      tslib: 2.6.3
+
   '@aws-sdk/client-cognito-identity-provider@3.1192.0':
+    dependencies:
+      '@aws-sdk/core': 3.982.1
+      '@aws-sdk/credential-provider-node': 3.973.1
+      '@aws-sdk/types': 3.975.2
+      '@smithy/core': 3.43.2
+      '@smithy/fetch-http-handler': 5.8.1
+      '@smithy/node-http-handler': 4.14.2
+      '@smithy/types': 4.21.0
+      tslib: 2.9.1
+
+  '@aws-sdk/client-cognito-identity@3.1192.0':
     dependencies:
       '@aws-sdk/core': 3.982.1
       '@aws-sdk/credential-provider-node': 3.973.1
@@ -1861,6 +1925,11 @@ snapshots:
       '@smithy/core': 3.43.2
       '@smithy/types': 4.21.0
       tslib: 2.9.1
+
+  '@aws-sdk/types@3.413.0':
+    dependencies:
+      '@smithy/types': 2.12.0
+      tslib: 2.6.3
 
   '@aws-sdk/types@3.975.2':
     dependencies:
@@ -2118,9 +2187,18 @@ snapshots:
       '@smithy/types': 4.21.0
       tslib: 2.9.1
 
+  '@smithy/types@2.12.0':
+    dependencies:
+      tslib: 2.6.3
+
   '@smithy/types@4.21.0':
     dependencies:
       tslib: 2.9.1
+
+  '@smithy/util-utf8@4.5.2':
+    dependencies:
+      '@smithy/core': 3.43.2
+      tslib: 2.6.3
 
   '@turbo/darwin-64@2.11.17':
     optional: true
@@ -2825,6 +2903,8 @@ snapshots:
   ts-api-utils@2.5.0(typescript@5.9.3):
     dependencies:
       typescript: 5.9.3
+
+  tslib@2.6.3: {}
 
   tslib@2.9.1: {}
 

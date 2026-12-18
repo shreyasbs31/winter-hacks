@@ -40,7 +40,7 @@ Sources: (TD x.y) = `docs/TECHNICAL_DESIGN.md`, (PRD x.y) = `docs/PRD.md`, (BP x
 | `packages/core/severity` | `levelOf` | TypeScript | S | TD 3, TD 10.3 |
 | `packages/core/cluster` | Merging, head and tail, lifecycle, expiry | TypeScript | S | TD 3, TD 10.2 to 10.4 |
 | `packages/core/physics` | Stopping distance, safe speed | TypeScript | S | TD 3, TD 9.5, PRD 13 |
-| `packages/iot-client` | Cognito credentials, SigV4 URL, MQTT (browser and Node) | AWS SDK v3, `@smithy/signature-v4`, `@aws-crypto/sha256-js`, mqtt.js v5 | S | TD 3, TD 12.4 |
+| `packages/iot-client` | Cognito credentials, SigV4 URL, MQTT (browser and Node). As built: AWS mode (S-05) when the stage file has no `brokerUrl` (unsigned GetId and GetCredentialsForIdentity, presign with the token appended after the signature, client id = identity id, re-signed before every open); local mode (aedes, S-02) when `brokerUrl` is set. Dev page and Node check in `packages/iot-client/dev`. Choices: Q48 | AWS SDK v3, `@smithy/signature-v4`, `@aws-crypto/sha256-js`, mqtt.js v5, `ws` (Node) | S | TD 3, TD 12.4 |
 | `packages/tiles-builder` | OpenStreetMap to road tiles (CLI) | Node | M | TD 3, TD 4 S6 |
 | `apps/drive` shell, screens, SOS, debug overlay, route replay, trace recorder | Driver web app UI and sensing adapters | React, Vite, vite-plugin-pwa, zustand | M | TD 3, TD 12 |
 | `apps/drive` messaging, hazard cache, alert scheduler, audio modules | Receive, decide, speak | TypeScript, Web Audio | S | TD 3, TD 12 |

@@ -14,7 +14,8 @@
     "test": "turbo run test",
     "traceability": "pnpm --filter @kohra/traceability run report",
     "synth": "pnpm --filter @kohra/infra run synth",
-    "mock": "pnpm --filter @kohra/mock start"
+    "mock": "pnpm --filter @kohra/mock start",
+    "tunnel": "cloudflared tunnel --url http://localhost:5174"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

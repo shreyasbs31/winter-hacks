@@ -14,8 +14,9 @@ Order follows BP 6 (day-by-day tasks). Brief text, "done when" and watch-outs ar
 | Muhir access | Done (18 Dec) | User `muhir` + `KohraDeveloper` assigned; onboarding sent; `Ci` deployed with termination protection; local CDK deploy fixed (`app.ts` env). Confirm GitHub invite + `main` protection if not already. |
 | S-02 | Merged on `main` (`4b6cf54`, 18 Dec) | Choices in OPEN_QUESTIONS Q45. Muhir's **M** items were in that `contracts:` PR |
 | S-03 | Merged on `main` (`ce5441c`, PR #3, 18 Dec); `Kohra-dev-Identity` deployed; ids in `stages/dev.json`; CI and `deploy-dev` green | User pool, identity pool, roles, two IoT policies, simulator role on dev and demo, `tools/create-responder`. Choices in Q46. The browser connect check stays with S-05 |
-| S-04 | `Kohra-dev-Messaging` deployed locally (18 Dec 4:36 PM); IAM summary and RUNBOOK S-04 step 2 checks matched. Next: live check (step 3), then the PR | Stream `kohra-events-<stage>` (2 provisioned shards, 24 h, AWS-managed encryption) and the five stage-suffixed rules with one role each. Choices in Q47. No `tools/smoke` package (deploy role cannot publish; no AWS mode until S-05); the live check is manual in the IoT console |
-| S-05 to S-15 | Not started | |
+| S-04 | Merged on `main` (`82ccf21`, PR #4, 18 Dec); `Kohra-dev-Messaging` deployed; live check passed (STOPPED and TEAM_ON on `hz` with `sts` and no `did`; both in the stream); CI and `deploy-dev` green | Stream `kohra-events-<stage>` (2 provisioned shards, 24 h, AWS-managed encryption) and the five stage-suffixed rules with one role each. Choices in Q47. No `tools/smoke` package (deploy role cannot publish); the live check is manual in the IoT console |
+| S-05 | Code done on branch `s-05-iot-client` (18 Dec evening): lint, typecheck, test, synth green. Next: Shreyas commits, then RUNBOOK S-05 checks (Chrome, iPhone Safari over `pnpm tunnel`, forced reconnect, Node, 2-hour soak), then the PR and merge | AWS mode behind the S-02 API; local mode unchanged when `brokerUrl` is set. Choices in Q48. Closes the browser connect check S-03 left open. No stack change |
+| S-06 to S-15 | Not started | |
 
 ## TODO
 
@@ -43,10 +44,10 @@ Order follows BP 6 (day-by-day tasks). Brief text, "done when" and watch-outs ar
 | Review and approve the `contracts:` PR (Q45 **M** items) | M | Merged with S-02 | — |
 | Manipal test-road box coordinates | S (sends) | Not sent | Muhir's `data/test-areas.json` |
 | S-03 Identity (user pool, identity pool, `tools/create-responder`) | S writes, S deploys | Merged (`ce5441c`); deployed on dev; ids in `stages/dev.json` | Muhir's console sign-in, iot-attach, S-05 |
-| S-04 Messaging (Kinesis, 5 IoT rules with Q44 names) | S writes, S deploys | Deployed on dev; stream and five rules verified; live check and PR pending | S-05, real `hz` on dev |
+| S-04 Messaging (Kinesis, 5 IoT rules with Q44 names) | S writes, S deploys | Merged (`82ccf21`); deployed on dev; live check passed | S-05, real `hz` on dev |
 | S-10 Edge (S3, CloudFront) | S writes, S deploys | Not started | Muhir's app and console on a real URL; tiles served |
 | `stages/dev.json` values | S (pastes after deploys) | Identity ids and `iotEndpoint` filled; `webOrigin` and API domains null | S-05, Muhir leaving the mock |
-| S-05 iot-client AWS mode | S | Not started | Muhir leaving the mock (was due Fri 2 PM) |
+| S-05 iot-client AWS mode | S | Code on branch `s-05-iot-client`; phone, Chrome and Node checks pending (RUNBOOK S-05) | Muhir leaving the mock (was due Fri 2 PM) |
 | S-06 `levelOf`, cluster, physics | S | Not started | Muhir's beacon screen (`levelOf`) |
 | S-07 Hazard Service v1/v2, bus `kohra-bus-{stage}` | S | Not started | Real domain events for Muhir's Incident Service |
 | Engine and adapter interfaces (M-05) | M | Unknown | S-13 phone messaging |
