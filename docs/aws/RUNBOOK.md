@@ -334,7 +334,7 @@ Creates the per-stage stack `Kohra-<stage>-Messaging` (construct id `Messaging`)
 
 There is no Lambda, no consumer and no queue (those come with S-07), no rule error action and no CloudWatch Logs action (Q17). Choices the TD leaves open are OPEN_QUESTIONS Q47.
 
-Smoke test: there is deliberately no `tools/smoke/package.json`. `deploy-dev` runs `pnpm --filter @kohra/smoke run smoke` whenever that file exists, but the GitHub deploy role cannot publish or subscribe, and `@kohra/iot-client` has no AWS mode until S-05, so a smoke package would fail the next merge's deploy after a successful `cdk deploy`. The live check below is manual, in the IoT console.
+Smoke test: S-07 adds `tools/smoke`. `deploy-dev` runs it, and the script exits 0 immediately on GitHub Actions because the deploy role cannot publish or subscribe (Q47, Q50). The live state-topic check is the S-07 section, on a laptop, after `Hazard` is deployed. The S-04 check below is still the manual IoT console check that a STOPPED reaches `hz` and the stream.
 
 Placeholders in this section are in angle brackets. In zsh a raw `<` is a redirect, so type the real value (for example `dev`) in place of the whole placeholder.
 
@@ -570,3 +570,56 @@ Cognito identity pools have no charge. A few hours of one or two connections and
 - Node: the output of `node-check` (the identity id is fine to paste).
 - Soak: whether it was still connected after 2 hours, and any Error text.
 - Not needed, and never paste: the WebSocket URL from DevTools.
+
+---
+
+## S-07 Hazard Service
+
+Creates the per-stage stack `Kohra-<stage>-Hazard` (construct id `Hazard`): tables `kohra-hazards-<stage>` and `kohra-devices-<stage>`, Lambda `kohra-hazard-<stage>` reading `kohra-events-<stage>`, queue `kohra-hazard-dlq-<stage>`, and bus `kohra-bus-<stage>`. The Sweeper is not in this stack (S-08). Messaging must already exist; the Hazard stack is ordered after it. Region ap-south-1. No new value is pasted into `stages/*.json`.
+
+### 0. Sign in
+
+The Hazard stack takes its account from the `kohra` session. An expired session synths the template and then stops with `Unable to resolve AWS account to use`. Nothing is created.
+
+```sh
+aws sso login --profile kohra
+aws sts get-caller-identity --profile kohra --region ap-south-1
+export AWS_PROFILE=kohra
+export CDK_DEFAULT_ACCOUNT=$(aws sts get-caller-identity --profile kohra --region ap-south-1 --query Account --output text)
+```
+
+The identity command should print `"Account"` and an `Arn` containing `AWSReservedSSO_AdministratorAccess`. Do not paste that JSON into chat.
+
+### 1. Deploy `Hazard` on dev
+
+From the repo root, on Node 22, before you merge. Merging runs `deploy-dev`, which is `cdk deploy --all`.
+
+```sh
+export PATH=/usr/local/bin:$PATH
+pnpm --filter @kohra/infra exec cdk deploy Hazard -c stage=dev --profile kohra
+```
+
+This also checks Messaging, because Hazard reads that stream. Messaging should report no changes. The `addDependency` warning is the same one the other stacks already print. It does not change the deploy.
+
+Answer `y` only if the IAM change is the Hazard function's role and nothing else: read/write on the two new tables, `events:PutEvents` on `kohra-bus-dev`, `iot:Publish` on `kohra/v1/dev/state/*` and `kohra/v1/dev/ops/clusters`, and `iot:RetainPublish` on `kohra/v1/dev/state/*` only. No publish on `hz`, `evt` or `simctl`. No new user, no access key. If anything else appears, answer `n`.
+
+Expected outputs (not stage-file keys):
+
+```
+HazardsTable = kohra-hazards-dev
+DevicesTable = kohra-devices-dev
+BusName = kohra-bus-dev
+```
+
+### 2. Smoke on a laptop
+
+This uses a Cognito driver identity, the same way a phone does. It does not use the deploy role. It publishes one simulated STOPPED on tile `tdbmz` (Arabian Sea, 16.5 N, 68.2 E), waits until that hazard is in the retained tile state, then publishes RESUMED.
+
+```sh
+export PATH=/usr/local/bin:$PATH
+pnpm --filter @kohra/smoke run smoke -- --stage dev
+```
+
+Expected: exit 0, and a line `STOPPED <id> on kohra/v1/dev/state/tdbmz within 3000ms, then resumed`. The first deploy can be cold and miss 3 seconds; run it once more before treating a timeout as a product failure. A timeout still attempts RESUMED when the STOPPED was seen.
+
+`deploy-dev` runs the same command and exits 0 without connecting. That skip is deliberate until the workflow can assume the simulator role. Do not read a green deploy as a passed smoke.

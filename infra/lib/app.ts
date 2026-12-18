@@ -1,6 +1,7 @@
 import { type App, type Environment, Tags } from 'aws-cdk-lib';
 import type { StageConfig } from '@kohra/core/contracts';
 import { CiStack } from './ci-stack';
+import { HazardStack } from './hazard-stack';
 import { IdentityStack } from './identity-stack';
 import { MessagingStack } from './messaging-stack';
 
@@ -11,7 +12,7 @@ export const DEPLOY_BRANCH = 'main';
 export function buildApp(
   app: App,
   stage: StageConfig,
-): { ci: CiStack; identity: IdentityStack; messaging: MessagingStack } {
+): { ci: CiStack; identity: IdentityStack; messaging: MessagingStack; hazard: HazardStack } {
   const account = process.env.CDK_DEFAULT_ACCOUNT;
   const env: Environment =
     account !== undefined && account !== ''
@@ -40,5 +41,13 @@ export function buildApp(
   });
   Tags.of(messaging).add('stage', stage.stage);
 
-  return { ci, identity, messaging };
+  const hazard = new HazardStack(app, 'Hazard', {
+    stackName: `Kohra-${stage.stage}-Hazard`,
+    env,
+    stageConfig: stage,
+  });
+  hazard.addDependency(messaging);
+  Tags.of(hazard).add('stage', stage.stage);
+
+  return { ci, identity, messaging, hazard };
 }
