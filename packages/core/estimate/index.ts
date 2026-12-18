@@ -1,4 +1,5 @@
 import type { KohraConfig } from '@kohra/core/contracts';
+import { createSpeedEstimatorImpl, isStillImpl } from './estimator';
 
 /** GPS sample in internal units (metres, seconds, m/s) fed to the estimator. */
 export interface GpsFix {
@@ -70,13 +71,10 @@ export interface SpeedEstimator {
 
 /** Evaluates the 1 s magnitude-based stillness test (`still.*`). Feeds ZUPT only, never declares stops. */
 export function isStill(samples: readonly MotionSample[], cfg?: KohraConfig): boolean {
-  void samples;
-  void cfg;
-  throw new Error('Not implemented: M-02 isStill');
+  return isStillImpl(samples, cfg);
 }
 
 /** Creates a deterministic speed/acceleration estimator (Kalman filter + mount calibration + ZUPT). */
 export function createSpeedEstimator(cfg?: KohraConfig): SpeedEstimator {
-  void cfg;
-  throw new Error('Not implemented: M-02 createSpeedEstimator');
+  return createSpeedEstimatorImpl(cfg);
 }
