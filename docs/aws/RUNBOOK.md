@@ -445,3 +445,128 @@ This deletes the stream (with any records in it), the five rules and their roles
 - Whether `cdk deploy Messaging` succeeded (last lines if not), and whether the IAM summary matched.
 - Whether the stream summary and the five rules matched step 2.
 - Whether steps 3 and 4 of the live check showed what was expected (paste the `hz` messages; they hold no device id).
+
+---
+
+## S-05 IoT client (AWS mode)
+
+The AWS mode of `@kohra/iot-client` (TD 12.4, decided Q27). It is used when the stage file has no `brokerUrl`: Cognito GetId (once; the browser keeps the identity id in IndexedDB) and GetCredentialsForIdentity, a SigV4-presigned `wss://<iotEndpoint>/mqtt` (service `iotdevicegateway`, only `host` signed, the session token appended after the signature), and mqtt.js with client id = identity id. Before every socket open, first connect and every reconnect, it refreshes credentials when they are within 5 minutes of expiry and presigns again. A stage with `brokerUrl` (`local`) still uses aedes exactly as before. Choices the TD leaves open are OPEN_QUESTIONS Q48.
+
+Nothing to deploy. S-05 changes no stack, and merging should show `deploy-dev` with no changes to Ci, Identity or Messaging. These checks use no AWS CLI and no AWS profile. The browser and Node connect as anonymous drivers through the `kohra-identities-dev` identity pool, exactly as a phone will.
+
+**Do not set `AWS_PROFILE` for these checks.** The client never reads it, or any access key or `~/.aws` file. That is deliberate (an NFR-07 unit test proves it). Leave the profile unset anyway, so the Node check runs the same way a phone does. If your shell exports one, run `unset AWS_PROFILE` in that terminal first.
+
+Placeholders in this section are in angle brackets. In zsh a raw `<` is a redirect, so type the real value in place of the whole placeholder.
+
+Any AWS console step below starts with the region menu (top right) on **Asia Pacific (Mumbai) ap-south-1**. The IoT MQTT test client only sees the broker of the selected region.
+
+### 0. Before you start
+
+From the repo root:
+
+```sh
+export PATH=/usr/local/bin:$PATH
+node -v
+pnpm install
+```
+
+Expected: `v22.x`. `pnpm install` finishes without errors.
+
+### 1. Desktop Chrome
+
+```sh
+pnpm --filter @kohra/iot-client dev
+```
+
+Open `http://localhost:5174` in Chrome. This is a dev-only page in `packages/iot-client/dev`. Port 5173 is kept for the drive app (TD 12.6).
+
+Expected within a few seconds:
+
+- **Status** goes `connecting`, then `connected` (green).
+- **Identity id** shows `ap-south-1:<guid>`. It is not a secret.
+- **Subscribed** lists `kohra/v1/dev/hz/ttnfv, kohra/v1/dev/state/ttnfv`. These are the only two filters. No wildcard, because the driver role does not allow one.
+- **Error** says `none`.
+
+Then:
+
+1. Reload the page. The identity id is the same.
+2. Click **Connect**. Status briefly shows `disconnected` and `connecting`, then `connected` again. The identity id is still the same, and no new identity is created.
+3. Click **Publish STOPPED (flags.sim)**. That sends the TD 5 STOPPED example with `flags.sim` true to `kohra/v1/dev/evt/ttnfv`. Expected under **Last message**: topic `kohra/v1/dev/hz/ttnfv`; check `HzPayload valid; sts present; did absent`; the body has `"sim": true` and an `sts`.
+
+The page publishes nothing on load. Only that button publishes.
+
+### 2. iPhone Safari
+
+Keep step 1's terminal running. In a second terminal, from the repo root:
+
+```sh
+pnpm tunnel
+```
+
+If zsh says `cloudflared: command not found`, run `brew install cloudflared` and try again. The command prints an address like `https://<words>.trycloudflare.com`. Open that address in Safari on the iPhone. A LAN address over plain http (`http://192.168.x.x:5174`) does not work, and neither does `localhost`. Use the trycloudflare address.
+
+Expected: the same as step 1. The identity id differs from Chrome's, because each browser is its own anonymous identity. Reload: same id as before on this phone. **Publish STOPPED** comes back on `hz` with `sts` and no `did`.
+
+The tunnel address changes every time `pnpm tunnel` starts. Stop it with Ctrl-C when you are done.
+
+### 3. Forced reconnect (FR-RES-05)
+
+With the page connected (Chrome or iPhone), turn Wi-Fi off, wait about 10 seconds, and turn it back on. On the iPhone use Airplane mode, because with Wi-Fi off it may stay connected over mobile data.
+
+Expected in **Status history**: `reconnecting`, then `connected (x s after the drop)`. FR-RES-05 is at most 20 seconds after the network returns. Backoff is 1, 2, 4, 8, then 15 s, each ±20 %. The drop itself may only be noticed after the 30 s keep-alive if the operating system does not close the socket at once, so time it from the moment the network comes back. The identity id is unchanged. Press **Publish STOPPED** once more. It arrives, which shows the subscriptions came back.
+
+### 4. Node
+
+In any terminal, from the repo root, with no AWS profile:
+
+```sh
+pnpm --filter @kohra/iot-client node-check
+```
+
+It loads `stages/dev.json` with `loadStageConfig('dev')`, connects with `createIotClient`, subscribes to the same two `ttnfv` topics, prints the identity id, and disconnects. It never publishes, and no workflow runs it. Expected output:
+
+```
+status: connecting
+status: connected
+identity id: ap-south-1:<guid>
+subscribed: kohra/v1/dev/hz/ttnfv, kohra/v1/dev/state/ttnfv
+status after subscribe: connected
+status: disconnected
+```
+
+Exit code 0. In Node the identity id lives only in memory (provisional Q48), so every run creates a new anonymous identity in the pool. Identities cost nothing.
+
+### 5. Two-hour soak (BP 4 done-when)
+
+Leave the Chrome page from step 1 open for 2 hours with the laptop on power. Run `caffeinate -dims` in a spare terminal so the Mac does not sleep, and stop it with Ctrl-C afterwards. Force 3 or 4 reconnects spread over the two hours, as in step 3. You do not have to watch in between.
+
+Expected at the end: status `connected`; each drop in **Status history** followed by `connected` within 20 s of the network returning; the same identity id; one more **Publish STOPPED** comes back on `hz`. Cognito credentials last about one hour, so the soak crosses at least one expiry. The next reconnect after that fetches new credentials and looks no different on the page. If **Error** shows anything, paste it.
+
+### Optional: see the client id in the stream
+
+This shows the client id equals the identity id. With the AWS CLI, after a **Publish STOPPED** from the page, run the S-04 step 4 loop (it uses `--profile kohra --region ap-south-1`). The STOPPED record in `kohra-events-dev` has `did` equal to the identity id the page shows. The record also holds the TD 5 example position, not yours.
+
+### If a connect fails (BP 9 checklist, in this order)
+
+- **Error starts `could not get Cognito credentials`**: the Cognito call failed before any socket opened. Rerun the S-03 step 2 check of `AllowUnauthenticatedIdentities` (expect `True`), and check `identityPoolId` in `stages/dev.json`.
+- **Error starts `could not connect to wss://...`** (Node adds `Unexpected server response: 403`): check these in order.
+  1. Token appended after the signature. In Chrome DevTools, Network, WS, the request URL ends with `X-Amz-Security-Token=...` after `X-Amz-Signature=...`. Do not paste or share that URL: it holds a session token that works for up to an hour.
+  2. Service name. `X-Amz-Credential` in that URL ends `/ap-south-1/iotdevicegateway/aws4_request`.
+  3. Client id equal to the identity id. The NFR-07 unit tests prove the client sends it. The optional stream check above shows it live.
+  4. The driver role. Rerun the S-03 step 2 `get-role-policy` commands for `kohra-driver-dev` (`--profile kohra --region ap-south-1`). If it differs from the S-03 list, stop and tell the agent; do not edit the policy.
+  5. The phone's clock. Settings, General, Date & Time, Set Automatically on. A clock more than a few minutes off makes the signature invalid.
+
+  Only after all five check out does anyone consider Amplify PubSub (BP 9). The agent does not add it.
+
+### Cost
+
+Cognito identity pools have no charge. A few hours of one or two connections and a handful of messages are a negligible share of the AWS IoT Core connectivity and messaging prices. Monthly: about US$0. This is not a Pricing API quote.
+
+### Values to paste back to the agent
+
+- Chrome: connected yes or no, identity id, same after reload, STOPPED came back with `sts` and no `did`.
+- iPhone Safari over the tunnel: the same four answers.
+- Forced reconnect: the seconds shown after `connected` in Status history.
+- Node: the output of `node-check` (the identity id is fine to paste).
+- Soak: whether it was still connected after 2 hours, and any Error text.
+- Not needed, and never paste: the WebSocket URL from DevTools.

@@ -13,6 +13,7 @@ export {
   reconnectDelayMs,
   type ConnectOptions,
   type ConnectionStatus,
+  type IotClientDeps,
   type KohraIotClient,
   type MessageHandler,
   type StatusHandler,

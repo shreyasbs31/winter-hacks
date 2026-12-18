@@ -8,7 +8,7 @@ Status at a glance (updated 18 Dec, after the doc update of 03:48):
 | --- | --- |
 | Decided (docs updated) | Q1, Q2, Q3, Q4, Q6, Q7, Q8, Q9, Q13, Q17, Q18, Q26, Q27, Q33 |
 | Decided (docs not yet updated) | Q44 (Shreyas, 18 Dec message 3: stage segment in topics and rule names) |
-| Provisional (agent's choice, awaiting confirmation) | Q5, Q10, Q11, Q12, Q14, Q15, Q16, Q19 to Q25, Q28 to Q32, Q34 to Q39, Q43, Q45, Q46, Q47 |
+| Provisional (agent's choice, awaiting confirmation) | Q5, Q10, Q11, Q12, Q14, Q15, Q16, Q19 to Q25, Q28 to Q32, Q34 to Q39, Q43, Q45, Q46, Q47, Q48 |
 | Open, needs Shreyas | none |
 | Doc lags to fix in the docs (agent follows the newer section) | Q40, Q41, Q42 |
 
@@ -65,6 +65,7 @@ Status at a glance (updated 18 Dec, after the doc update of 03:48):
 | Q45 | Contract details the TD leaves open (S-02 review, 18 Dec); list below. Items marked **M** need Muhir's yes in the `contracts:` PR | S-02 |
 | Q46 | Identity stack names, Cognito settings, role mapping, simulator trust, and what is pasted into the stage file (S-03); list below | S-03 |
 | Q47 | Messaging stack choices (S-04): stream name `kohra-events-<stage>`, DESTROY on every stage, AWS-managed encryption, rule role names, no rule error action, no smoke package yet; list below | S-04 |
+| Q48 | iot-client AWS mode choices (S-05): IndexedDB database `kohra`, Node identity id in memory, presign expiry = remaining credential life, presign before every open, `clientId` rejected in AWS mode, dev page on 5174 and `pnpm tunnel`; list below | S-05 |
 
 ## New since the doc update
 
@@ -135,6 +136,20 @@ Each is the smallest choice consistent with the docs. Fixed by the docs and not 
 6. **Basic Ingest SQL keeps a FROM clause** naming the rule's own `$aws/rules/<rule>` topic. AWS makes FROM optional for rules reached only by Basic Ingest; naming the topic keeps the SQL self-describing.
 7. **No `tools/smoke` package yet.** `deploy-dev` and `deploy.yml` run `pnpm --filter @kohra/smoke run smoke` whenever `tools/smoke/package.json` exists. The deploy role cannot publish or subscribe, and `@kohra/iot-client` has no AWS mode until S-05, so a smoke package now would fail the deploy after a successful `cdk deploy`. The S-04 live check is manual (RUNBOOK S-04 step 3) on the TD 5 example tile `ttnfv`; the fixed smoke tile of Q25 is still to be chosen.
 8. **Test IDs.** Besides FR-RLY-03 (fast rule, no service in the path) and FR-DET-08 (device id only from the connection), the Messaging assertions use the NFR IDs the Identity tests already use: NFR-07 for least-privilege rule roles, NFR-08 for 24-hour retention, encryption and no logging, NFR-13 for shard count and cost tags.
+
+### Q48. iot-client AWS mode choices the TD leaves open (provisional, S-05)
+
+Each is the smallest choice consistent with TD 12.4. Fixed by the docs and not in this list: unauthenticated GetId and GetCredentialsForIdentity, refresh `reconnect.credRefreshBeforeExpiryMin` before expiry, service `iotdevicegateway`, only `host` signed, the token appended after the signature, `@smithy/signature-v4` with `@aws-crypto/sha256-js`, mqtt.js protocol 4, client id = identity id, keep-alive 30 s, clean session false, QoS 1, the Q16 backoff, and the `ws` transport in Node.
+
+1. **IndexedDB.** One database, `kohra` (version 1), with one object store, `kv`, holding the ARCHITECTURE section 8 key `identityId`. The TD names neither the database nor the object store. Later briefs add `outbox`, `hazardCache` and the other keys, and bump the version when they need their own stores. If IndexedDB fails, the client still connects; the identity is then not kept across reloads.
+2. **Node keeps the identity id in memory** for the life of the client. For the package's shared client that is the process. It is per client, not per process, because two clients with one identity would share one client id and disconnect each other (TD 12.3). Every Node run gets a new anonymous identity.
+3. **Presign expiry = the remaining credential lifetime**, and the URL is signed again before every socket open, so there is no separate presign lifetime and no config key.
+4. **Re-signing on reconnect.** mqtt.js 5 calls `transformWsUrl` synchronously, and the smithy presign is async. So the client refreshes credentials (inside the refresh window) and presigns right before the first connect and before every `reconnect()` it schedules. The hook then returns that URL. Every open gets a new signature and none is reused. TD 12.4 says the hook re-signs, and the effect is the same. If the refresh fails (offline past expiry), the attempt counts as a failed reconnect and the next backoff step runs. There is no second reconnect loop.
+5. **`clientId` in AWS mode throws** instead of being ignored. The driver role allows only the caller's own identity id (S-03 "connecting as another client ID fails").
+6. **Cognito client settings.** Credentials are a provider that always rejects, so an AWS profile or key on the machine can never sign. Region comes from the stage. Every setting the Node SDK would otherwise look up in the environment or `~/.aws` is set explicitly: defaults mode `standard`, FIPS and dual-stack off, configured endpoint URLs ignored, no auth-scheme preference, no app id. `maxAttempts` is 1, so the client's reconnect backoff is the only retry.
+7. **Optional dependencies of `createIotClient`.** It takes `{ identityStore, cognito, now, connectMqtt }`; apps call it with nothing. No `identityId()` method was added to the client API. The dev page and the Node check read the id from the store they pass in.
+8. **Dev page and tunnel.** The dev page lives in `packages/iot-client/dev`, because there is no `apps/drive` yet. Vite is a devDependency of `@kohra/iot-client` and serves it on port 5174, with `allowedHosts: ['.trycloudflare.com']`. Root `pnpm tunnel` is `cloudflared tunnel --url http://localhost:5174`. TD 12.6 says 5173, the drive app's port. Point the script at 5173 when `apps/drive` exists. The Node check is `pnpm --filter @kohra/iot-client node-check` (tsx devDependency). It never publishes and no workflow runs it.
+9. **A failed first connect** rejects with the last socket error as its `cause` (in Node, for example, `Unexpected server response: 403`), for the BP 9 checklist. The message never contains the presigned URL.
 
 ---
 
