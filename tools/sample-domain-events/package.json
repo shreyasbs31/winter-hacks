@@ -1,0 +1,19 @@
+{
+  "name": "@kohra/sample-domain-events",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "emit": "tsx src/main.ts",
+    "typecheck": "tsc -p .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@kohra/core": "workspace:*"
+  },
+  "devDependencies": {
+    "tsx": "^4.23.16",
+    "typescript": "~5.9.3",
+    "vitest": "^5.1.2"
+  }
+}

@@ -121,6 +121,7 @@ Rule SQL version 2016-03-23; Basic Ingest needs `$aws/rules/<rule>` topic ARNs; 
 - **SimCommand**: `cmd (start|stop|reset), scenario, adoption, seed`. SimFrame and SimCommand get `v: 1` (provisional, Q5).
 - **Head and tail** (TD 10.3, decided Q9): head = the live beacon with the largest `s` on the cluster's way (the way of the opening beacon); beacons on other ways (joined via `ref`) become head only when no live beacon is on the cluster's way, choosing the one nearest the previous head; no live beacon → the queue member nearest the previous head. Tail = the member farthest behind the head among those below 15 km/h heard within 60 s: same way by `s` (a member with larger `s` than the head is never tail), other ways by straight-line distance from the head; none → tail = head. `qlen` along the road when head and tail share a way, else straight-line. The cloud merges only on the same way or via `ref`; the phone's 150 m merge and `ref` use the look-ahead path (TD 9.3).
 - Every payload is versioned JSON validated by the same zod schema on both ends (TD 5); breaking changes ship as v2 topics alongside v1 (TD 5 Versioning).
+- **As built in `packages/core/contracts` (S-02):** one file per payload (`event.ts`, `ack.ts`, `tile-state.ts`, `cluster-change.ts`, `responder.ts`, `hz-payload.ts`, `incident-change.ts`, `sim.ts`, `domain-events.ts`, `rest.ts`, `road-tile.ts`), shared pieces in `primitives.ts`, topic builders in `topics.ts` (with the stage, Q44), thresholds in `config.ts`, the TD 5 examples in `fixtures/td5.ts`. Every object schema is strict (unknown keys rejected). `HzPayload` is what a follower parses on `hz/{gh5}` and rejects `did`; `EventWithDid` / `AckWithDid` are the stream records. Choices the TD leaves open are in OPEN_QUESTIONS Q45 (positions without accuracy are `{lat, lon}`; IncidentChange has no `home` and `dir` in degrees; `cls` names indexed by tile class; P0 profiles CAR and HEAVY; SimCommand `adoption` in percent; bus `kohra-bus-{stage}`).
 
 ## 6. Domain events on EventBridge bus `kohra-bus` (TD 10.6, ADR-12)
 
@@ -144,6 +145,8 @@ Envelope (TD 10.6, decided Q2): source `kohra.hazard`, detail-type = the event n
 | PileupForming | `pos` (head), `roadName, hdg, members, qlen` |
 
 No device ID anywhere. Detail schemas live in contracts; `tools/sample-domain-events` emits exactly these. Incident keys `I-{hz}` (crash) and `P-{clusterId}` (pileup).
+
+As built (S-02): the bus of a stage is `kohra-bus-{stage}` (`domainEventBusName`, TD 15.2 stage suffix; provisional Q45). The Hazard Service builds entries with `toPutEventsEntry`; the Incident Service Lambda parses its input with `HazardDomainEvent` (a union on `detail-type`, so `detail` is typed per event). `pnpm --filter @kohra/sample-domain-events emit --format lambda` prints Lambda-shaped samples; `--format put-events --stage <stage>` prints entries for `aws events put-events` once the bus exists (S-07).
 
 ## 7. DynamoDB tables (TD 7), all on-demand with TTL
 

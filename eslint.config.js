@@ -66,5 +66,29 @@ export default defineConfig(
       ],
     },
   },
+  {
+    // The driver app and console bundle @kohra/iot-client; only src/node.ts may use Node APIs.
+    files: ['packages/iot-client/src/**/*.ts'],
+    ignores: ['packages/iot-client/src/node.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [{ regex: '^node:', message: 'Browser code: Node APIs go in src/node.ts.' }],
+          paths: ['fs', 'path', 'os', 'crypto', 'net', 'tls', 'child_process'].map((name) => ({
+            name,
+            message: 'Browser code: Node APIs go in src/node.ts.',
+          })),
+        },
+      ],
+      'no-restricted-globals': [
+        'error',
+        ...['process', 'Buffer', 'require'].map((name) => ({
+          name,
+          message: 'Browser code: Node APIs go in src/node.ts.',
+        })),
+      ],
+    },
+  },
   prettier,
 );

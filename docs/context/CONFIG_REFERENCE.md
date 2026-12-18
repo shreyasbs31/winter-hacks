@@ -157,36 +157,64 @@ Every key in TD 22 (`@kohra/core/contracts/config.ts`), one row per key. The pho
 
 ## Added from prose
 
-Decided Q3: each value below goes into `config.ts` with a clear key, the prose value and a comment citing its section. The key names are chosen in S-02 and this section becomes a table of `key | value | unit | section`, which Shreyas copies into TD 22. Until then this is the candidate list. Acceptance-criterion time bounds (for example "within 2 s" in an AC) are test bounds, not thresholds, unless a component acts on them.
+Decided Q3: every threshold that the doc text states but TD 22 does not list is a key in `config.ts`, with a comment citing its section. Key names were chosen in S-02 (provisional until Shreyas copies this table into TD 22). `contracts.test.ts` fails if a key below is missing from `config.ts`. Acceptance-criterion time bounds (for example "Beacon line within 2 s" in FR-SLF-01, "Are you OK within 1 s" in FR-SOS-02) are test bounds, not thresholds, so they are not config keys. The 150 m `ref` merge on beacon events (TD 5, TD 8.4) is the existing `rel.placeMergeM`.
 
-Not in the docs at all but needed (provisional, OPEN_QUESTIONS Q16): `reconnect.jitter` 0.2. The 45° value is from TD 9.3 and gets key `rel.headingUnknownRoadDeg` (provisional naming, Q10).
+| Key | Default | Unit | Section | Used by |
+| --- | --- | --- | --- | --- |
+| `gps.timeoutMs` | 10000 | ms | TD 8.1 (watchPosition timeout) | M (location adapter) |
+| `cal.stillRefreshS` | 2 | s | TD 8.2 (down axis refreshed after this long still) | M (estimate) |
+| `cal.resetHoldS` | 2 | s | TD 8.2 (reset after `cal.resetDeg` held this long) | M (estimate) |
+| `ui.driveEndHoldS` | 2 | s | FR-ONB-06 (press-and-hold to end Drive Mode) | M (screens) |
+| `ui.inputLockKmh` | 10 | km/h | FR-ONB-06, FR-ONB-07, FR-DET-07, FR-SET-01, FR-PRF-01, TD 8.6 | M (screens) |
+| `ui.redFlashHz` | 1 | Hz | FR-ALR-06 | M (screens) |
+| `resume.windowMin` | 5 | min | TD 22 lists it in the Resilience row; grouped with `resume.*` | M (shell) |
+| `match.radiusAccFactor` | 2 | times | TD 22 ("or 2 × accuracy"), TD 9.1 | M (match) |
+| `match.minSigmaM` | 5 | m | TD 9.1 (σ = max(accuracy, 5 m)) | M (match) |
+| `match.headingMinSpeedMs` | 2 | m/s | TD 9.1 (heading term above 2 m/s) | M (match) |
+| `rel.headingUnknownRoadDeg` | 45 | ° | TD 9.3 (follower road unknown; provisional Q10) | S (relevance) |
+| `alert.tailJumpMinGapS` | 2 | s | TD 9.4 (with `alert.minVoiceGapS`, Q11) | S (alert scheduler) |
+| `advice.stepKmh` | 5 | km/h | TD 9.5, PRD 7.3 (safe speed rounded down; one clip per step) | S (physics, audio) |
+| `advice.clipMinKmh` | 10 | km/h | PRD 7.3 (Q15) | S (audio) |
+| `advice.clipMaxKmh` | 80 | km/h | PRD 7.3 (Q15) | S (audio) |
+| `audio.unlockSilenceMs` | 50 | ms | TD 12.3 (silent buffer in the Start handler) | S (audio), M (Start handler) |
+| `vis.cacheCfMin` | 15 | min | TD 4 S5, TD 6 | S (visibility) |
+| `vis.cacheDdbMin` | 30 | min | TD 4 S5, TD 7 | S (visibility) |
+| `vis.refreshRequestedWithinMin` | 60 | min | TD 4 S5 (refresh cells requested in the last hour) | S (visibility) |
+| `vis.refreshBatchCells` | 50 | count | TD 4 S5 | S (visibility) |
+| `vis.outlookHours` | 12 | h | TD 6 | S (visibility) |
+| `vis.throttleRps` | 100 | requests/s | TD 6 | S (visibility) |
+| `vis.throttleBurst` | 200 | requests | TD 6 | S (visibility) |
+| `late.routineMaxS` | 600 | s | Q22 (SOS_OK, SOS_HELP, TEAM_ON, TEAM_OFF) | S (hazard) |
+| `late.ackMaxS` | 60 | s | Q22 | S (hazard) |
+| `reconnect.jitter` | 0.2 | share | Q16 (not in the docs; ± per backoff step) | S (iot-client) |
+| `reconnect.keepAliveS` | 30 | s | TD 12.4 | S (iot-client) |
+| `reconnect.credRefreshBeforeExpiryMin` | 5 | min | TD 12.4 | S (iot-client) |
+| `reconnect.jitterSpreadMaxS` | 60 | s | TD 18.2 (launch setting, unused in P0, Q16) | none in P0 |
+| `clock.offsetCalls` | 5 | count | TD 8.8 | S (messaging) |
+| `clock.offsetRefreshMin` | 10 | min | TD 8.8 | S (messaging) |
+| `clock.offsetNudgeMs` | 500 | ms | TD 8.8 | S (messaging) |
+| `mqtt.maxFiltersPerSubscribe` | 8 | count | TD 5, TD 12.4 (an AWS IoT limit) | S (iot-client) |
+| `hazard.hzReuseS` | 90 | s | TD 5 (a STOPPED within 90 s of its HARD_BRAKE reuses the `hz`) | M (detect) |
+| `hazard.queueClusterSearchM` | 1500 | m | TD 10.2 | S (cluster) |
+| `hazard.retainedPerTilePerS` | 1 | count/s | TD 4 S2, TD 18.2 (an AWS IoT limit) | S (hazard, sweeper) |
+| `hazard.warnedByCap` | 10000 | count | TD 10.2 | S (cluster) |
+| `hazard.warnedByHashHexLen` | 24 | hex characters | Q35 | S (hazard) |
+| `hazard.sweeperLoops` | 4 | count | TD 10.7 | S (sweeper) |
+| `hazard.sweeperLoopGapS` | 15 | s | TD 10.7 | S (sweeper) |
+| `hazard.latencySampleMaxReceiptMs` | 1000 | ms | TD 17.1 | S (hazard metrics) |
+| `smoke.deadlineS` | 3 | s | TD 15.3, BP 7 | S (tools/smoke) |
+| `ops.logRetentionDays` | 14 | days | TD 16.1, TD 17.2, Q17 | S (infra) |
+| `ops.dlqRetentionDays` | 1 | days | TD 4 S2, Q17 | S (infra) |
+| `kinesis.batchSize` | 100 | records | TD 4 S2 | S (infra) |
+| `kinesis.batchWindowS` | 0 | s | TD 4 S2 | S (infra) |
+| `kinesis.parallelisation` | 1 | factor | TD 4 S2 | S (infra) |
+| `kinesis.retries` | 2 | count | TD 4 S2 | S (infra) |
+| `alarm.latencyP95Ms` | 2000 | ms | TD 17.3 | S (observability) |
+| `alarm.latencyBreachesIn5` | 3 | minutes of 5 | TD 17.3 | S (observability) |
+| `alarm.errorPct` | 1 | % | TD 17.3 | S (observability) |
+| `alarm.iteratorAgeMs` | 5000 | ms | TD 17.3 | S (observability) |
+| `alarm.budgetUsd` | 10, 25 | US$ | TD 17.3 | S (observability) |
+| `console.routeThrottleRps` | 20 | requests/s | TD 6 (route throttling, Q30) | M (incident API) |
+| `crash.stillKmh` | 5 | km/h | TD 8.6 (P1 automatic crash: speed after impact) | M (P1) |
 
-| Value | Where it appears | Used by |
-| --- | --- | --- |
-| 10 km/h input lock, Report crash button, Settings, profile change | FR-ONB-06, FR-ONB-07, FR-DET-07, FR-SET-01, FR-PRF-01, TD 8.6 | M (screens) |
-| 2 s press-and-hold to end Drive Mode | FR-ONB-06 | M |
-| 45° heading tolerance when the place's road is unknown | TD 9.3 pseudo-code | S (relevance) |
-| 2 s minimum before a tail-jump re-announcement | TD 9.4 | S (alert scheduler) |
-| 90 s window in which a STOPPED reuses its HARD_BRAKE's `hz` | TD 5 | M (detect) |
-| 150 m merge for `ref` on beacon events | TD 5, TD 8.4 (equals `rel.placeMergeM`) | M, S |
-| 1.5 km search for a queue event's cluster ahead | TD 10.2 | S (cluster) |
-| 1 retained publish per second per tile | TD 4 S2, FR-QUE-02, TD 18.2 (an AWS IoT limit) | S (Hazard, Sweeper) |
-| `warnedBy` cap 10,000 | TD 10.2 | S (cluster) |
-| Sweeper loop: 4 checks, 15 s apart | TD 10.7 | S |
-| Alert latency sample only if audio started within 1 s of receipt | TD 17.1 | S (Hazard metrics) |
-| Clock offset: 5 calls, refresh every 10 min, nudge at 500 ms difference | TD 8.8 | S (messaging) |
-| Credentials refresh 5 min before expiry | TD 12.4 | S (iot-client) |
-| MQTT keep-alive 30 s | TD 12.4 | S (iot-client) |
-| 8 filters per SUBSCRIBE (an AWS IoT limit) | TD 5, TD 12.4 | S |
-| Beacon line within 2 s; Are you OK within 1 s | FR-SLF-01, FR-SOS-02 (acceptance criteria) | M |
-| Calibration: down axis refreshed after 2 s still; reset after 20° for 2 s (the 2 s) | TD 8.2 | M |
-| Crash detection `vEst < 5 km/h` (P1) | TD 8.6 | M (P1) |
-| Red flash 1 Hz | FR-ALR-06 | M |
-| Smoke test deadline 3 s | TD 15.3, BP 7 | S (tools/smoke) |
-| Visibility cache: CloudFront 15 min, DynamoDB 30 min, refresh cells requested in the last hour, 50 cells per upstream call, 12 h horizon | TD 4 S5, TD 6 | S (visibility) |
-| API throttles: visibility 100 rps (burst 200), console 20 rps per user | TD 6 | S, M |
-| Log retention 14 days | TD 16.1, TD 17.2 | S |
-| Alarm thresholds (2,000 ms p95 in 3 of 5 min; 1% errors; 5,000 ms iterator age; budgets US$10, US$25) | TD 17.3 | S |
-| Kinesis consumer: batch 100, window 0, parallelisation 1, 2 retries | TD 4 S2 | S |
-| Reconnect jitter spread (up to 60 s) | TD 18.2 | S |
-| Safe-speed clip range 10 to 80 km/h in steps of 5 | PRD 7.3 | S (audio) |
+Key layout differences from the TD 22 text (same values): `rel.leadS` is `{ CAR: { AMBER, RED, RED_PLUS }, HEAVY: {...} }`, `rel.minDistM` is `{ AMBER, RED, RED_PLUS }`, and `phys.reactionS` / `phys.brakeMs2` are `{ CAR, HEAVY, TWO_WHEELER }`, keyed by the contract enums so code indexes them with `event.prof` and the level.

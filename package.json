@@ -13,7 +13,8 @@
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
     "traceability": "pnpm --filter @kohra/traceability run report",
-    "synth": "pnpm --filter @kohra/infra run synth"
+    "synth": "pnpm --filter @kohra/infra run synth",
+    "mock": "pnpm --filter @kohra/mock start"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

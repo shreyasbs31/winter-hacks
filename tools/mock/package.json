@@ -1,0 +1,26 @@
+{
+  "name": "@kohra/mock",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "tsx src/start.ts",
+    "typecheck": "tsc -p .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@kohra/fake-hazards": "workspace:*",
+    "aedes": "^1.3.0",
+    "ws": "^8.23.3"
+  },
+  "devDependencies": {
+    "@kohra/core": "workspace:*",
+    "@types/ngeohash": "^0.6.8",
+    "@types/ws": "^8.5.13",
+    "mqtt": "^5.18.0",
+    "ngeohash": "^0.6.4",
+    "tsx": "^4.23.16",
+    "typescript": "~5.9.3",
+    "vitest": "^5.1.2"
+  }
+}

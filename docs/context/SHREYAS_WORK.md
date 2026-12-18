@@ -1,5 +1,7 @@
 # Shreyas's work: briefs S-01 to S-15
 
+> Shreyas's tracker, kept by Shreyas's agent. Muhir's briefs (M-xx) are not tracked here; for an agent working for Muhir, this file only shows what Shreyas is doing and what Muhir is waiting on.
+
 Order follows BP 6 (day-by-day tasks). Brief text, "done when" and watch-outs are from BP 4; feeding sections are the ones BP 4 names. (TD x.y) = Technical Design, (PRD x.y) = PRD, (BP x) = Build and Demo Plan.
 
 ## Status (update after every brief or decision)
@@ -9,8 +11,8 @@ Order follows BP 6 (day-by-day tasks). Brief text, "done when" and watch-outs ar
 | Phase 0 (context, AGENTS.md, rules) | Done, 18 Dec early morning IST | "Go" received with decisions (message 2) |
 | Docs update (03:48) | Done | PRD, TD, BP replaced on disk by Shreyas; context files updated to match |
 | S-01 | Done (18 Dec) | CI and `deploy-dev` green on `main`; bootstrap + `KohraCi` + `KOHRA_DEPLOY_ROLE_ARN`; OIDC trust uses GitHub `sub` with owner/repo ids (`repo:shreyasbs31@*/winter-hacks@*:*`). Deferred: S3 sync + invalidation in deploy (S-10), smoke in deploy (S-04/S-07). |
-| Muhir access | Shreyas next (before / parallel S-02) | `MUHIR_ONBOARDING.md`, PowerUser + boundary JSON, GitHub PR on `main`; redeploy `Ci` for termination protection. |
-| S-02 | After Shreyas OK on S-01 (given) | Stage-aware topics (Q44); contracts + `pnpm mock`. |
+| Muhir access | Done (18 Dec) | User `muhir` + `KohraDeveloper` assigned; onboarding sent; `Ci` deployed with termination protection; local CDK deploy fixed (`app.ts` env). Confirm GitHub invite + `main` protection if not already. |
+| S-02 | Reviewed and green locally (18 Dec ~3 PM); waiting for Shreyas to open the `contracts:` PR and Muhir to approve | Review fixed: mock broker never answered (aedes 1.x needs `createBroker`), geohash pattern missed y/z, flags not strict, IncidentChange shape, config key names, iot-client not browser-safe and no reconnect. Choices in OPEN_QUESTIONS Q45 |
 | S-03 to S-15 | Not started | |
 
 ## TODO
@@ -19,8 +21,44 @@ Order follows BP 6 (day-by-day tasks). Brief text, "done when" and watch-outs ar
 - [ ] Shreyas to fix the doc lags in OPEN_QUESTIONS Q40, Q41, Q42 (TD 8.4, TD 8.6, PRD FR-RLY-05, TD 15.3, TD 21, BP 3 step 6).
 - [ ] Shreyas to update TD 5 (topics and rules tables) and TD 16.2 for decided Q44 (stage segment in topics and rule names).
 - [x] S-01: repo, CI, bootstrap, KohraCi, GitHub deploy (18 Dec).
-- [ ] **Muhir onboarding:** `KohraDeveloper` (PowerUser + `kohra-developer-permission-boundary.json`), user `muhir`, GitHub invite, PR rule on `main`, merge `Ci` termination protection + `cdk deploy Ci`; send `docs/aws/MUHIR_ONBOARDING.md`.
-- [ ] Send Shreyas the "Added from prose" config list after S-02 (for TD 22).
+- [x] **Muhir onboarding (AWS):** permission set, user, assignment, onboarding doc sent, `cdk deploy Ci` (18 Dec).
+- [ ] **Muhir onboarding (GitHub):** collaborator accepted, branch protection on `main`; Muhir confirms AWS MFA + `get-caller-identity`.
+- [x] "Added from prose" config list with key names: CONFIG_REFERENCE.md (Shreyas copies it into TD 22 when convenient).
+- [ ] Shreyas: TD 5 errata from Q45 items 1 and 2 (`cleared` example id has I/O; example `pos` is tile `tsyz8`, not `ttnfv`).
+- [ ] Muhir: confirm the **M** items of Q45 in the `contracts:` PR review.
+
+## Parallel work: Shreyas and Muhir (keep current; checked before every brief)
+
+**Ownership (TD 3, BP 2).** Muhir: `core/estimate`, `core/detect`, `core/match`, `tiles-builder`, `data/*`, the `apps/drive` shell, screens, SOS, route replay, trace recorder and debug overlay, `services/incident`, `services/iot-attach`, `apps/console`, `tools/replay-report`. Shreyas: `core/contracts` (changes need both), `core/severity`, `core/cluster`, `core/relevance`, `core/physics`, `packages/iot-client`, the messaging, hazard cache, alert scheduler and audio modules of `apps/drive`, `services/hazard`, `services/sweeper`, `services/visibility`, `infra` (except Muhir's own stacks), `stages`, `audio`, `apps/simulator`, the other tools, `.github`.
+
+**The agent never edits Muhir's paths**, never adds stubs there, and before each brief checks GitHub (`gh api repos/shreyasbs31/winter-hacks/branches`, open PRs) for his new work. Files both touch: root `package.json`, `pnpm-lock.yaml` (on a conflict re-run `pnpm install`, never hand-merge), `eslint.config.js`, `turbo.json`, `tsconfig.base.json`, `apps/drive/package.json`, and `infra/bin/kohra.ts` once his stacks join. Always branch from a fresh `main`, keep PRs small, merge quickly.
+
+**State on 18 Dec, ~3 PM IST.** GitHub `main` = `f12cdaa` (S-01 only); Muhir has pushed nothing yet; no PRs; `main` unprotected; collaborator `The-Eco-Guy` present (Muhir?). Behind plan: Gate 0 (Fri 11 AM) and S-05 (Fri 2 PM) are late.
+
+| What | Owner | Status | Blocks |
+| --- | --- | --- | --- |
+| S-02 contracts, `pnpm mock`, iot-client local mode, sample domain events | S | Green locally; PR next | All of Muhir's messaging code |
+| Review and approve the `contracts:` PR (Q45 **M** items) | M | Waiting for the PR | Merge of S-02 |
+| Manipal test-road box coordinates | S (sends) | Not sent | Muhir's `data/test-areas.json` |
+| S-03 Identity (user pool, identity pool, `tools/create-responder`) | S writes, S deploys | Not started | Muhir's console sign-in, iot-attach, S-05 |
+| S-04 Messaging (Kinesis, 5 IoT rules with Q44 names) | S writes, S deploys | Not started | S-05, real `hz` on dev |
+| S-10 Edge (S3, CloudFront) | S writes, S deploys | Not started | Muhir's app and console on a real URL; tiles served |
+| `stages/dev.json` values | S (pastes after deploys) | Nulls | S-05, Muhir leaving the mock |
+| S-05 iot-client AWS mode | S | Not started | Muhir leaving the mock (was due Fri 2 PM) |
+| S-06 `levelOf`, cluster, physics | S | Not started | Muhir's beacon screen (`levelOf`) |
+| S-07 Hazard Service v1/v2, bus `kohra-bus-{stage}` | S | Not started | Real domain events for Muhir's Incident Service |
+| Engine and adapter interfaces (M-05) | M | Unknown | S-13 phone messaging |
+| Match result, look-ahead path, `vEst` (M-03, M-04) | M | Unknown | S-14 (mock: straight path, raw GPS speed) |
+| Road tiles for a test area (M-01) | M | Unknown | S-10 "done when", S-14 route replay, S-15 |
+| Console build (M-10) | M | Unknown | S-10 "done when" |
+
+**What Muhir can do now without waiting for Shreyas:** tiles-builder and tiles for his areas (M-01, validate with `RoadTile`); `core/estimate`, `core/detect`, `core/match` (M-02 to M-04; events built with the `Event` schema and `config`); the app shell and screens against `pnpm mock` (M-05; `@kohra/iot-client` local mode, `HzPayload` and `TileState`); the Incident Service logic and unit tests using `HazardDomainEvent` and `pnpm --filter @kohra/sample-domain-events emit` (deploying its EventBridge rules needs `kohra-bus-{stage}` from S-07); console screens against the mock's `state/*` topics.
+
+**What Muhir must wait for:** console sign-in (S-03), the real broker on dev (S-04 + S-05 + `stages/dev.json`), hosting (S-10), `levelOf` (S-06), the real bus and domain events (S-07).
+
+**What Shreyas waits for from Muhir:** approval of the `contracts:` PR (until then S-03/S-04 can still be written; they use only topic names, which Muhir is unlikely to change); M-05 interfaces before S-13; tiles and match output before S-14 route replay; tiles and the console build for S-10 "done when".
+
+**Shreyas's independent order now:** (1) S-02 PR; (2) S-03, S-04, S-10 infra code with RUNBOOK sections, Shreyas deploys; (3) S-05 AWS mode; (4) S-06 (pure functions, any time); (5) S-07 v1.
 
 ## Decisions taken since kickoff (18 Dec, message 2)
 
@@ -29,13 +67,15 @@ Order follows BP 6 (day-by-day tasks). Brief text, "done when" and watch-outs ar
 - Repo `shreyasbs31/winter-hacks`; KOHRA stays the product, package and stack name.
 - **Git (message 3, from S-01 on):** Shreyas runs every git command himself (add, commit, branch, push, PR, merge). The agent never commits or pushes; at the end of each brief it gives the exact commands plus the diff summary. Read-only git (`status`, `diff`, `log`) is fine.
 - Q44 decided (message 3): stage segment in every topic and IoT rule name.
+- Q21 decided (18 Dec session): `KohraDeveloper` manual in Identity Center; PowerUser + boundary JSON in `docs/aws/kohra-developer-permission-boundary.json`; not in CDK.
+- Account `546238497519`, region `ap-south-1`, profile `kohra`. OIDC trust (current): `sub` matches `repo:shreyasbs31@*/winter-hacks@*:*` + `aud` (see commits `d0978b5`, `9b3b2f0`). `deploy-dev` inlined in its workflow (reusable workflow dropped). `main` at `f12cdaa` (CDK `env.account` from SSO on deploy).
 - Node 22 only (not 20).
 - Toolchain pins (agent, S-01): TypeScript 5.9 (typescript-eslint supports < 6.1); aedes 1.3 (aedes 2 needs Node 22.19+, local Node is 22.14); pnpm 12.18 (`packageManager`); esbuild build script allowed in `pnpm-workspace.yaml`.
 - S-01 design choices (provisional, listed in the S-01 report): `@kohra/core` exports TypeScript source (no build step; Vite, esbuild, tsx and Vitest compile it); `StageConfig` schema lives in `core/contracts/stage.ts`; the CI stack is account-level (`KohraCi`, construct ID `Ci`, tag `stage=shared`) because an account holds one GitHub OIDC provider; per-stage stacks will be construct ID `<Name>` with stack name `Kohra-<stage>-<Name>`; deploys go through one reusable `deploy.yml`, skipped until `KOHRA_DEPLOY_ROLE_ARN` is set; `cdk synth` runs with AWS credentials hidden and `--no-lookups`; recommended CDK feature flags pinned in `cdk.json`; traceability fails on titles without a known requirement ID now and on untested P0 criteria once `--enforce-p0` is added at Gate 4; NFR-14 enforced by ESLint (no Node built-ins or browser globals in `packages/core`).
 
 ## What Muhir is waiting on from me, in order
 
-1. **His AWS access**: IAM Identity Center user with the `KohraDeveloper` permission set (BP 3 Shreyas step 2, TD 16.3). Shreyas does this himself in the console; the agent writes the runbook steps only.
+1. ~~**His AWS access**~~ **Done (18 Dec):** user `muhir`, permission set `KohraDeveloper` (PowerUser + `KohraDeveloperBoundary`, inline for CDK bootstrap / IoT test client / Logs Insights). Doc: `docs/aws/MUHIR_ONBOARDING.md`. Portal: `https://d-9f675da539.awsapps.com/start`. Still confirm on his laptop: MFA, `aws configure sso`, `get-caller-identity`.
 2. **The repo scaffold** (S-01): monorepo, `AGENTS.md`, `CLAUDE.md`, CI (BP 3 step 5, BP 6 Thursday).
 3. **The contracts and `pnpm mock`** (S-02): for his review in the morning, merged at Gate 0, Fri 11 AM (BP 1 item 1, BP 3 step 7, BP 7).
 4. **The Manipal test-road coordinates**: for `data/test-areas.json` (BP 3 Muhir step 7). Shreyas sends them separately (see TODO).
