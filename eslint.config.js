@@ -471,5 +471,10 @@ export default defineConfig(
       ],
     },
   },
+  {
+    files: ['apps/drive/test/verify-drive.mjs', 'apps/drive/test/verify-yamuna.mjs'],
+    extends: [tseslint.configs.disableTypeChecked],
+    languageOptions: { globals: { ...globals.node, ...globals.browser } },
+  },
   prettier,
 );
