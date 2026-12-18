@@ -9,6 +9,12 @@ function ciTemplate(): Template {
 }
 
 describe('CI stack', () => {
+  it('NFR-07 the CI stack has termination protection enabled', () => {
+    const app = new App();
+    const { ci } = buildApp(app, loadStage('dev'));
+    expect(ci.terminationProtection).toBe(true);
+  });
+
   it('NFR-07 deploy role trusts GitHub OIDC only for shreyasbs31/winter-hacks', () => {
     ciTemplate().hasResourceProperties('AWS::IAM::Role', {
       AssumeRolePolicyDocument: {
@@ -44,7 +50,10 @@ describe('CI stack', () => {
   it('NFR-07 GitHub OIDC provider registers thumbprints for token.actions.githubusercontent.com', () => {
     ciTemplate().hasResourceProperties('AWS::IAM::OIDCProvider', {
       Url: 'https://token.actions.githubusercontent.com',
-      ThumbprintList: ['6938fd4d98bab03faadb97b34396831e8c60b289', '1c58a3a8518e8779fa71a8168397ad6ae9d5d8a9'],
+      ThumbprintList: [
+        '6938fd4d98bab03faadb97b34396831e8c60b289',
+        '1c58a3a8518e8779fa71a8168397ad6ae9d5d8a9',
+      ],
     });
   });
 

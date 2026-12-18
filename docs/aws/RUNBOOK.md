@@ -129,3 +129,59 @@ aws cloudformation delete-stack --stack-name CDKToolkit --profile kohra --region
 - Whether `cdk bootstrap` and `cdk deploy Ci` succeeded (paste the last lines if not).
 - The IoT ATS endpoint host (public; goes into `stages/dev.json` in S-03/S-04).
 - Not needed: the role ARN and account ID stay out of the repo (the ARN lives only in the GitHub variable).
+
+---
+
+## Muhir: Identity Center, GitHub, sandbox (BP 3 step 2)
+
+**Muhir-facing guide:** share [MUHIR_ONBOARDING.md](./MUHIR_ONBOARDING.md) with him directly (no Shreyas steps in that file).
+
+**Safety model:** **`KohraDeveloper`** = **PowerUserAccess** + boundary [`kohra-developer-permission-boundary.json`](./kohra-developer-permission-boundary.json) + inline CDK/IoT/Logs. Any-stage CDK deploy; not admin, not **`kohra-github-deploy`**. PR + one approval on **`main`**.
+
+### Shreyas console checklist (in order)
+
+1. **IAM** → Policies → create **`KohraDeveloperBoundary`** from `kohra-developer-permission-boundary.json`.
+2. **Identity Center** → Permission sets → **`KohraDeveloper`**: attach **PowerUserAccess**, boundary **KohraDeveloperBoundary**, session 8 h.
+3. **Inline policy on that permission set** (`KohraDeveloperInline`):
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "CdkBootstrapDeploy",
+      "Effect": "Allow",
+      "Action": "sts:AssumeRole",
+      "Resource": "arn:aws:iam::<ACCOUNT_ID>:role/cdk-hnb659fds-*"
+    },
+    {
+      "Sid": "IotMqttTestClient",
+      "Effect": "Allow",
+      "Action": ["iot:Connect", "iot:Subscribe", "iot:Receive", "iot:Publish"],
+      "Resource": "*"
+    },
+    {
+      "Sid": "LogsInsights",
+      "Effect": "Allow",
+      "Action": ["logs:StartQuery", "logs:GetQueryResults"],
+      "Resource": "*"
+    }
+  ]
+}
+```
+
+4. **Users** → **`muhir`** + email (invitation sent).
+5. **After user exists — assign (do not skip):** **AWS accounts** → account `<ACCOUNT_ID>` → **Assign users** → **`muhir`** → permission set **`KohraDeveloper`** → **Submit** → wait **Provisioned**.
+6. **Identity Center** → **Settings** → copy **access portal URL** for Muhir.
+7. **GitHub:** `gh api -X PUT repos/shreyasbs31/winter-hacks/collaborators/MUHIR_GITHUB_USERNAME -f permission=push`
+8. **Branches:** protect **`main`** (PR required, 1 approval, no force-push).
+9. Send Muhir: portal URL, GitHub invite, file **MUHIR_ONBOARDING.md** (or PDF/export).
+
+### Verify
+
+- Users → `muhir` → assignments show **KohraDeveloper** only.
+- (Optional) Muhir confirms `aws sts get-caller-identity --profile kohra` after his laptop setup.
+
+### After code has `Ci` termination protection
+
+`pnpm --filter @kohra/infra exec cdk deploy Ci -c stage=dev --profile kohra` → CloudFormation **KohraCi** → termination protection **On**.

@@ -221,7 +221,7 @@ Logs and DLQ (decided Q17, TD 4 S2, TD 16.1, TD 17.2): logs never contain positi
 | Incident Service | Read/write `kohra-incidents`; read `kohra-hazards`; publish `ops/incidents`; `iot:AttachPolicy` (iot-attach only); CloudWatch GetMetricData |
 | Visibility Service | Read/write its table; outbound HTTPS to Open-Meteo |
 | IoT rule roles | Put records on `kohra-events`; republish to `hz/*` |
-| Muhir (IAM Identity Center, `KohraDeveloper`) | ReadOnlyAccess, `sts:AssumeRole` on `cdk-hnb659fds-*`, IoT test client rights, Logs Insights query rights |
+| Muhir (IAM Identity Center, `KohraDeveloper`) | PowerUserAccess + boundary (`docs/aws/kohra-developer-permission-boundary.json`), `sts:AssumeRole` on `cdk-hnb659fds-*` (any stage), IoT test client, Logs Insights; not admin, not `kohra-github-deploy` |
 
 The console API checks `cognito:groups` in each Lambda (TD 16.3).
 

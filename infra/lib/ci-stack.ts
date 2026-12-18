@@ -39,6 +39,9 @@ export class CiStack extends Stack {
   constructor(scope: Construct, id: string, props: CiStackProps) {
     super(scope, id, props);
 
+    // CI is account-wide; keep accidental `cdk destroy` from dropping OIDC (NFR-07).
+    this.terminationProtection = true;
+
     const provider = new iam.OidcProviderNative(this, 'GitHubOidc', {
       url: `https://${GITHUB_OIDC_HOST}`,
       clientIds: ['sts.amazonaws.com'],

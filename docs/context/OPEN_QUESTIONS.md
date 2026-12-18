@@ -45,7 +45,7 @@ Status at a glance (updated 18 Dec, after the doc update of 03:48):
 | Q16 | Each backoff step (1, 2, 4, 8, 15 s) gets ±20 % jitter (new key `reconnect.jitter` 0.2), keeping reconnect under 20 s; the 60 s spread in TD 18.2 is a launch setting, not used in P0 | S-05 |
 | Q19 | Salt for hashed device IDs = the CloudFormation stack ID, passed as a Lambda environment variable (unique per stack, not in the repo, not a secret store) | S-07 |
 | Q20 | Budgets live in the Observability stack (TD 15.1); the S-11 runbook tells Shreyas to delete the manual budget once the stack's budgets exist | S-11 |
-| Q21 | Muhir's `KohraDeveloper` permission set stays manual (BP 3 step 2) with runbook steps; not in CDK (needs the account-specific Identity Center ARN) | S-03 |
+| Q21 | Muhir's `KohraDeveloper`: PowerUser + `kohra-developer-permission-boundary.json`, manual Identity Center (BP 3); any-stage CDK deploy; PR on `main`; `KohraCi` termination protection in CDK | S-03 |
 | Q22 | SOS_OK, SOS_HELP, TEAM_ON and TEAM_OFF use the 600 s late window; ACK uses 60 s | S-07 |
 | Q23 | Follow TD 10.3 (member expiries); while queue members keep updating, the cluster stays alive as SLOW (Amber), which meets FR-TRU-03 in practice | S-06 |
 | Q24 | The cluster item gets an internal `sent` set of once-only domain events (`PILEUP`, `CRASH_REPORTED`, `CRASH_CONFIRMED`); not in TileState | S-07 |
@@ -244,9 +244,7 @@ Priority: **Blocking** = blocks a brief scheduled before Gate 0 or Gate 1; **Hig
 
 ### Q21. Muhir's `KohraDeveloper` permission set: console or CDK?
 
-- BP 3 step 2 does it manually in IAM Identity Center tonight; BP 4 S-03 lists "Muhir's `KohraDeveloper` permission set" as code.
-- CDK would need the Identity Center instance ARN (account-specific).
-- **Proposal to confirm:** manual now via the runbook (Muhir needs it first), optionally codified later.
+- **Decided (18 Dec):** manual in IAM Identity Center per BP 3 step 2; **PowerUserAccess** + permissions boundary in `docs/aws/kohra-developer-permission-boundary.json`; full CDK deploy on any stage; GitHub PR + one approval on `main`. Worst-case guardrails: no account/IAM/IC admin, no `kohra-github-deploy`, **`KohraCi`** termination protection in code. Documented in `docs/aws/MUHIR_ONBOARDING.md` and RUNBOOK. S-03 may mirror boundary JSON in CDK later; Identity Center ARN stays account-specific.
 
 ### Q22. Late-event windows for SOS answers, acks and responder events
 

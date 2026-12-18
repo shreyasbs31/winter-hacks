@@ -8,8 +8,9 @@ Order follows BP 6 (day-by-day tasks). Brief text, "done when" and watch-outs ar
 | --- | --- | --- |
 | Phase 0 (context, AGENTS.md, rules) | Done, 18 Dec early morning IST | "Go" received with decisions (message 2) |
 | Docs update (03:48) | Done | PRD, TD, BP replaced on disk by Shreyas; context files updated to match |
-| S-01 | Built locally, not committed; waiting for Shreyas's OK (git status shown) | lint, typecheck, 16 tests, traceability, `cdk synth` green on Node 22.14. Needs Shreyas: RUNBOOK S-01 (bootstrap, `cdk deploy Ci`, GitHub variable), then first push. Not yet in place: S3 sync and invalidation in `deploy.yml` (S-10 adds them with bucket names and rights), smoke step rights (S-04). Git: remote `shreyasbs31/winter-hacks` was empty, `main` starts locally. Build with `PATH=/usr/local/bin:$PATH` (nvm's v20 shadows Node 22) |
-| S-02 | Next after Shreyas's OK on S-01 | Needs Q44 answered before topic builders are final |
+| S-01 | Done (18 Dec) | CI and `deploy-dev` green on `main`; bootstrap + `KohraCi` + `KOHRA_DEPLOY_ROLE_ARN`; OIDC trust uses GitHub `sub` with owner/repo ids (`repo:shreyasbs31@*/winter-hacks@*:*`). Deferred: S3 sync + invalidation in deploy (S-10), smoke in deploy (S-04/S-07). |
+| Muhir access | Shreyas next (before / parallel S-02) | `MUHIR_ONBOARDING.md`, PowerUser + boundary JSON, GitHub PR on `main`; redeploy `Ci` for termination protection. |
+| S-02 | After Shreyas OK on S-01 (given) | Stage-aware topics (Q44); contracts + `pnpm mock`. |
 | S-03 to S-15 | Not started | |
 
 ## TODO
@@ -17,7 +18,8 @@ Order follows BP 6 (day-by-day tasks). Brief text, "done when" and watch-outs ar
 - [ ] **Manipal test-road box**: Shreyas sends the coordinates separately; they go to Muhir for `data/test-areas.json` (BP 3 Muhir step 7). Does not block S-01 or S-02.
 - [ ] Shreyas to fix the doc lags in OPEN_QUESTIONS Q40, Q41, Q42 (TD 8.4, TD 8.6, PRD FR-RLY-05, TD 15.3, TD 21, BP 3 step 6).
 - [ ] Shreyas to update TD 5 (topics and rules tables) and TD 16.2 for decided Q44 (stage segment in topics and rule names).
-- [ ] Shreyas: first commit and push of S-01 (commands given in the S-01 report), then RUNBOOK S-01 steps 0 to 4.
+- [x] S-01: repo, CI, bootstrap, KohraCi, GitHub deploy (18 Dec).
+- [ ] **Muhir onboarding:** `KohraDeveloper` (PowerUser + `kohra-developer-permission-boundary.json`), user `muhir`, GitHub invite, PR rule on `main`, merge `Ci` termination protection + `cdk deploy Ci`; send `docs/aws/MUHIR_ONBOARDING.md`.
 - [ ] Send Shreyas the "Added from prose" config list after S-02 (for TD 22).
 
 ## Decisions taken since kickoff (18 Dec, message 2)
