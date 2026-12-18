@@ -9,6 +9,10 @@ import type {
   TileStop,
   TileStopKind,
 } from '@kohra/core/contracts';
+import { createGreedyMatcherImpl } from './greedy';
+import { createRoadIndexImpl } from './index-data';
+import { buildLookAheadPathImpl } from './path';
+import { evaluateStopContextImpl } from './stop-context';
 
 /** Matched road segment and position along it in the direction of travel (`TD 9.1`). */
 export interface RoadMatch {
@@ -153,8 +157,7 @@ export function isInTestArea(pos: LatLon, boxes: readonly TestAreaBox[]): boolea
 
 /** Builds an R-tree and directed road graph across loaded geohash-5 tiles. */
 export function createRoadIndex(tiles: readonly RoadTile[]): RoadIndex {
-  void tiles;
-  throw new Error('Not implemented: M-03 createRoadIndex');
+  return createRoadIndexImpl(tiles).roadIndex;
 }
 
 /** Computes the deterministic look-ahead path from a matched segment (`TD 9.2`). */
@@ -163,10 +166,7 @@ export function buildLookAheadPath(
   match: RoadMatch,
   cfg?: KohraConfig,
 ): LookAheadPath {
-  void index;
-  void match;
-  void cfg;
-  throw new Error('Not implemented: M-03 buildLookAheadPath');
+  return buildLookAheadPathImpl(index, match, cfg).path;
 }
 
 /** Classifies whether stopping at `match` is expected from nearby map features (`TD 8.5`). */
@@ -176,15 +176,10 @@ export function evaluateStopContext(
   inTestArea: boolean,
   cfg?: KohraConfig,
 ): StopContext {
-  void index;
-  void match;
-  void inTestArea;
-  void cfg;
-  throw new Error('Not implemented: M-03 evaluateStopContext');
+  return evaluateStopContextImpl(index, match, inTestArea, cfg);
 }
 
 /** Creates the P0 greedy matcher with hysteresis (`TD 9.1`, `ADR-18`). */
 export function createGreedyMatcher(options?: GreedyMatcherOptions): RoadMatcher {
-  void options;
-  throw new Error('Not implemented: M-03 createGreedyMatcher');
+  return createGreedyMatcherImpl(options);
 }
