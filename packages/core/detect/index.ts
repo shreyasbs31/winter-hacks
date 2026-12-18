@@ -14,6 +14,7 @@ import type {
 } from '@kohra/core/contracts';
 import type { EstimateSnapshot } from '@kohra/core/estimate';
 import type { MatchSnapshot } from '@kohra/core/match';
+import { createHazardDetectorImpl } from './detector';
 
 /** Minimal view of a held cluster or fast-path hazard needed for queue-ahead and 150 m `ref` checks. */
 export interface KnownHazardTarget {
@@ -146,6 +147,5 @@ export interface HazardDetector {
 
 /** Creates the deterministic hazard detector (hard brake, unexpected stop, queue join/pos, heartbeat, resume, crash). */
 export function createHazardDetector(options?: DetectorOptions): HazardDetector {
-  void options;
-  throw new Error('Not implemented: M-04 createHazardDetector');
+  return createHazardDetectorImpl(options);
 }
