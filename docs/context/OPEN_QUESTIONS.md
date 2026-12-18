@@ -8,7 +8,7 @@ Status at a glance (updated 18 Dec, after the doc update of 03:48):
 | --- | --- |
 | Decided (docs updated) | Q1, Q2, Q3, Q4, Q6, Q7, Q8, Q9, Q13, Q17, Q18, Q26, Q27, Q33 |
 | Decided (docs not yet updated) | Q44 (Shreyas, 18 Dec message 3: stage segment in topics and rule names) |
-| Provisional (agent's choice, awaiting confirmation) | Q5, Q10, Q11, Q12, Q14, Q15, Q16, Q19 to Q25, Q28 to Q32, Q34 to Q39, Q43 |
+| Provisional (agent's choice, awaiting confirmation) | Q5, Q10, Q11, Q12, Q14, Q15, Q16, Q19 to Q25, Q28 to Q32, Q34 to Q39, Q43, Q45, Q46 |
 | Open, needs Shreyas | none |
 | Doc lags to fix in the docs (agent follows the newer section) | Q40, Q41, Q42 |
 
@@ -63,6 +63,7 @@ Status at a glance (updated 18 Dec, after the doc update of 03:48):
 | Q39 | Accept as designed: two phones in one gently stopped vehicle give Red (`levelOf` literally) | S-06 |
 | Q43 | Fields the TD 5 table does not mention: `decel` nullable except on HARD_BRAKE; `spdBefore` nullable except on STOPPED; `road.name` nullable; `flags.manual` exists only on CRASH (other types reject it); `hdg`, `spd`, `pos.acc` always required numbers | S-02 |
 | Q45 | Contract details the TD leaves open (S-02 review, 18 Dec); list below. Items marked **M** need Muhir's yes in the `contracts:` PR | S-02 |
+| Q46 | Identity stack names, Cognito settings, role mapping, simulator trust, and what is pasted into the stage file (S-03); list below | S-03 |
 
 ## New since the doc update
 
@@ -106,6 +107,20 @@ Each is the smallest choice consistent with the docs; all are in `packages/core/
 9. **M** The domain-event bus of a stage is `kohra-bus-{stage}` (TD 15.2: every resource name carries the stage suffix). Muhir's Incident stack attaches its rules to that name; no cross-stack reference.
 10. **M** `@kohra/iot-client` details: `connect(stage)` takes the parsed stage object (the browser imports `stages/<stage>.json` at build time; Node tools use `loadStageConfig` from `@kohra/iot-client/node`); `publish(topic, payload)` takes a JSON string; `onMessage` gives `Uint8Array` (use `decodeJson`); `onMessage` and `onStatus` return an unsubscribe function; `status()` and `disconnect()` added; a failed first connect rejects (no retry), later drops reconnect with the TD 12.4 backoff and re-subscribe; local mode uses clean session false with a random client id (`clientId` option to pin one).
 11. Visibility response `cell` and `source` are free strings until S-09 fixes them (Shreyas owns both ends).
+
+### Q46. Identity stack choices the TD leaves open (provisional, S-03)
+
+Each is the smallest choice consistent with the docs. Resource names that were specified are not in this list (`kohra-console-<stage>`, `kohra-admin-<stage>`, groups `responders` and `admins`, stack `Kohra-<stage>-Identity`).
+
+1. **Pool removal.** On `demo`, the user pool and the identity pool use RemovalPolicy RETAIN (and UpdateReplacePolicy RETAIN) so a stack delete does not drop responder accounts. Dev and sandboxes use DESTROY. IAM roles and IoT policies are deleted with the stack on every stage, including demo.
+2. **Simulator role and `sim/*` reads** exist only when `stages/<stage>.json` has `simulation: true` AND the stage is `dev` or `demo` (TD 16.3 "dev and demo only"). `stages/sbx-shreyas.json` and `stages/sbx-muhir.json` currently have `simulation: true`; a sandbox deploy still has no simulator role and no `sim/*` grant. Admin publish of `simctl` stays on every stage.
+3. **User pool settings the TD does not spell out.** Feature plan LITE. Email is the username (`UsernameAttributes: email`), sign-in is case-insensitive (Cognito requires that when email is the username). MFA off. No SMS role. Account recovery is email only. Password policy is the CDK default (length 8, upper, lower, digit, symbol; temporary password valid 7 days). Email is Cognito's default sender, not SES. The console app client allows SRP and refresh-token auth only.
+4. **`tools/create-responder`.** Username is the email. Attributes are `email` and `email_verified=true`. `DesiredDeliveryMediums` is EMAIL. `TemporaryPassword` and `MessageAction` are omitted, so Cognito generates the password and emails it. The tool reads the pool id with `loadStageConfig` from `@kohra/iot-client/node`.
+5. **Role mapping.** One rule: `cognito:groups` Contains `admins` selects `kohra-admin-<stage>`. `AmbiguousRoleResolution` is `AuthenticatedRole`, so every other authenticated identity, including a user in no group, gets `kohra-responder-<stage>`.
+6. **Identity pool.** Server-side token check is on. Classic flow is off. TD 12.4 uses GetId and GetCredentialsForIdentity, which is the enhanced flow.
+7. **Simulator role trust** is the account root. There is no cross-stack reference to `KohraCi`. A caller still needs `sts:AssumeRole` on this role in their own policy. Shreyas's admin SSO can assume it. The GitHub deploy role cannot, until a later brief adds that.
+8. **IoT policy names are not stage-file keys.** Q38's schema is strict and has no field for them. The names are deterministic (`kohra-console-<stage>`, `kohra-admin-<stage>`) and are stack outputs for Muhir's iot-attach. Pasting them into `stages/*.json` would fail `StageConfig`. Storing them would be a `contracts:` change, which S-03 does not make.
+9. **`ops/*`** is the shared prefix of `topics.opsClusters` and `topics.opsIncidents`. `simctl` is that one topic, not a wildcard. Client-id binding uses `Fn::Join` so CloudFormation does not eat `${cognito-identity.amazonaws.com:sub}`.
 
 ---
 

@@ -193,3 +193,127 @@ pnpm --filter @kohra/infra exec cdk deploy Ci -c stage=dev --profile kohra
 ```
 
 CloudFormation stack **KohraCi** → **Termination protection: On**. If CDK still cannot resolve the account, also run `export CDK_DEFAULT_ACCOUNT=$(aws sts get-caller-identity --profile kohra --query Account --output text)` before deploy.
+
+---
+
+## S-03 Identity and access
+
+Creates the per-stage stack `Kohra-<stage>-Identity` (construct id `Identity`): Cognito user pool, identity pool, the driver, responder and admin roles, IoT policies `kohra-console-<stage>` and `kohra-admin-<stage>`, and on dev (and demo) the simulator role. TD 15.1, TD 16.2, TD 16.3. This stack does not create the IoT endpoint. Copy that from the command in S-01 step 1 (`aws iot describe-endpoint`).
+
+A browser that connects and publishes is the AWS mode of `@kohra/iot-client` (S-05). This section cannot check that. It checks that the pools exist and that the driver role matches TD 16.2.
+
+### 0. Sign in
+
+```sh
+aws sso login --profile kohra
+aws sts get-caller-identity --profile kohra --region ap-south-1
+```
+
+Expected: JSON with your `Account` and an `Arn` containing `AWSReservedSSO_AdministratorAccess`.
+
+### 1. Deploy `Identity` on dev
+
+From the repo root, on Node 22. Do this before you merge: merging to `main` also deploys the stack, because `deploy-dev` runs `cdk deploy --all`. The workflow does not edit `stages/dev.json`. Deploying locally first is how you read the IAM prompt.
+
+```sh
+pnpm --filter @kohra/infra exec cdk deploy Identity -c stage=dev --profile kohra
+```
+
+CDK prints an IAM change summary and asks `Do you wish to deploy these changes (y/n)?`. Before you answer `y`, the summary should list these roles and nothing that grants a driver publish on `hz` or subscribe on `ops`:
+
+- `kohra-driver-dev`: `iot:Connect` only on `client/${cognito-identity.amazonaws.com:sub}`; `iot:Publish` only on `topic/kohra/v1/dev/evt/*`, `topic/$aws/rules/kohra_evt_state_dev` and `topic/$aws/rules/kohra_ack_dev`; `iot:Subscribe` and `iot:Receive` only on `kohra/v1/dev/hz/*` and `kohra/v1/dev/state/*`.
+- `kohra-responder-dev`: connect as its own identity; publish only `$aws/rules/kohra_revt_dev`; subscribe and receive `hz/*`, `state/*`, `ops/*` and `sim/*`.
+- `kohra-admin-dev`: the responder rights, plus publish on `kohra/v1/dev/simctl`.
+- `kohra-simulator-dev`: connect as `client/sim-*`; publish `evt/*`, the state rule, the ack rule and `sim/*`; subscribe and receive `hz/*`, `state/*` and `simctl`. No `ops`.
+
+Also created, not IAM roles: user pool `kohra-users-dev` (groups `responders` and `admins`, self-sign-up off), app client `kohra-console-dev` (no secret), identity pool `kohra-identities-dev`, IoT policies `kohra-console-dev` and `kohra-admin-dev`. No IAM users and no access keys.
+
+Answer `y` only if that matches. If a statement publishes `hz`, `state` or `ops` for the driver, answer `n` and tell the agent.
+
+Expected output ends with:
+
+```
+ ✅  Identity (Kohra-dev-Identity)
+
+Outputs:
+Identity.IdentityPoolId = ap-south-1:<guid>
+Identity.UserPoolId = ap-south-1_<id>
+Identity.UserPoolClientId = <client id>
+Identity.ConsoleIotPolicyName = kohra-console-dev
+Identity.AdminIotPolicyName = kohra-admin-dev
+```
+
+### 2. Verify
+
+```sh
+aws cognito-identity describe-identity-pool --identity-pool-id <IdentityPoolId> \
+  --profile kohra --region ap-south-1 --query 'AllowUnauthenticatedIdentities' --output text
+aws cognito-idp describe-user-pool --user-pool-id <UserPoolId> \
+  --profile kohra --region ap-south-1 \
+  --query 'UserPool.{Name:Name,AdminOnly:AdminCreateUserConfig.AllowAdminCreateUserOnly}' --output json
+aws cognito-idp list-groups --user-pool-id <UserPoolId> \
+  --profile kohra --region ap-south-1 --query 'Groups[].GroupName' --output text
+POLICY=$(aws iam list-role-policies --role-name kohra-driver-dev --profile kohra --query 'PolicyNames[0]' --output text)
+aws iam get-role-policy --role-name kohra-driver-dev --policy-name "$POLICY" --profile kohra --region ap-south-1
+aws iot get-policy --policy-name kohra-console-dev --profile kohra --region ap-south-1 --query 'policyDocument' --output text
+aws iam get-role --role-name kohra-simulator-dev --profile kohra --region ap-south-1 --query 'Role.RoleName' --output text
+```
+
+Expected:
+
+- Identity pool: `True`.
+- User pool name `kohra-users-dev`, `AdminOnly` true.
+- Groups `admins` and `responders`.
+- Driver policy: one `iot:Connect` resource ending in `client/${cognito-identity.amazonaws.com:sub}`; three `iot:Publish` resources (the `evt/*` topic and the two `$aws/rules/...` topics); no `hz` in a publish resource; no `ops` in a subscribe resource.
+- IoT policy `kohra-console-dev` exists. `kohra-admin-dev` is the same plus `simctl` (check it the same way with `--policy-name kohra-admin-dev`).
+- `kohra-simulator-dev` exists.
+
+### 3. Paste public ids into `stages/dev.json`
+
+Replace the three nulls. Leave every other key as it is. Do not add the IoT policy names: the stage schema rejects unknown keys. Those names are `kohra-console-dev` and `kohra-admin-dev`; Muhir's iot-attach uses them as written.
+
+```sh
+aws iot describe-endpoint --endpoint-type iot:Data-ATS --profile kohra --region ap-south-1
+```
+
+| JSON key | Output |
+| --- | --- |
+| `identityPoolId` | `Identity.IdentityPoolId` |
+| `userPoolId` | `Identity.UserPoolId` |
+| `userPoolClientId` | `Identity.UserPoolClientId` |
+| `iotEndpoint` | `endpointAddress` from describe-endpoint (the host only, no `https://`) |
+
+Commit that file yourself when you want it on `main`. Until `userPoolId` is filled in, `create-responder` refuses to run.
+
+### 4. Create one admin and check the group
+
+Use a real inbox. The tool never prints the password. Cognito emails a temporary one.
+
+```sh
+AWS_PROFILE=kohra pnpm --filter @kohra/create-responder create -- dev <email> admins
+aws cognito-idp admin-list-groups-for-user --user-pool-id <UserPoolId> --username <email> \
+  --profile kohra --region ap-south-1 --query 'Groups[].GroupName' --output text
+```
+
+Expected: the command prints `Created <email> in admins on dev. Cognito emailed a temporary password.` The query prints `admins`. A group other than `responders` or `admins` fails before any AWS call.
+
+For a responder, the same command with `responders` as the last argument.
+
+### Cost
+
+Cognito identity pools, IAM roles and IoT policies have no charge. The user pool is the Lite plan; a handful of responder accounts sits inside the Lite free tier. Monthly: US$0. Hackathon: US$0. Confirm the current Lite free tier on the Cognito pricing page if you need a figure you can quote; this line is not a Pricing API quote. Mumbai prices can differ from US East, and US$0 does not depend on that.
+
+### Teardown (dev)
+
+This deletes the dev user pool, including every account `create-responder` made. Demo is different: the user pool and the identity pool are retained, and `cdk destroy` leaves them in the account. Delete those two in the Cognito console if you want them gone.
+
+```sh
+pnpm --filter @kohra/infra exec cdk destroy Identity -c stage=dev --profile kohra
+```
+
+### Values to paste back to the agent
+
+- Whether `cdk deploy Identity` succeeded (last lines if not).
+- The four values you put in `stages/dev.json` (`identityPoolId`, `userPoolId`, `userPoolClientId`, `iotEndpoint`). They are public ids.
+- Whether `create-responder` created the user and `admin-list-groups-for-user` showed `admins`.
+- Not needed: the temporary password. Do not paste it.
