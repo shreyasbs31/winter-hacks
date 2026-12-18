@@ -287,10 +287,10 @@ Commit that file yourself when you want it on `main`. Until `userPoolId` is fill
 
 ### 4. Create one admin and check the group
 
-Use a real inbox. The tool never prints the password. Cognito emails a temporary one.
+Use a real inbox. The tool never prints the password. Cognito emails a temporary one. The word `run` is required: pnpm treats a bare `create` as `pnpm create`, which scaffolds an unrelated package and never calls Cognito.
 
 ```sh
-AWS_PROFILE=kohra pnpm --filter @kohra/create-responder create -- dev <email> admins
+AWS_PROFILE=kohra pnpm --filter @kohra/create-responder run create -- dev <email> admins
 aws cognito-idp admin-list-groups-for-user --user-pool-id <UserPoolId> --username <email> \
   --profile kohra --region ap-south-1 --query 'Groups[].GroupName' --output text
 ```

@@ -33,7 +33,7 @@ export function parseCreateArgs(args: readonly string[]): CreateResponderArgs {
   const extra = args[3];
   if (stage === undefined || email === undefined || group === undefined || extra !== undefined) {
     throw new Error(
-      'usage: pnpm --filter @kohra/create-responder create -- <stage> <email> <group>',
+      'usage: pnpm --filter @kohra/create-responder run create -- <stage> <email> <group>',
     );
   }
   const parsedStage = StageName.safeParse(stage);
