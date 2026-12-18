@@ -97,6 +97,18 @@ Subscriptions: 18 per phone (TD 5); IoT allows 8 per SUBSCRIBE and 50 per connec
 | `kohra_ack` | Basic Ingest | `did`, `sts` | Kinesis, partition key `${home}` | S |
 | `kohra_revt` | Basic Ingest, responders only | `sts` only (decided Q4, TD 5) | Republish to `kohra/v1/hz/${gh5}`; Kinesis, partition key `${home}` | S |
 
+**As built (S-04).** The live names include the stage; the TD 5 table above does not. `<suffix>` is `stageRuleSuffix(stage)` (`sbx-muhir` → `sbx_muhir`). Names and topics come from `ruleName`, `topics` and `IOT_EVT_GH5_TOPIC_INDEX` in contracts.
+
+| Rule (live name) | SQL (SELECT ... FROM) | Actions | Role |
+| --- | --- | --- | --- |
+| `kohra_evt_fast_<suffix>` | `SELECT *, timestamp() as sts FROM 'kohra/v1/<stage>/evt/+'` | Republish `kohra/v1/<stage>/hz/${topic(5)}`, QoS 1 | `kohra-rule-fast-<stage>`: publish `hz/*` |
+| `kohra_evt_stream_<suffix>` | `SELECT *, clientid() as did, timestamp() as sts FROM 'kohra/v1/<stage>/evt/+'` | Kinesis `kohra-events-<stage>`, key `${home}` | `kohra-rule-stream-<stage>`: write the stream |
+| `kohra_evt_state_<suffix>` | same SELECT, `FROM '$aws/rules/kohra_evt_state_<suffix>'` | Kinesis, key `${home}` | `kohra-rule-state-<stage>`: write the stream |
+| `kohra_ack_<suffix>` | same SELECT, `FROM '$aws/rules/kohra_ack_<suffix>'` | Kinesis, key `${home}` | `kohra-rule-ack-<stage>`: write the stream |
+| `kohra_revt_<suffix>` | `SELECT *, timestamp() as sts FROM '$aws/rules/kohra_revt_<suffix>'` | Republish `kohra/v1/<stage>/hz/${gh5}` (payload field), QoS 1; Kinesis, key `${home}` | `kohra-rule-revt-<stage>`: publish `hz/*`, write the stream |
+
+No rule has an error action or a CloudWatch Logs action (Q17); no rule republishes to `state`, `ops`, `sim` or `simctl`, and no role holds `iot:RetainPublish` (the Hazard Service is the only retained publisher, S-07). Provisional choices: Q47.
+
 Rule SQL version 2016-03-23; Basic Ingest needs `$aws/rules/<rule>` topic ARNs; the device ID only ever from `clientid()` (BP 4 S-04). P1 adds a quarantine `WHERE` clause on the fast rule (TD 5). Team markers are keyed by their `id`, so `kohra_revt` needs no device ID. Stage separation (decided Q44, TD 5 not yet updated): every topic carries the stage after `v1` (`kohra/v1/{stage}/evt/{gh5}`, `kohra/v1/{stage}/hz/{gh5}`, `kohra/v1/{stage}/state/{gh5}`, `kohra/v1/{stage}/ops/...`, `kohra/v1/{stage}/sim/...`, `kohra/v1/{stage}/simctl`) and every rule name ends in `_{stage}` with `-` written as `_` (`$aws/rules/kohra_evt_state_dev`); the tile is `topic(5)` in rule SQL. The tables above show the TD 5 names without the stage.
 
 ## 5. Payloads (TD 5)
@@ -189,7 +201,7 @@ Errors: RFC 7807 problem documents; 400, 401, 403, 404, 409, 429, 5xx (TD 6).
 | Stack | Resources | Owner |
 | --- | --- | --- |
 | Identity | Stack `Kohra-<stage>-Identity` (construct id `Identity`). User pool `kohra-users-<stage>` (groups `responders`, `admins`; email is the username; self-sign-up off), app client `kohra-console-<stage>` (no secret), identity pool `kohra-identities-<stage>` (unauth drivers, auth responders), roles `kohra-driver-<stage>`, `kohra-responder-<stage>`, `kohra-admin-<stage>`, IoT policies `kohra-console-<stage>` and `kohra-admin-<stage>`, simulator role `kohra-simulator-<stage>` on dev and demo when simulation is on. Names and the removal policy are in section 12 | S |
-| Messaging | Kinesis `kohra-events` (2 provisioned shards), the 5 IoT rules and their roles | S |
+| Messaging | Stack `Kohra-<stage>-Messaging` (construct id `Messaging`). Kinesis `kohra-events-<stage>` (TD 15.1 says `kohra-events`; the stage suffix is TD 15.2): 2 provisioned shards, 24-hour retention, AWS-managed encryption (`alias/aws/kinesis`), deleted with the stack on every stage; the 5 IoT rules with stage-suffixed names and one role each (section 4). No consumer, Lambda or queue (S-07). Outputs `StreamName`, `StreamArn`, not stage-file keys. Provisional choices: Q47 | S |
 | Hazard | `kohra-hazards`, `kohra-devices`, Hazard Lambda with Kinesis source and SQS DLQ, Sweeper Lambda and schedule, EventBridge bus `kohra-bus` | S |
 | Incident | `kohra-incidents`, EventBridge rules, incident Lambdas, HTTP API with JWT authorizer, iot-attach Lambda | M |
 | Visibility | `kohra-visibility`, visibility and time Lambdas, public HTTP API, refresh schedule | S |
@@ -225,7 +237,7 @@ As built (S-03). Topics include the stage (Q44). `<suffix>` is `stageRuleSuffix(
 | Hazard Service and Sweeper | (S-07) | Read/write `kohra-hazards`, `kohra-devices`; publish `state/*` (retained, needs `iot:RetainPublish`) and `ops/clusters`; put events on `kohra-bus`; metrics |
 | Incident Service | (M-09) | Read/write `kohra-incidents`; read `kohra-hazards`; publish `ops/incidents`; `iot:AttachPolicy` (iot-attach only); CloudWatch GetMetricData |
 | Visibility Service | (S-09) | Read/write its table; outbound HTTPS to Open-Meteo |
-| IoT rule roles | (S-04) | Put records on `kohra-events`; republish to `hz/*` |
+| IoT rule roles | `kohra-rule-{fast,stream,state,ack,revt}-<stage>` (S-04, provisional Q47) | Trust `iot.amazonaws.com`. Fast: `iot:Publish` on `kohra/v1/<stage>/hz/*`. Stream, state, ack: `grantWrite` on `kohra-events-<stage>` (`kinesis:ListShards`, `PutRecord`, `PutRecords`). Revt: both. Nothing else |
 | Muhir (IAM Identity Center, `KohraDeveloper`) | not in CDK (Q21) | PowerUserAccess + boundary (`docs/aws/kohra-developer-permission-boundary.json`), `sts:AssumeRole` on `cdk-hnb659fds-*` (any stage), IoT test client, Logs Insights; not admin, not `kohra-github-deploy` |
 
 The console API checks `cognito:groups` in each Lambda (TD 16.3).

@@ -8,7 +8,7 @@ Status at a glance (updated 18 Dec, after the doc update of 03:48):
 | --- | --- |
 | Decided (docs updated) | Q1, Q2, Q3, Q4, Q6, Q7, Q8, Q9, Q13, Q17, Q18, Q26, Q27, Q33 |
 | Decided (docs not yet updated) | Q44 (Shreyas, 18 Dec message 3: stage segment in topics and rule names) |
-| Provisional (agent's choice, awaiting confirmation) | Q5, Q10, Q11, Q12, Q14, Q15, Q16, Q19 to Q25, Q28 to Q32, Q34 to Q39, Q43, Q45, Q46 |
+| Provisional (agent's choice, awaiting confirmation) | Q5, Q10, Q11, Q12, Q14, Q15, Q16, Q19 to Q25, Q28 to Q32, Q34 to Q39, Q43, Q45, Q46, Q47 |
 | Open, needs Shreyas | none |
 | Doc lags to fix in the docs (agent follows the newer section) | Q40, Q41, Q42 |
 
@@ -64,6 +64,7 @@ Status at a glance (updated 18 Dec, after the doc update of 03:48):
 | Q43 | Fields the TD 5 table does not mention: `decel` nullable except on HARD_BRAKE; `spdBefore` nullable except on STOPPED; `road.name` nullable; `flags.manual` exists only on CRASH (other types reject it); `hdg`, `spd`, `pos.acc` always required numbers | S-02 |
 | Q45 | Contract details the TD leaves open (S-02 review, 18 Dec); list below. Items marked **M** need Muhir's yes in the `contracts:` PR | S-02 |
 | Q46 | Identity stack names, Cognito settings, role mapping, simulator trust, and what is pasted into the stage file (S-03); list below | S-03 |
+| Q47 | Messaging stack choices (S-04): stream name `kohra-events-<stage>`, DESTROY on every stage, AWS-managed encryption, rule role names, no rule error action, no smoke package yet; list below | S-04 |
 
 ## New since the doc update
 
@@ -121,6 +122,19 @@ Each is the smallest choice consistent with the docs. Resource names that were s
 7. **Simulator role trust** is the account root. There is no cross-stack reference to `KohraCi`. A caller still needs `sts:AssumeRole` on this role in their own policy. Shreyas's admin SSO can assume it. The GitHub deploy role cannot, until a later brief adds that.
 8. **IoT policy names are not stage-file keys.** Q38's schema is strict and has no field for them. The names are deterministic (`kohra-console-<stage>`, `kohra-admin-<stage>`) and are stack outputs for Muhir's iot-attach. Pasting them into `stages/*.json` would fail `StageConfig`. Storing them would be a `contracts:` change, which S-03 does not make.
 9. **`ops/*`** is the shared prefix of `topics.opsClusters` and `topics.opsIncidents`. `simctl` is that one topic, not a wildcard. Client-id binding uses `Fn::Join` so CloudFormation does not eat `${cognito-identity.amazonaws.com:sub}`.
+
+### Q47. Messaging stack choices the TD leaves open (provisional, S-04)
+
+Each is the smallest choice consistent with the docs. Fixed by the docs and not in this list: stack `Kohra-<stage>-Messaging`, 2 provisioned shards (TD 15.1), 24-hour retention (TD 4 S2), the five rules, their SQL, SQL version 2016-03-23, partition key `${home}`, `kohra_revt` adding only `sts` (Q4), rule names and `topic(5)` (Q44).
+
+1. **Stream name `kohra-events-<stage>`** (`kohra-events-dev`). TD 15.1 says `kohra-events`; TD 15.2 says every resource name carries the stage, and a stream name is unique per account and region, so the unsuffixed name could not exist for both dev and demo. Not a stage-file key: S-07 uses the same deterministic name. The stack outputs `StreamName` and `StreamArn`.
+2. **Removal.** The stream is deleted with the stack on every stage, demo included (RemovalPolicy DESTROY). It holds at most 24 hours of events (NFR-08), unlike the demo user pool (Q46 item 1).
+3. **Encryption.** AWS-managed Kinesis encryption (`alias/aws/kinesis`), no customer-managed KMS key. Rule roles get access through the stream's `grantWrite` (`kinesis:ListShards`, `PutRecord`, `PutRecords` on this stream only). With the AWS-managed key, `grantWrite` adds no KMS statement and none is needed: the `aws/kinesis` key policy lets Kinesis use it for any caller in the account. If a customer key is ever used, `grantWrite` adds `kms:GenerateDataKey` by itself.
+4. **Rule roles.** One per rule: `kohra-rule-fast-<stage>`, `kohra-rule-stream-<stage>`, `kohra-rule-state-<stage>`, `kohra-rule-ack-<stage>`, `kohra-rule-revt-<stage>`. Each trusts `iot.amazonaws.com` with no `aws:SourceArn` condition. Fast: `iot:Publish` on `topic/kohra/v1/<stage>/hz/*`. Stream, state, ack: `grantWrite` on this stream. Revt: both. Each rule depends on its role and policy in CloudFormation so the first message after a deploy has its rights.
+5. **No rule error action and no CloudWatch Logs action** (Q17, TD 16.1: logs never contain positions or event payloads). A failed action is visible only in the AWS IoT metrics: `Failure` per rule action, and `RuleMessageThrottled`, which TD 17.3 alarms on (S-11).
+6. **Basic Ingest SQL keeps a FROM clause** naming the rule's own `$aws/rules/<rule>` topic. AWS makes FROM optional for rules reached only by Basic Ingest; naming the topic keeps the SQL self-describing.
+7. **No `tools/smoke` package yet.** `deploy-dev` and `deploy.yml` run `pnpm --filter @kohra/smoke run smoke` whenever `tools/smoke/package.json` exists. The deploy role cannot publish or subscribe, and `@kohra/iot-client` has no AWS mode until S-05, so a smoke package now would fail the deploy after a successful `cdk deploy`. The S-04 live check is manual (RUNBOOK S-04 step 3) on the TD 5 example tile `ttnfv`; the fixed smoke tile of Q25 is still to be chosen.
+8. **Test IDs.** Besides FR-RLY-03 (fast rule, no service in the path) and FR-DET-08 (device id only from the connection), the Messaging assertions use the NFR IDs the Identity tests already use: NFR-07 for least-privilege rule roles, NFR-08 for 24-hour retention, encryption and no logging, NFR-13 for shard count and cost tags.
 
 ---
 
