@@ -1,6 +1,6 @@
 # KOHRA AWS runbook
 
-Every AWS step for KOHRA, in the order Shreyas runs them. The agent writes these steps and never runs them. All commands use profile `kohra` and region `ap-south-1`; run them from the repo root on Node 22 unless a step says otherwise. CDK commands use the repo's own CDK (`pnpm --filter @kohra/infra exec cdk ...`), so a global `aws-cdk` is not needed.
+Every AWS step for KOHRA, in the order Shreyas runs them. The agent writes these steps and never runs them. Everything KOHRA runs in **Asia Pacific (Mumbai), `ap-south-1`**: the stage schema accepts no other region, and in the AWS console check the region menu (top right) says Mumbai before any step, because the console remembers the last region you used. All commands use profile `kohra` and region `ap-south-1`; run them from the repo root on Node 22 unless a step says otherwise. CDK commands use the repo's own CDK (`pnpm --filter @kohra/infra exec cdk ...`), so a global `aws-cdk` is not needed.
 
 Placeholders: `<ACCOUNT_ID>` is the 12-digit account ID. Type the digits in place of the whole placeholder, angle brackets included (zsh reads `<` as a file redirect). Never commit it; `stages/*.json` holds public IDs only. Paste commands without trailing `# comments`; zsh passes them as arguments unless `setopt interactivecomments` is on.
 
@@ -317,3 +317,131 @@ pnpm --filter @kohra/infra exec cdk destroy Identity -c stage=dev --profile kohr
 - The four values you put in `stages/dev.json` (`identityPoolId`, `userPoolId`, `userPoolClientId`, `iotEndpoint`). They are public ids.
 - Whether `create-responder` created the user and `admin-list-groups-for-user` showed `admins`.
 - Not needed: the temporary password. Do not paste it.
+
+---
+
+## S-04 Messaging
+
+Creates the per-stage stack `Kohra-<stage>-Messaging` (construct id `Messaging`): the Kinesis stream `kohra-events-<stage>` and the five IoT rules of TD 5, each with its own role. TD 4 (S1), TD 5, TD 15.1, TD 16.3, decided Q4 and Q44. Every name carries the stage (TD 15.2). The TD 5 tables show them without it. `<suffix>` is the stage with `-` written as `_` (`dev` stays `dev`, `sbx-muhir` becomes `sbx_muhir`).
+
+| Rule | Reads | Adds | Actions |
+| --- | --- | --- | --- |
+| `kohra_evt_fast_<suffix>` | `kohra/v1/<stage>/evt/+` | `sts` | Republish to `kohra/v1/<stage>/hz/${topic(5)}`, QoS 1 |
+| `kohra_evt_stream_<suffix>` | `kohra/v1/<stage>/evt/+` | `did` = `clientid()`, `sts` | Kinesis, partition key `${home}` |
+| `kohra_evt_state_<suffix>` | `$aws/rules/kohra_evt_state_<suffix>` | `did`, `sts` | Kinesis, partition key `${home}` |
+| `kohra_ack_<suffix>` | `$aws/rules/kohra_ack_<suffix>` | `did`, `sts` | Kinesis, partition key `${home}` |
+| `kohra_revt_<suffix>` | `$aws/rules/kohra_revt_<suffix>` | `sts` only | Republish to `kohra/v1/<stage>/hz/${gh5}`, QoS 1; Kinesis, partition key `${home}` |
+
+There is no Lambda, no consumer and no queue (those come with S-07), no rule error action and no CloudWatch Logs action (Q17). Choices the TD leaves open are OPEN_QUESTIONS Q47.
+
+Smoke test: there is deliberately no `tools/smoke/package.json`. `deploy-dev` runs `pnpm --filter @kohra/smoke run smoke` whenever that file exists, but the GitHub deploy role cannot publish or subscribe, and `@kohra/iot-client` has no AWS mode until S-05, so a smoke package would fail the next merge's deploy after a successful `cdk deploy`. The live check below is manual, in the IoT console.
+
+Placeholders in this section are in angle brackets. In zsh a raw `<` is a redirect, so type the real value (for example `dev`) in place of the whole placeholder.
+
+### 0. Sign in
+
+```sh
+aws sso login --profile kohra
+aws sts get-caller-identity --profile kohra --region ap-south-1
+```
+
+### 1. Deploy `Messaging` on dev
+
+From the repo root, on Node 22, before you merge (merging runs `deploy-dev`, which is `cdk deploy --all`, so local first is how you read the IAM prompt).
+
+```sh
+pnpm --filter @kohra/infra exec cdk deploy Messaging -c stage=dev --profile kohra
+```
+
+CDK prints an IAM change summary and asks `Do you wish to deploy these changes (y/n)?`. Answer `y` only if it lists exactly these five roles, each trusting `iot.amazonaws.com`, and nothing else:
+
+- `kohra-rule-fast-dev`: `iot:Publish` on `arn:aws:iot:ap-south-1:<ACCOUNT_ID>:topic/kohra/v1/dev/hz/*` only.
+- `kohra-rule-stream-dev`, `kohra-rule-state-dev`, `kohra-rule-ack-dev`: `kinesis:ListShards`, `kinesis:PutRecord`, `kinesis:PutRecords` on the `kohra-events-dev` stream ARN only.
+- `kohra-rule-revt-dev`: the same three Kinesis actions on `kohra-events-dev`, plus `iot:Publish` on `topic/kohra/v1/dev/hz/*`.
+
+No new IAM users, no access keys, no KMS key, no `iot:Subscribe`, no `iot:RetainPublish`, no publish on `evt`, `state`, `ops` or `simctl`, and no change to `kohra-driver-dev` or any Identity role. If anything else appears, answer `n` and tell the agent.
+
+Expected output ends with:
+
+```
+ ✅  Messaging (Kohra-dev-Messaging)
+
+Outputs:
+Messaging.StreamArn = arn:aws:kinesis:ap-south-1:<ACCOUNT_ID>:stream/kohra-events-dev
+Messaging.StreamName = kohra-events-dev
+```
+
+These outputs are not stage-file keys. Do not paste them into `stages/dev.json`.
+
+### 2. Verify
+
+```sh
+aws kinesis describe-stream-summary --stream-name kohra-events-dev --profile kohra --region ap-south-1
+aws iot get-topic-rule --rule-name kohra_evt_fast_dev --profile kohra --region ap-south-1
+aws iot get-topic-rule --rule-name kohra_evt_stream_dev --profile kohra --region ap-south-1
+aws iot get-topic-rule --rule-name kohra_evt_state_dev --profile kohra --region ap-south-1
+aws iot get-topic-rule --rule-name kohra_ack_dev --profile kohra --region ap-south-1
+aws iot get-topic-rule --rule-name kohra_revt_dev --profile kohra --region ap-south-1
+```
+
+Expected:
+
+- Stream: `StreamStatus` `ACTIVE`, `StreamModeDetails.StreamMode` `PROVISIONED`, `OpenShardCount` 2, `RetentionPeriodHours` 24, `EncryptionType` `KMS` with `KeyId` `alias/aws/kinesis`, `ConsumerCount` 0.
+- Every rule: `awsIotSqlVersion` `2016-03-23`, `ruleDisabled` false, no `errorAction`.
+- `kohra_evt_fast_dev`: `sql` is `SELECT *, timestamp() as sts FROM 'kohra/v1/dev/evt/+'`; one `republish` action to `kohra/v1/dev/hz/${topic(5)}` with `qos` 1; no `kinesis` action.
+- `kohra_evt_stream_dev`: `SELECT *, clientid() as did, timestamp() as sts FROM 'kohra/v1/dev/evt/+'`; one `kinesis` action, `streamName` `kohra-events-dev`, `partitionKey` `${home}`.
+- `kohra_evt_state_dev` and `kohra_ack_dev`: the same SELECT, FROM `'$aws/rules/kohra_evt_state_dev'` and `'$aws/rules/kohra_ack_dev'`; one `kinesis` action each.
+- `kohra_revt_dev`: `SELECT *, timestamp() as sts FROM '$aws/rules/kohra_revt_dev'` (no `clientid`); a `republish` to `kohra/v1/dev/hz/${gh5}` with `qos` 1 and a `kinesis` action with `partitionKey` `${home}`.
+
+### 3. Live check (manual, IoT console)
+
+Until S-05 no phone can connect to dev, so nothing listens on these tiles except you. The tile is `ttnfv` from the TD 5 example. The fixed smoke tile of Q25 is not chosen yet.
+
+1. AWS IoT console with the region menu on **Asia Pacific (Mumbai) ap-south-1** (the MQTT test client connects to the selected region's broker; in any other region you see nothing), **MQTT test client**, **Subscribe to a topic**: `kohra/v1/dev/hz/#`.
+2. **Publish to a topic** `kohra/v1/dev/evt/ttnfv` with this payload (the TD 5 STOPPED example with `flags.sim` true):
+
+```json
+{"v":1,"hz":"01JFX7Q8M3K2W9V4T6R1Y5Z0AB","seq":1,"ref":null,"home":"ttnfv","type":"STOPPED","t":1766030400123,"gh5":"ttnfv","pos":{"lat":28.07121,"lon":77.03452,"acc":6.5},"spd":0.4,"spdBefore":22.1,"hdg":184.0,"road":{"way":123456789,"dir":1,"cls":"motorway","layer":0,"s":1534.2,"name":"Delhi-Mumbai Expressway"},"prof":"HEAVY","decel":4.2,"flags":{"noMotion":false,"noMount":false,"gradual":false,"fog":true,"sim":true,"test":false},"app":"1.1.0"}
+```
+
+   Expected within 3 s: one message on `kohra/v1/dev/hz/ttnfv`, the same payload plus `sts`, and no `did`.
+
+3. **Publish to a topic** `$aws/rules/kohra_revt_dev` with this TEAM_ON (the contracts test sample):
+
+```json
+{"v":1,"id":"01JFX9A1B2C3D4E5F6G7H8J9K0","type":"TEAM_ON","t":1766030400123,"gh5":"ttnfv","home":"ttnfv","pos":{"lat":28.07,"lon":77.03},"road":{"way":123456789,"dir":1,"cls":"motorway","layer":0,"s":1500,"name":null},"note":"Ambulance on site","until":1766037600123}
+```
+
+   Expected: one message on `kohra/v1/dev/hz/ttnfv`, the payload plus `sts`, and no `did`.
+
+4. Both records in the stream. Run in a terminal (the record sits on whichever shard `ttnfv` hashes to; if a shard prints nothing on the first try, run the loop again):
+
+```sh
+for s in shardId-000000000000 shardId-000000000001; do
+  IT=$(aws kinesis get-shard-iterator --stream-name kohra-events-dev --shard-id $s \
+    --shard-iterator-type TRIM_HORIZON --profile kohra --region ap-south-1 \
+    --query ShardIterator --output text)
+  for d in $(aws kinesis get-records --shard-iterator "$IT" --profile kohra --region ap-south-1 \
+    --query 'Records[].Data' --output text); do echo "$d" | base64 -d; echo; done
+done
+```
+
+   Expected: the STOPPED with `sts` and a `did` (the MQTT test client's client id), and the TEAM_ON with `sts` and no `did`.
+
+### Cost
+
+TD 19.2 figure, not a Pricing API quote: 2 provisioned shards at about US$0.015 per shard-hour, about US$2.90 for 96 hours (about US$22 for a full month if left running). TD 19.1 marks the Kinesis price as approximate for ap-south-1. IoT rules and republishes for a handful of test messages sit in the free tier.
+
+### Teardown (dev)
+
+```sh
+pnpm --filter @kohra/infra exec cdk destroy Messaging -c stage=dev --profile kohra
+```
+
+This deletes the stream (with any records in it), the five rules and their roles, on every stage including demo. It does not touch the Identity stack or the user pool.
+
+### Values to paste back to the agent
+
+- Whether `cdk deploy Messaging` succeeded (last lines if not), and whether the IAM summary matched.
+- Whether the stream summary and the five rules matched step 2.
+- Whether steps 3 and 4 of the live check showed what was expected (paste the `hz` messages; they hold no device id).

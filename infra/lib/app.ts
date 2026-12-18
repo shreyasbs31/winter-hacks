@@ -2,12 +2,16 @@ import { type App, type Environment, Tags } from 'aws-cdk-lib';
 import type { StageConfig } from '@kohra/core/contracts';
 import { CiStack } from './ci-stack';
 import { IdentityStack } from './identity-stack';
+import { MessagingStack } from './messaging-stack';
 
 export const GITHUB_REPOSITORY = 'shreyasbs31/winter-hacks';
 export const DEPLOY_BRANCH = 'main';
 
 /** Builds every stack for one stage. Stack construct IDs are what `cdk deploy <Stack>` selects. */
-export function buildApp(app: App, stage: StageConfig): { ci: CiStack; identity: IdentityStack } {
+export function buildApp(
+  app: App,
+  stage: StageConfig,
+): { ci: CiStack; identity: IdentityStack; messaging: MessagingStack } {
   const account = process.env.CDK_DEFAULT_ACCOUNT;
   const env: Environment =
     account !== undefined && account !== ''
@@ -29,5 +33,12 @@ export function buildApp(app: App, stage: StageConfig): { ci: CiStack; identity:
   });
   Tags.of(identity).add('stage', stage.stage);
 
-  return { ci, identity };
+  const messaging = new MessagingStack(app, 'Messaging', {
+    stackName: `Kohra-${stage.stage}-Messaging`,
+    env,
+    stageConfig: stage,
+  });
+  Tags.of(messaging).add('stage', stage.stage);
+
+  return { ci, identity, messaging };
 }
