@@ -7,7 +7,11 @@ export const DEPLOY_BRANCH = 'main';
 
 /** Builds every stack for one stage. Stack construct IDs are what `cdk deploy <Stack>` selects. */
 export function buildApp(app: App, stage: StageConfig): { ci: CiStack } {
-  const env: Environment = { account: process.env.CDK_DEFAULT_ACCOUNT, region: stage.region };
+  const account = process.env.CDK_DEFAULT_ACCOUNT;
+  const env: Environment =
+    account !== undefined && account !== ''
+      ? { account, region: stage.region }
+      : { region: stage.region };
   Tags.of(app).add('project', 'kohra');
 
   const ci = new CiStack(app, 'Ci', {

@@ -184,4 +184,12 @@ aws cloudformation delete-stack --stack-name CDKToolkit --profile kohra --region
 
 ### After code has `Ci` termination protection
 
-`pnpm --filter @kohra/infra exec cdk deploy Ci -c stage=dev --profile kohra` → CloudFormation **KohraCi** → termination protection **On**.
+Local deploy (session must be fresh):
+
+```sh
+aws sso login --profile kohra
+export AWS_PROFILE=kohra
+pnpm --filter @kohra/infra exec cdk deploy Ci -c stage=dev --profile kohra
+```
+
+CloudFormation stack **KohraCi** → **Termination protection: On**. If CDK still cannot resolve the account, also run `export CDK_DEFAULT_ACCOUNT=$(aws sts get-caller-identity --profile kohra --query Account --output text)` before deploy.
