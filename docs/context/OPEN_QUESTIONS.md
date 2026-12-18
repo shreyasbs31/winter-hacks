@@ -8,7 +8,7 @@ Status at a glance (updated 18 Dec, after the doc update of 03:48):
 | --- | --- |
 | Decided (docs updated) | Q1, Q2, Q3, Q4, Q6, Q7, Q8, Q9, Q13, Q17, Q18, Q26, Q27, Q33 |
 | Decided (docs not yet updated) | Q44 (Shreyas, 18 Dec message 3: stage segment in topics and rule names) |
-| Provisional (agent's choice, awaiting confirmation) | Q5, Q10, Q11, Q12, Q14, Q15, Q16, Q19 to Q25, Q28 to Q32, Q34 to Q39, Q43, Q45, Q46, Q47, Q48, Q49 |
+| Provisional (agent's choice, awaiting confirmation) | Q5, Q10, Q11, Q12, Q14, Q15, Q16, Q19 to Q25, Q28 to Q32, Q34 to Q39, Q43, Q45, Q46, Q47, Q48, Q49, Q50 |
 | Open, needs Shreyas | none |
 | Doc lags to fix in the docs (agent follows the newer section) | Q40, Q41, Q42 |
 
@@ -67,6 +67,7 @@ Status at a glance (updated 18 Dec, after the doc update of 03:48):
 | Q47 | Messaging stack choices (S-04): stream name `kohra-events-<stage>`, DESTROY on every stage, AWS-managed encryption, rule role names, no rule error action, no smoke package yet; list below | S-04 |
 | Q48 | iot-client AWS mode choices (S-05): IndexedDB database `kohra`, Node identity id in memory, presign expiry = remaining credential life, presign before every open, `clientId` rejected in AWS mode, dev page on 5174 and `pnpm tunnel`; list below | S-05 |
 | Q49 | Severity, cluster fold and physics choices (S-06): a held hazard stays in its cluster, an ended hazard is never re-added, `hzs` keeps every id that joined, one queue cluster per device, batch retry for order, CLEARED vs EXPIRED tie-break, member fields; list below | S-06, S-07 |
+| Q50 | Hazard Service wiring (S-07): stage-suffixed table names, load every cluster row for the tile, LATEST iterator, no Sweeper yet, smoke tile `tdbmz`, GitHub smoke skip; list below | S-07 |
 
 ## New since the doc update
 
@@ -171,6 +172,27 @@ Each is the smallest choice consistent with TD 9.5, TD 10.2 to 10.4 and TD 21. F
 13. **A CRASH with no road** (TD 5 allows `road` null) is a member with no road; it joins by `ref` or `C-{hz}` only, never by the 150 m test, which needs a way. A cluster opened by one has no road until a member brings one: the first event with a road (a STOPPED naming it by `ref`, a queue member behind it, or a resend of the crash itself once it has matched a road) gives the cluster that road, and it is never changed after. `publishable(cluster)` is true when the cluster has a road, head, tail, level and kind, exactly what a TileState entry and ClusterOpened need; once true it stays true. S-07 puts only publishable clusters in TileState and ClusterChange, and emits ClusterOpened when a cluster first becomes publishable (once). Everything else applies to every cluster: CrashReported (it needs only `pos`), the crash incident and SOS, expiry, ClusterEnded (no position) and the `cleared` ids. Until then followers get the crash by the fast path with the TD 9.3 heading test, which TD 5 already provides for a crash with no road. A property test checks every publishable cluster against the `TileCluster` and ClusterOpened schemas.
 14. **Safe speed** shown is the largest multiple of `advice.stepKmh` whose stopping distance fits within the visibility (checked with the forward formula, so floating-point error never drops a whole step at an exact boundary), capped by the road limit when there is one. It is not clipped to `advice.clipMinKmh` and `advice.clipMaxKmh`: the advice line in S-14 does that. Speeds are m/s inside; `kmhToMs` and `msToKmh` use 3.6. The Earth radius in `haversineM` (6,371,008.8 m, the IUGG mean radius) is geometry, not a KOHRA threshold, so it is not in `config`.
 15. **Test IDs.** TD 21 invariants 6 and 7 use FR-RLY-05 (Shreyas). Tests also use FR-SLF-03 (acks), FR-DET-05 (a heartbeat never moves its beacon), FR-CON-04 (team markers), FR-SOS-06 (SOS state, and the fog flag pileup incidents need), EC-05, EC-07, EC-16 and EC-23, each for the behaviour its PRD text describes. fast-check property runs use the fixed seed 20261218.
+
+### Q50. Hazard Service choices the TD leaves open (provisional, S-07)
+
+Each is the smallest choice that lets the S-06 fold run as the Kinesis consumer. Items 2, 5 and 10 were settled with Shreyas on 19 Dec. The rest stay provisional.
+
+1. **Table names carry the stage:** `kohra-hazards-<stage>` and `kohra-devices-<stage>`. TD 7 writes `kohra-hazards`; TD 15.2 says every resource name carries the stage, which is what S-04 did for the stream.
+2. **Load every cluster row for the home tile, not only `ACTIVE`.** Settled. TD 10.1 says query `state ACTIVE`. Q49 drops a later event for an ended hazard only when that ended cluster is in the fold. The ended row is the flag: its `hzs` list is what stops that hazard from opening again. A second flag would have to be kept for the same time, and the fold would ignore it unless the row was still shaped like a cluster. Drivers leave the cleared list after `clear.listedS` (60 s). The row stays so a replay still finds it.
+3. **Kinesis starting position is `LATEST`.** A new consumer does not replay the stream's 24 hours. TD 4 S2 does not say. There is no enhanced fan-out consumer; the Lambda event source is the consumer, with the TD 4 S2 batch settings.
+4. **The Sweeper Lambda and its schedule are not in this stack.** TD 15.1 lists them on the Hazard stack. S-08 adds them and uses the `byExpiry` index this stack creates.
+5. **Item TTL is one day**, settled. TD 7 sets a cluster row to `expires` plus one day, and a device row to one day after the write. NFR-08 deletes event data within 24 hours, and the stream keeps a record for 24 hours, so a shorter row would forget a hazard while Kinesis can still deliver it again. There is no config key; adding one needs a contracts change both owners approve. The tile META row has no TTL: it holds `seq`, and a reset would make phones ignore later tile messages. It stores no positions and no device id.
+6. **Demo retains the tables, the bus and the dead-letter queue** if the stack is deleted. Dev and sandboxes destroy them. Same split as the Cognito pools (Q46).
+7. **Once-only domain tokens are per hazard where the incident key is per hazard:** `CRASH_REPORTED:{hz}`, `CRASH_CONFIRMED:{hz}`, `CRASH_CANCELLED:{hz}`, plus `OPENED`, `ENDED` and `PILEUP` per cluster. Q24 names the three cluster-level flags. A second crash merged into the same place must still open `I-{hz}`. The bus put happens before the cluster write, so a failed put is retried. A put that lands and a write that does not can emit the same event twice.
+8. **`PileupForming` takes `hdg` from an event in the same batch.** Members do not store heading (TD 7). If the batch has no heading, the pileup waits for a later event and the token is not set.
+9. **`META.published` is the hash of the last retained body** (clusters and cleared, not `seq`). TD 7 META is `seq` and `lastPublishedAt`. The hash lets a retry publish when the write landed and the publish did not.
+10. **Smoke tile is `tdbmz`**, geohash-5 of 16.5 N, 68.2 E in the Arabian Sea. The payload reuses the TD 5 road so validation sees a matched road; phones on the Nuh, Manipal and Yamuna tiles are not subscribed here. `flags.sim` is true, then RESUMED. `tools/smoke` exists. Settled: inside GitHub Actions it prints why and exits 0, because the deploy role cannot publish or subscribe (Q47). Changing the workflow to assume the simulator role was left to this choice, and it stays unchanged. Shreyas runs the live check on a laptop after `Hazard` is deployed.
+11. **Warned-id hash** is SHA-256 of `salt`, a NUL byte, and the device id, truncated to `hazard.warnedByHashHexLen` hex characters. The salt is the CloudFormation stack id (Q19).
+12. **Domain `at`** is the event's `t` for a crash, and the service `now` for open, end, confirm, cancel and pileup.
+13. **Metrics are embedded metric format on stdout**, namespace `KOHRA/{stage}`. TD 17.2 names Powertools. That package is deferred so S-07 does not add it; S-11 can adopt it with the dashboard.
+14. **Lambda memory is 256 MB and the timeout is 30 s.** Not product thresholds. The timeout covers one batch plus one retained-publish wait.
+15. **The IoT data endpoint** is `https://` plus the stage file's `iotEndpoint` (the ATS host already stored for S-05). Sandboxes with a null endpoint still synth; a publish without it fails the batch.
+16. **`flags.sim` and `flags.test` follow the stage file** (`simulation`, `testAreas`), including a sandbox whose file turns them on. TD 10.5 names dev and demo, which is where those files have them on.
 
 ---
 
