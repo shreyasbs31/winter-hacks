@@ -6,6 +6,10 @@ cdk.out/
 *.log
 .DS_Store
 
+# Personal Cursor setup (Shreyas's agent rule and editor settings stay on his machine)
+.cursor/rules/kohra.mdc
+.cursor/settings.json
+
 # Secrets never enter the repo
 .env
 .env.*
