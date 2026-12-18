@@ -62,6 +62,7 @@ Status at a glance (updated 18 Dec, after the doc update of 03:48):
 | Q38 | Stage keys `stage, region, identityPoolId, iotEndpoint, userPoolId, userPoolClientId, webOrigin, testAreas, simulation, visibilityApiDomain, incidentApiDomain`; `local.json` adds `brokerUrl` | S-01 |
 | Q39 | Accept as designed: two phones in one gently stopped vehicle give Red (`levelOf` literally) | S-06 |
 | Q43 | Fields the TD 5 table does not mention: `decel` nullable except on HARD_BRAKE; `spdBefore` nullable except on STOPPED; `road.name` nullable; `flags.manual` exists only on CRASH (other types reject it); `hdg`, `spd`, `pos.acc` always required numbers | S-02 |
+| Q45 | Contract details the TD leaves open (S-02 review, 18 Dec); list below. Items marked **M** need Muhir's yes in the `contracts:` PR | S-02 |
 
 ## New since the doc update
 
@@ -89,6 +90,22 @@ Status at a glance (updated 18 Dec, after the doc update of 03:48):
 - IoT Core has one message broker per account and region, so a phone on demo would receive dev hazards (and every dev simulator run) and vice versa; and IoT rule names must be unique per account, so the Messaging stack cannot deploy to both stages with the same rule names. The Basic Ingest topic contains the rule name, so phones must know it.
 - **Why:** S-02 topic builders and S-04 rules. Harmless while only dev exists; must be settled before demo (or a sandbox) gets a Messaging stack.
 - **Options:** (a) a stage segment in every topic and rule name, for example `kohra/v1/{stage}/hz/{gh5}` and `kohra_evt_state_{stage}` (topic builders take the stage from the stage file; rule SQL index changes from `topic(4)` to `topic(5)`); (b) demo in a second AWS account (no topic change; more setup); (c) dev and demo never run at the same time (Messaging deployed to one stage at a time; risky during filming).
+
+### Q45. Contract details the TD leaves open (provisional, S-02 review)
+
+Each is the smallest choice consistent with the docs; all are in `packages/core/contracts`. **M** = Muhir produces or consumes it, so he confirms in the `contracts:` PR.
+
+1. **Ids** are 26 uppercase letters or digits, not strict Crockford base32, because the TD 5 TileState example's `cleared` id (`C-01JFX6NQ4V8W2E5R7T9Y1U3I0O`) contains I and O. Alternative: fix the TD example and tighten the pattern. (Doc erratum for Shreyas.)
+2. **TD 5 example tile**: the example `pos` (28.07121, 77.03452, near Nuh) lies in geohash tile `tsyz8`, not `ttnfv` (`ttnfv` is Delhi). Harmless (schemas do not cross-check), but the example should say `tsyz8`. `tools/fake-hazards` computes the tile from the position. (Doc erratum for Shreyas.)
+3. **M** Positions with no GPS fix are `{ lat, lon }` without `acc`: ResponderEvent `pos` (a marker placed on the console map), IncidentChange `pos`, and domain-event `pos` (the cluster head). Events keep `{ lat, lon, acc }`.
+4. **M** IncidentChange follows the TD 5 field list exactly: no `home` (it is in the table, not the message); `dir` is the heading in degrees (TD 10.6: "`hdg` ... shown as `dir` in IncidentChange"); `roadName` may be null (a crash with no matched road, Q43). Domain-event `roadName` and ClusterOpened `road.name` may be null for the same reason.
+5. **M** Road class names in events and clusters (`cls`) are the OSM highway values indexed by the tile class `c`: `ROAD_CLASSES = motorway, trunk, primary, secondary, tertiary, unclassified, residential, service, living_street, track` (TD 7 order; TD 5 example `motorway`; `test.roadClass` `secondary`).
+6. **M** `VehicleProfile` is `CAR | HEAVY` in P0; `TWO_WHEELER` joins with P1 FR-PRF-04 (its config values stay, as TD 22 lists them).
+7. **M** SimCommand `adoption` is a percentage 0 to 100 (TD 13.2 levels 0, 10, 30, 60, 100).
+8. **M** Road tile `ms` (speed limit) and `n` (name) are null when not mapped (TD 7 "when mapped").
+9. **M** The domain-event bus of a stage is `kohra-bus-{stage}` (TD 15.2: every resource name carries the stage suffix). Muhir's Incident stack attaches its rules to that name; no cross-stack reference.
+10. **M** `@kohra/iot-client` details: `connect(stage)` takes the parsed stage object (the browser imports `stages/<stage>.json` at build time; Node tools use `loadStageConfig` from `@kohra/iot-client/node`); `publish(topic, payload)` takes a JSON string; `onMessage` gives `Uint8Array` (use `decodeJson`); `onMessage` and `onStatus` return an unsubscribe function; `status()` and `disconnect()` added; a failed first connect rejects (no retry), later drops reconnect with the TD 12.4 backoff and re-subscribe; local mode uses clean session false with a random client id (`clientId` option to pin one).
+11. Visibility response `cell` and `source` are free strings until S-09 fixes them (Shreyas owns both ends).
 
 ---
 
