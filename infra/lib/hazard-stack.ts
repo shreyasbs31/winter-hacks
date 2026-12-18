@@ -7,6 +7,8 @@ import * as lambda from 'aws-cdk-lib/aws-lambda';
 import { KinesisEventSource, SqsDlq } from 'aws-cdk-lib/aws-lambda-event-sources';
 import { NodejsFunction, OutputFormat } from 'aws-cdk-lib/aws-lambda-nodejs';
 import * as logs from 'aws-cdk-lib/aws-logs';
+import { Schedule, ScheduleExpression, TimeWindow } from 'aws-cdk-lib/aws-scheduler';
+import { LambdaInvoke } from 'aws-cdk-lib/aws-scheduler-targets';
 import * as sqs from 'aws-cdk-lib/aws-sqs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -18,6 +20,13 @@ const SAMPLE_GH5 = 'bbbbb';
 /** Room for a 100-record batch plus one retained-publish wait (TD 4 S2). */
 const MEMORY_MB = 256;
 const TIMEOUT_S = 30;
+/**
+ * Sleeps are (sweeperLoops - 1) * sweeperLoopGapS. One extra gap covers the queries,
+ * the writes, and one throttled publish. Same product as the config values (Q51).
+ */
+const SWEEPER_TIMEOUT_S = config.hazard.sweeperLoops * config.hazard.sweeperLoopGapS;
+/** A failed minute is not retried here. The next minute reads the previous bucket (Q34, Q51). */
+const SWEEPER_SCHEDULE_RETRIES = 0;
 
 export interface HazardStackProps extends StackProps {
   readonly stageConfig: StageConfig;
@@ -30,6 +39,7 @@ export function hazardNames(stage: string): {
   readonly bus: string;
   readonly dlq: string;
   readonly fn: string;
+  readonly sweeper: string;
 } {
   return {
     hazards: `kohra-hazards-${stage}`,
@@ -37,6 +47,7 @@ export function hazardNames(stage: string): {
     bus: domainEventBusName(stage),
     dlq: `kohra-hazard-dlq-${stage}`,
     fn: `kohra-hazard-${stage}`,
+    sweeper: `kohra-sweeper-${stage}`,
   };
 }
 
@@ -59,9 +70,9 @@ function topicArn(stack: Stack, topic: string): string {
 }
 
 /**
- * Hazard Service (TD 15.1): the two tables, the Kinesis consumer, its dead-letter queue and the
- * `kohra-bus-<stage>` bus. The Sweeper Lambda and its schedule are S-08; it will use this table's
- * `byExpiry` index. Construct id `Hazard`; stack name `Kohra-<stage>-Hazard`.
+ * Hazard Service and Sweeper (TD 15.1): the two tables, the Kinesis consumer, its dead-letter
+ * queue, the `kohra-bus-<stage>` bus, and the Sweeper Lambda with its one-minute schedule.
+ * Construct id `Hazard`; stack name `Kohra-<stage>-Hazard`.
  */
 export class HazardStack extends Stack {
   constructor(scope: Construct, id: string, props: HazardStackProps) {
@@ -182,6 +193,57 @@ export class HazardStack extends Stack {
         reportBatchItemFailures: false,
       }),
     );
+
+    const sweeperLogs = new logs.LogGroup(this, 'SweeperLogs', {
+      retention: logs.RetentionDays.TWO_WEEKS,
+      removalPolicy: RemovalPolicy.DESTROY,
+    });
+    const sweeper = new NodejsFunction(this, 'Sweeper', {
+      functionName: names.sweeper,
+      entry: join(repoRoot, 'services/sweeper/src/handler.ts'),
+      projectRoot: repoRoot,
+      depsLockFilePath: join(repoRoot, 'pnpm-lock.yaml'),
+      runtime: lambda.Runtime.NODEJS_22_X,
+      memorySize: MEMORY_MB,
+      timeout: Duration.seconds(SWEEPER_TIMEOUT_S),
+      logGroup: sweeperLogs,
+      environment: {
+        KOHRA_STAGE: stage,
+        KOHRA_HAZARDS_TABLE: hazards.tableName,
+        KOHRA_DEVICES_TABLE: devices.tableName,
+        KOHRA_BUS_NAME: bus.eventBusName,
+        KOHRA_IOT_ENDPOINT: stageConfig.iotEndpoint ?? '',
+      },
+      bundling: {
+        minify: false,
+        sourceMap: true,
+        target: 'node22',
+        externalModules: ['@aws-sdk/*'],
+        format: OutputFormat.CJS,
+      },
+    });
+    hazards.grantReadWriteData(sweeper);
+    devices.grantReadWriteData(sweeper);
+    bus.grantPutEventsTo(sweeper);
+    sweeper.addToRolePolicy(
+      new iam.PolicyStatement({
+        actions: ['iot:Publish'],
+        resources: [topicArn(this, stateTopic), topicArn(this, opsTopic)],
+      }),
+    );
+    sweeper.addToRolePolicy(
+      new iam.PolicyStatement({
+        actions: ['iot:RetainPublish'],
+        resources: [topicArn(this, stateTopic)],
+      }),
+    );
+    new Schedule(this, 'SweeperSchedule', {
+      scheduleName: names.sweeper,
+      description: 'Expire quiet clusters and republish their tiles (TD 10.7)',
+      schedule: ScheduleExpression.rate(Duration.minutes(1)),
+      timeWindow: TimeWindow.off(),
+      target: new LambdaInvoke(sweeper, { retryAttempts: SWEEPER_SCHEDULE_RETRIES }),
+    });
 
     new CfnOutput(this, 'HazardsTable', {
       value: hazards.tableName,

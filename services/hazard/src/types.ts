@@ -63,7 +63,9 @@ export type MetricName =
   | 'EventsIn'
   | 'AlertLatencyMs'
   | 'LeadTimeS'
-  | 'StatePublishLagMs';
+  | 'StatePublishLagMs'
+  | 'ClustersActive'
+  | 'PileupsForming';
 
 export interface MetricPoint {
   readonly name: MetricName;
