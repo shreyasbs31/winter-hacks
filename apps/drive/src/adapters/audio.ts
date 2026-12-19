@@ -37,7 +37,6 @@ export function createAudioAdapter(): AudioPort {
   let manifestLoad: Promise<AudioManifest | null> | null = null;
   const buffers = new Map<string, AudioBuffer>();
   const available = new Set<string>();
-  const loading = new Set<LocaleCode>();
   let locale: LocaleCode = 'en-IN';
   let playing: AudioPriority | null = null;
   let token = 0;
@@ -128,6 +127,7 @@ export function createAudioAdapter(): AudioPort {
 
   let voiceChannel: Channel | null = null;
   let beepChannel: Channel | null = null;
+  const localeLoads = new Map<LocaleCode, Promise<void>>();
 
   const loadManifest = () => {
     manifestLoad ??= fetch(`${base}audio/manifest.json`)
@@ -141,32 +141,36 @@ export function createAudioAdapter(): AudioPort {
     return manifestLoad;
   };
 
-  const loadLocale = async (target: LocaleCode) => {
-    if (loading.has(target)) return;
-    loading.add(target);
-    const loaded = await loadManifest();
-    if (!loaded) {
-      loading.delete(target);
-      return;
-    }
-    const keys = keysFor(loaded, target);
-    if (useElements) {
-      for (const key of keys) available.add(key);
-      return;
-    }
-    await Promise.all(
-      keys
-        .filter((key) => !buffers.has(key))
-        .map(async (key) => {
-          try {
-            const response = await fetch(clipUrl(base, key));
-            if (!response.ok || !context) return;
-            buffers.set(key, await context.decodeAudioData(await response.arrayBuffer()));
-          } catch {
-            // A clip that fails to decode falls back to speech when it is needed.
-          }
-        }),
-    );
+  const loadLocale = (target: LocaleCode): Promise<void> => {
+    const existing = localeLoads.get(target);
+    if (existing) return existing;
+    const pending = (async () => {
+      const loaded = await loadManifest();
+      if (!loaded) {
+        localeLoads.delete(target);
+        return;
+      }
+      const keys = keysFor(loaded, target);
+      if (useElements) {
+        for (const key of keys) available.add(key);
+        return;
+      }
+      await Promise.all(
+        keys
+          .filter((key) => !buffers.has(key))
+          .map(async (key) => {
+            try {
+              const response = await fetch(clipUrl(base, key));
+              if (!response.ok || !context) return;
+              buffers.set(key, await context.decodeAudioData(await response.arrayBuffer()));
+            } catch {
+              // A clip that fails to decode falls back to speech when it is needed.
+            }
+          }),
+      );
+    })();
+    localeLoads.set(target, pending);
+    return pending;
   };
 
   const speak = (text: string, onStart: () => void, mine: number) =>
@@ -205,6 +209,9 @@ export function createAudioAdapter(): AudioPort {
       await channel.play(toneKey(request.tone), markStart);
       if (mine !== token) return;
     }
+    // Kiara clips must finish decoding before a missing buffer is treated as a fallback.
+    await loadLocale(locale);
+    if (mine !== token) return;
     const played =
       channel !== null && (await channel.play(clipKey(locale, request.clipId), markStart));
     if (mine !== token) return;

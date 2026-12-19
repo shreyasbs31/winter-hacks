@@ -126,6 +126,9 @@ export class DriveEngine {
   private adviceOverSinceMs: number | null = null;
   private lastAdviceAtMs: number | null = null;
   private lastSessionSaveAtMs = 0;
+  private messagingRetryTimer: ReturnType<typeof setTimeout> | null = null;
+  private messagingRetryAttempt = 0;
+  private messagingWanted = false;
 
   private readonly heldClusters = new Map<ClusterId, HeldCluster>();
   private readonly heldFastHazards = new Map<Hz, HeldFastHazard>();
@@ -533,6 +536,7 @@ export class DriveEngine {
   startDrive(opts?: { readonly fromResume?: boolean }): Promise<void> {
     if (this.snap.tabConflict || this.starting) return Promise.resolve();
     this.starting = true;
+    this.messagingWanted = true;
 
     const motionPromise = this.adapters.motion.requestPermission();
     const audioPromise = this.adapters.audio.unlock();
@@ -549,6 +553,8 @@ export class DriveEngine {
       (denied, message) => {
         if (denied) {
           locationDenied = true;
+          this.messagingWanted = false;
+          this.clearMessagingRetry();
           this.stopDriveTimersAndSensors();
           this.clearPosition();
           void this.adapters.wakeLock.release();
@@ -583,6 +589,8 @@ export class DriveEngine {
   ): Promise<void> {
     const [motionRes, , wakeRes] = await Promise.all([motionPromise, audioPromise, wakePromise]);
     if (locationDenied()) {
+      this.messagingWanted = false;
+      this.clearMessagingRetry();
       this.stopDriveTimersAndSensors();
       await this.adapters.wakeLock.release();
       return;
@@ -603,10 +611,7 @@ export class DriveEngine {
     if (locationDenied()) return;
     this.lastSessionSaveAtMs = nowMs;
 
-    void this.adapters.messaging.connect().then(
-      () => this.flushOutbox(),
-      () => undefined,
-    );
+    this.connectMessaging();
     void this.adapters.clock.refreshOffset().then((offset) => {
       void this.adapters.storage.saveServerOffset(offset);
       this.update({ serverOffsetMs: offset });
@@ -675,6 +680,8 @@ export class DriveEngine {
     this.adapters.audio.stopAll();
     this.stopRouteReplay();
     await this.adapters.wakeLock.release();
+    this.messagingWanted = false;
+    this.clearMessagingRetry();
     await this.adapters.messaging.disconnect();
     this.subscribedTiles.clear();
     await this.adapters.storage.saveDriveSession(null);
@@ -1838,10 +1845,7 @@ export class DriveEngine {
 
     const wakeRes = await this.adapters.wakeLock.acquire();
     if (this.adapters.messaging.status() !== 'connected') {
-      void this.adapters.messaging.connect().then(
-        () => this.flushOutbox(),
-        () => undefined,
-      );
+      this.connectMessaging();
     }
     const hiddenDurationS = this.hiddenAtMs !== null ? (nowMs - this.hiddenAtMs) / 1000 : 0;
     this.hiddenAtMs = null;
@@ -1888,7 +1892,43 @@ export class DriveEngine {
     });
   }
 
+  private clearMessagingRetry(): void {
+    if (this.messagingRetryTimer) {
+      clearTimeout(this.messagingRetryTimer);
+      this.messagingRetryTimer = null;
+    }
+    this.messagingRetryAttempt = 0;
+  }
+
+  /** First connect can fail on a phone even when the page loaded; keep trying while Drive Mode is on. */
+  private connectMessaging(): void {
+    if (this.messagingRetryTimer) {
+      clearTimeout(this.messagingRetryTimer);
+      this.messagingRetryTimer = null;
+    }
+    void this.adapters.messaging.connect().then(
+      () => {
+        this.messagingRetryAttempt = 0;
+        void this.flushOutbox();
+      },
+      () => this.scheduleMessagingRetry(),
+    );
+  }
+
+  private scheduleMessagingRetry(): void {
+    if (!this.messagingWanted || this.messagingRetryTimer) return;
+    const steps = config.reconnect.backoffS;
+    const baseS = steps[Math.min(this.messagingRetryAttempt, steps.length - 1)] ?? 15;
+    this.messagingRetryAttempt += 1;
+    this.messagingRetryTimer = setTimeout(() => {
+      this.messagingRetryTimer = null;
+      if (this.messagingWanted) this.connectMessaging();
+    }, baseS * 1000);
+  }
+
   destroy(): void {
+    this.messagingWanted = false;
+    this.clearMessagingRetry();
     this.adapters.location.stopRouteReplay();
     this.stopDriveTimersAndSensors();
     this.unsubMessagingMsg?.();

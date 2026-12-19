@@ -8,18 +8,18 @@ export interface RunOptions extends FakeHazardOptions {
   log?: (line: string) => void;
 }
 
-/** Covered Manipal tertiary road on tile `tdm5v`, 180 m ahead of the mock follower. */
+/** Parkstreet Cross Road beside Park Ivory, Wakad, on tile `tek3y`. */
 export const DEFAULT_PLACE = {
-  lat: 13.333951,
-  lon: 74.773476,
-  hdg: 339,
+  lat: 18.59645,
+  lon: 73.778576,
+  hdg: 275,
   road: {
-    way: 803290869,
+    way: 11202471380001,
     dir: 1,
-    cls: 'tertiary',
+    cls: 'unclassified',
     layer: 0,
-    s: 380,
-    name: null,
+    s: 80,
+    name: 'Parkstreet Cross Road',
   },
 } as const satisfies Omit<FakeHazardOptions, 'stage'>;
 
