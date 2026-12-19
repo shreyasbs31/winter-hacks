@@ -385,6 +385,37 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(@types/node@22.20.8)(jsdom@31.3.0)(vite@8.4.4(@types/node@22.20.8)(esbuild@0.28.2)(terser@5.51.4)(tsx@4.23.16))
 
+  services/hazard:
+    dependencies:
+      '@aws-sdk/client-dynamodb':
+        specifier: ^3.1192.0
+        version: 3.1193.0
+      '@aws-sdk/client-eventbridge':
+        specifier: ^3.1192.0
+        version: 3.1192.0
+      '@aws-sdk/client-iot-data-plane':
+        specifier: ^3.1192.0
+        version: 3.1192.0
+      '@aws-sdk/lib-dynamodb':
+        specifier: ^3.1192.0
+        version: 3.1193.0
+      '@kohra/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@types/node':
+        specifier: ^22.20.8
+        version: 22.20.8
+      typescript:
+        specifier: ~5.9.3
+        version: 5.9.3
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@types/node@22.20.8)(jsdom@31.3.0)(vite@8.4.4(@types/node@22.20.8)(esbuild@0.28.2)(terser@5.51.4)(tsx@4.23.16))
+
   services/incident:
     dependencies:
       '@aws-sdk/client-cloudwatch':
@@ -395,7 +426,7 @@ importers:
         version: 3.1193.0
       '@aws-sdk/client-iot-data-plane':
         specifier: ^3.1192.0
-        version: 3.1193.0
+        version: 3.1192.0
       '@aws-sdk/lib-dynamodb':
         specifier: ^3.1192.0
         version: 3.1193.0
@@ -434,6 +465,31 @@ importers:
       '@types/node':
         specifier: ^22.20.8
         version: 22.20.8
+      typescript:
+        specifier: ~5.9.3
+        version: 5.9.3
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@types/node@22.20.8)(jsdom@31.3.0)(vite@8.4.4(@types/node@22.20.8)(esbuild@0.28.2)(terser@5.51.4)(tsx@4.23.16))
+
+  services/sweeper:
+    dependencies:
+      '@kohra/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@kohra/hazard':
+        specifier: workspace:*
+        version: link:../hazard
+      '@kohra/iot-client':
+        specifier: workspace:*
+        version: link:../../packages/iot-client
+    devDependencies:
+      '@types/node':
+        specifier: ^22.20.8
+        version: 22.20.8
+      tsx:
+        specifier: ^4.23.16
+        version: 4.23.16
       typescript:
         specifier: ~5.9.3
         version: 5.9.3
@@ -547,6 +603,28 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(@types/node@22.20.8)(jsdom@31.3.0)(vite@8.4.4(@types/node@22.20.8)(esbuild@0.28.2)(terser@5.51.4)(tsx@4.23.16))
 
+  tools/smoke:
+    dependencies:
+      '@kohra/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@kohra/iot-client':
+        specifier: workspace:*
+        version: link:../../packages/iot-client
+    devDependencies:
+      '@types/node':
+        specifier: ^22.20.8
+        version: 22.20.8
+      tsx:
+        specifier: ^4.23.16
+        version: 4.23.16
+      typescript:
+        specifier: ~5.9.3
+        version: 5.9.3
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@types/node@22.20.8)(jsdom@31.3.0)(vite@8.4.4(@types/node@22.20.8)(esbuild@0.28.2)(terser@5.51.4)(tsx@4.23.16))
+
   tools/traceability:
     dependencies:
       typescript:
@@ -604,8 +682,12 @@ packages:
     resolution: {integrity: sha512-WofcbF3oi9mJAyqsT6n+4EvT+BomuOupDYJeuZNdjYJWJPLNVDZRwJJSMxn4d32eCcA063Qv8W+DiHSJw5iBmA==}
     engines: {node: '>=20.0.0'}
 
-  '@aws-sdk/client-iot-data-plane@3.1193.0':
-    resolution: {integrity: sha512-L+ZAJpJnq+wxJQPEbWpsAV84MOA1m98CHDvnt3tCKqFFwaq4DXKw+zGH8Qw94dEOwL4CD6zBvgHm0bOUWDNgbA==}
+  '@aws-sdk/client-eventbridge@3.1192.0':
+    resolution: {integrity: sha512-XNTICsEFqS7mQLh4ipXrQPsG/crTPYPpJvbelf+UFmhDkjZo6VK3f0R18oNm+cm65DzZsSYzweXFDbRLZUkiew==}
+    engines: {node: '>=20.0.0'}
+
+  '@aws-sdk/client-iot-data-plane@3.1192.0':
+    resolution: {integrity: sha512-qIgRnaG3J9WON40oVCni/TjSnxk4aHImIOJOq4yTEn4WlsGsdWAbMYdrZOF0wgFb2COIKkmnUzc4pdbjt/zptQ==}
     engines: {node: '>=20.0.0'}
 
   '@aws-sdk/client-iot@3.1193.0':
@@ -4011,10 +4093,22 @@ snapshots:
       '@smithy/types': 4.21.0
       tslib: 2.9.1
 
-  '@aws-sdk/client-iot-data-plane@3.1193.0':
+  '@aws-sdk/client-eventbridge@3.1192.0':
     dependencies:
-      '@aws-sdk/core': 3.982.2
-      '@aws-sdk/credential-provider-node': 3.973.2
+      '@aws-sdk/core': 3.982.1
+      '@aws-sdk/credential-provider-node': 3.973.1
+      '@aws-sdk/signature-v4-multi-region': 3.996.53
+      '@aws-sdk/types': 3.975.2
+      '@smithy/core': 3.43.2
+      '@smithy/fetch-http-handler': 5.8.1
+      '@smithy/node-http-handler': 4.14.2
+      '@smithy/types': 4.21.0
+      tslib: 2.9.1
+
+  '@aws-sdk/client-iot-data-plane@3.1192.0':
+    dependencies:
+      '@aws-sdk/core': 3.982.1
+      '@aws-sdk/credential-provider-node': 3.973.1
       '@aws-sdk/types': 3.975.2
       '@smithy/core': 3.43.2
       '@smithy/fetch-http-handler': 5.8.1

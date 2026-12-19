@@ -66,8 +66,15 @@ export async function startFakeHazards(opts: RunOptions): Promise<{ stop: () => 
     }
   };
 
+  let busy = false;
   const run = (): void => {
-    tick().catch((err: unknown) => log(`[fake-hazards] publish failed: ${String(err)}`));
+    if (busy) return;
+    busy = true;
+    tick()
+      .catch((err: unknown) => log(`[fake-hazards] publish failed: ${String(err)}`))
+      .finally(() => {
+        busy = false;
+      });
   };
   run();
   const timer = setInterval(run, opts.intervalMs);
