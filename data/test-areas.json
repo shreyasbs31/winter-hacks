@@ -1,0 +1,18 @@
+[
+  {
+    "id": "manipal-campus",
+    "name": "Manipal Campus Test Road",
+    "minLat": 13.3505,
+    "maxLat": 13.3555,
+    "minLon": 74.787,
+    "maxLon": 74.7935
+  },
+  {
+    "id": "muhir-home-test",
+    "name": "Bengaluru Cubbon Test Road",
+    "minLat": 12.974,
+    "maxLat": 12.979,
+    "minLon": 77.59,
+    "maxLon": 77.596
+  }
+]

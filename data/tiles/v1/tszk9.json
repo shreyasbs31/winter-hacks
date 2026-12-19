@@ -1,0 +1,51 @@
+{
+  "v": 1,
+  "gh5": "tszk9",
+  "built": "2026-12-18T16:04:10.116Z",
+  "osm": "2026-12-15T00:00:00.000Z",
+  "ways": [
+    {
+      "id": 323456781,
+      "c": 0,
+      "lnk": 0,
+      "o": 1,
+      "l": 0,
+      "b": 0,
+      "t": 0,
+      "ms": 100,
+      "n": "Yamuna Expressway",
+      "g": "ol`rs@_z~gsCnkXg^`eOwQ|wYg^~cb@wj@",
+      "nx": [],
+      "pv": []
+    },
+    {
+      "id": 323456782,
+      "c": 0,
+      "lnk": 0,
+      "o": 1,
+      "l": 0,
+      "b": 0,
+      "t": 0,
+      "ms": 100,
+      "n": "Yamuna Expressway",
+      "g": "_|xns@wichsC_db@vj@}wYf^aeOvQokXf^",
+      "nx": [],
+      "pv": []
+    },
+    {
+      "id": 323456783,
+      "c": 7,
+      "lnk": 0,
+      "o": 0,
+      "l": 0,
+      "b": 0,
+      "t": 0,
+      "ms": null,
+      "n": "Mathura Rest Area Access",
+      "g": "ohros@wwahsC?fuK",
+      "nx": [],
+      "pv": []
+    }
+  ],
+  "stops": [{ "k": "toll", "lat": 27.522, "lon": 77.744, "w": 323456781, "src": "osm" }]
+}

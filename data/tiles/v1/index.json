@@ -1,0 +1,136 @@
+{
+  "v": 1,
+  "built": "2026-12-18T16:04:10.116Z",
+  "osm": "2026-12-15T00:00:00.000Z",
+  "attribution": "© OpenStreetMap contributors (ODbL)",
+  "licence": "ODbL",
+  "areas": {
+    "manipal": {
+      "bbox": {
+        "name": "Manipal & Udupi",
+        "minLat": 13.32,
+        "maxLat": 13.358,
+        "minLon": 74.74,
+        "maxLon": 74.794
+      },
+      "osm": "2026-12-15T00:00:00.000Z",
+      "tiles": ["tdm5u", "tdm5v"]
+    },
+    "nuh": {
+      "bbox": {
+        "name": "Delhi-Mumbai Expressway (Nuh)",
+        "minLat": 28.038,
+        "maxLat": 28.095,
+        "minLon": 76.993,
+        "maxLon": 77.055
+      },
+      "osm": "2026-12-15T00:00:00.000Z",
+      "tiles": ["tsyz8", "tsyzb"]
+    },
+    "yamuna": {
+      "bbox": {
+        "name": "Yamuna Expressway (Mathura)",
+        "minLat": 27.515,
+        "maxLat": 27.58,
+        "minLon": 77.715,
+        "maxLon": 77.775
+      },
+      "osm": "2026-12-15T00:00:00.000Z",
+      "tiles": ["tszk8", "tszk9", "tszkc"]
+    },
+    "muhir-home": {
+      "bbox": {
+        "name": "Bengaluru Central (Muhir)",
+        "minLat": 12.965,
+        "maxLat": 12.995,
+        "minLon": 77.575,
+        "maxLon": 77.615
+      },
+      "osm": "2026-12-15T00:00:00.000Z",
+      "tiles": ["tdr1v", "tdr1y"]
+    }
+  },
+  "tiles": [
+    {
+      "gh5": "tdm5u",
+      "ways": 3,
+      "stops": 2,
+      "bytes": 1064,
+      "gzipBytes": 363,
+      "built": "2026-12-18T16:04:10.116Z",
+      "osm": "2026-12-15T00:00:00.000Z"
+    },
+    {
+      "gh5": "tdm5v",
+      "ways": 10,
+      "stops": 11,
+      "bytes": 3818,
+      "gzipBytes": 730,
+      "built": "2026-12-18T16:04:10.116Z",
+      "osm": "2026-12-15T00:00:00.000Z"
+    },
+    {
+      "gh5": "tdr1v",
+      "ways": 7,
+      "stops": 3,
+      "bytes": 2000,
+      "gzipBytes": 511,
+      "built": "2026-12-18T16:04:10.116Z",
+      "osm": "2026-12-15T00:00:00.000Z"
+    },
+    {
+      "gh5": "tdr1y",
+      "ways": 1,
+      "stops": 0,
+      "bytes": 376,
+      "gzipBytes": 224,
+      "built": "2026-12-18T16:04:10.116Z",
+      "osm": "2026-12-15T00:00:00.000Z"
+    },
+    {
+      "gh5": "tsyz8",
+      "ways": 6,
+      "stops": 4,
+      "bytes": 2059,
+      "gzipBytes": 543,
+      "built": "2026-12-18T16:04:10.116Z",
+      "osm": "2026-12-15T00:00:00.000Z"
+    },
+    {
+      "gh5": "tsyzb",
+      "ways": 2,
+      "stops": 0,
+      "bytes": 672,
+      "gzipBytes": 298,
+      "built": "2026-12-18T16:04:10.116Z",
+      "osm": "2026-12-15T00:00:00.000Z"
+    },
+    {
+      "gh5": "tszk8",
+      "ways": 1,
+      "stops": 0,
+      "bytes": 379,
+      "gzipBytes": 230,
+      "built": "2026-12-18T16:04:10.116Z",
+      "osm": "2026-12-15T00:00:00.000Z"
+    },
+    {
+      "gh5": "tszk9",
+      "ways": 3,
+      "stops": 1,
+      "bytes": 956,
+      "gzipBytes": 376,
+      "built": "2026-12-18T16:04:10.116Z",
+      "osm": "2026-12-15T00:00:00.000Z"
+    },
+    {
+      "gh5": "tszkc",
+      "ways": 2,
+      "stops": 0,
+      "bytes": 640,
+      "gzipBytes": 280,
+      "built": "2026-12-18T16:04:10.116Z",
+      "osm": "2026-12-15T00:00:00.000Z"
+    }
+  ]
+}

@@ -3,6 +3,7 @@ import type { StageConfig } from '@kohra/core/contracts';
 import { CiStack } from './ci-stack';
 import { HazardStack } from './hazard-stack';
 import { IdentityStack } from './identity-stack';
+import { IncidentStack } from './incident-stack';
 import { MessagingStack } from './messaging-stack';
 import { ALARM_EMAILS, ObservabilityStack } from './observability-stack';
 
@@ -20,6 +21,7 @@ export function buildApp(
   messaging: MessagingStack;
   hazard: HazardStack;
   observability: ObservabilityStack;
+  incident: IncidentStack;
 } {
   const account = process.env.CDK_DEFAULT_ACCOUNT;
   const env: Environment =
@@ -66,5 +68,13 @@ export function buildApp(
   });
   Tags.of(observability).add('stage', stage.stage);
 
-  return { ci, identity, messaging, hazard, observability };
+  // Names only. The bus and the console policy are looked up by stage name, with no export.
+  const incident = new IncidentStack(app, 'Incident', {
+    stackName: `Kohra-${stage.stage}-Incident`,
+    env,
+    stage,
+  });
+  Tags.of(incident).add('stage', stage.stage);
+
+  return { ci, identity, messaging, hazard, observability, incident };
 }
