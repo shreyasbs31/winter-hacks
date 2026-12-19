@@ -6,7 +6,7 @@ Status at a glance (updated 18 Dec, after the doc update of 03:48):
 
 | Status | Questions |
 | --- | --- |
-| Decided (docs updated) | Q1, Q2, Q3, Q4, Q6, Q7, Q8, Q9, Q13, Q17, Q18, Q26, Q27, Q33 |
+| Decided (docs updated) | Q1, Q2, Q3, Q4, Q6, Q7, Q8, Q9, Q13, Q17, Q18, Q26, Q27, Q33, Q54 |
 | Decided (docs not yet updated) | Q44 (Shreyas, 18 Dec message 3: stage segment in topics and rule names), Q15 (Shreyas, 19 Dec: hide safe speed above 80 km/h on screen, show the mapped road limit; FR-SPD-03 text to follow), Q53 (Shreyas, 19 Dec: voice Kiara generative, natural pace, 4-second line limit relaxed) |
 | Provisional (agent's choice, awaiting confirmation) | Q5, Q10, Q11, Q12, Q14, Q16, Q19 to Q25, Q28 to Q32, Q34 to Q39, Q43, Q45, Q46, Q47, Q48, Q49, Q50, Q51, Q52 |
 | Open, needs Shreyas | none |
@@ -59,7 +59,7 @@ Status at a glance (updated 18 Dec, after the doc update of 03:48):
 | Q35 | `warnedBy` hashes are 12 bytes (24 hex characters) | S-07 |
 | Q36 | A team marker's cluster ID is `C-{id}`; ResponderEvent `road` uses the Event `road` shape; `note` is free text up to 140 characters | S-02, S-07 |
 | Q37 | The road-tile zod schema lives in contracts (shared, both approve at Gate 0), written from TD 7; Muhir's builder validates against it | S-02 |
-| Q38 | Stage keys `stage, region, identityPoolId, iotEndpoint, userPoolId, userPoolClientId, webOrigin, testAreas, simulation, visibilityApiDomain, incidentApiDomain`; `local.json` adds `brokerUrl` | S-01 |
+| Q38 | Stage keys `stage, region, identityPoolId, iotEndpoint, userPoolId, userPoolClientId, webOrigin, testAreas, simulation, visibilityApiDomain, incidentApiDomain`; `local.json` adds `brokerUrl`; optional `mapKey` once the Amazon Location key exists (Q54) | S-01 |
 | Q39 | Accept as designed: two phones in one gently stopped vehicle give Red (`levelOf` literally) | S-06 |
 | Q43 | Fields the TD 5 table does not mention: `decel` nullable except on HARD_BRAKE; `spdBefore` nullable except on STOPPED; `road.name` nullable; `flags.manual` exists only on CRASH (other types reject it); `hdg`, `spd`, `pos.acc` always required numbers | S-02 |
 | Q45 | Contract details the TD leaves open (S-02 review, 18 Dec); list below. Items marked **M** need Muhir's yes in the `contracts:` PR | S-02 |
@@ -71,6 +71,7 @@ Status at a glance (updated 18 Dec, after the doc update of 03:48):
 | Q51 | Sweeper on the Hazard stack (S-08): timeout is `sweeperLoops` × `sweeperLoopGapS`, no reserved concurrency, no scheduler dead-letter queue, retry attempts 0, gauges once per run, two buckets, a cleared id can linger after `clear.listedS`; list below | S-08 |
 | Q52 | Observability (S-11): dev-only budget because budgets are account-wide (Q20), demo retains the dashboard and alarms, API 5xx and the incidents widget wait, three per-level latency alarms, no Powertools, both inboxes committed in the stack; list below | S-11 |
 | Q53 | Voice is Kiara, generative, generated in ap-southeast-1 (Shreyas, 19 Dec, after the 9-voice audition); PRD 7.3, FR-ALR-02 and TD 12.5 / build section still say Kajal neural | S-12 |
+| Q54 | Map view in the driver app (Shreyas with Muhir, 19 Dec): P0, opens at any speed, shows hazards, queues, braking zones and own position only; written into PRD 6.17 and TD 12.8; list below | Map view |
 
 ## New since the doc update
 
@@ -231,6 +232,15 @@ Points at Q20. Q20's text is unchanged. The manual Day-1 budget stays until `des
 - `audio/src/voices.ts` `DEFAULT_VOICE` is Kiara; `generate` with no flags uses it.
 - Clip length: at Kiara's natural pace 22 of 92 clips exceed PRD 7.3 "Lines stay under 4 seconds" (longest: beacon 5.4 s en, 5.7 s hi; Hindi Red lines 4.2 to 5.1 s). Shreyas (19 Dec): keep the natural pace and relax the 4-second rule.
 - Docs to follow: PRD 7.3 and FR-ALR-02 (voice, engine and the 4-second line), the TD build line, and the runbook's "everything in ap-south-1" line (one exception: clip generation).
+
+### Q54. Map view in the driver app (decided by Shreyas with Muhir, 19 Dec)
+
+- Before: PRD 3 non-goals, PRD 7.4 ("No maps ... on the driving screens") and the PRD 10 cut list ("Maps or navigation in Drive Mode") ruled out any map on the phone; the only map was the console's (FR-CON-02).
+- Decisions (Shreyas, 19 Dec, after talking to Muhir, who agreed; Shreyas builds it): a Map button on the Drive screen opens a full-screen street map; it is **P0**; it opens **at any speed** (the agent recommended stopped-only, as with Settings, and Shreyas chose any speed); it shows **hazards, queue lines, braking zones and the driver's own position only**, never other KOHRA users, so the section 12 promise that no continuous location track is collected still holds.
+- The agent's safety rule, already implied by FR-ALR: every alert replaces the map at once (FR-MAP-06).
+- Base map: roads from our own tiles, so it works offline and with no AWS resource; the Amazon Location `Standard` dark style goes underneath once `mapKey` is set in `stages/<stage>.json`. CloudFront is not available yet, so the key's referrer list must name the app's actual origins (the tunnel and, later, the CloudFront domain). Creating the key is an AWS step for Shreyas.
+- Braking zone length (agent's choice, provisional): the stopping distance at the driver's current speed (PRD 13), at least `map.brakeZoneMinM` = 50 m (about the stopping distance at 30 km/h) so it shows when parked. The zone is where a vehicle arriving at your speed must already be braking.
+- Where it lives now: PRD 6.17 (FR-MAP-01 to 07), PRD 3, 7.1, 7.4, 10 and 11 (dependencies), FR-ONB-07's exception; TD 3, 12.1, 12.6, 12.8, 15.1 and 22; REQUIREMENTS_INDEX; CONFIG_REFERENCE. Still to follow: the Build Plan has no brief or time slot for it.
 
 ---
 

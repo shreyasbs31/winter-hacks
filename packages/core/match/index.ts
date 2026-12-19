@@ -14,6 +14,9 @@ import { createRoadIndexImpl } from './index-data';
 import { buildLookAheadPathImpl } from './path';
 import { evaluateStopContextImpl } from './stop-context';
 
+export { angularDiffDeg, bearingDeg, distanceM } from './geo';
+export { decodePolyline6 } from './polyline';
+
 /** Matched road segment and position along it in the direction of travel (`TD 9.1`). */
 export interface RoadMatch {
   readonly way: number;

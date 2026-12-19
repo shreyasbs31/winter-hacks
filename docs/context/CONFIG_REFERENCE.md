@@ -133,6 +133,7 @@ Every key in TD 22 (`@kohra/core/contracts/config.ts`), one row per key. The pho
 | Test areas | `test.stopPriorSpeedKmh` | 15 | km/h | FR-SIM-10, FR-TRU-01, TD 8.5, TD 10.5 |
 | Tiles | `tiles.cacheMax` | 200 | count | TD 7 |
 | Tiles | `tiles.freshDays` | 7 | days | TD 7, NFR-06 |
+| Map view | `map.brakeZoneMinM` | 50 | m | FR-MAP-05, TD 12.8 |
 
 ## P1 keys (TD 22 rows marked P1; defined in config, used only by P1 features)
 

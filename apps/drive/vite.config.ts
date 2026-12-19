@@ -52,7 +52,7 @@ export default defineConfig({
       },
       includeAssets: ['icon-192.png', 'icon-512.png', 'wake.mp4'],
       workbox: {
-        globPatterns: ['**/*.{js,css,html,png,mp4,mp3,wav,json}'],
+        globPatterns: ['**/*.{js,mjs,css,html,png,mp4,mp3,wav,json}'],
       },
     }),
   ],

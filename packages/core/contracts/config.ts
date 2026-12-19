@@ -334,6 +334,9 @@ export const config = {
     cacheMax: 200,
     freshDays: 7,
   },
+  map: {
+    brakeZoneMinM: 50,
+  },
   /** P1 (FR-DET-10) */
   crash: {
     g: 4,

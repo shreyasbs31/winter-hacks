@@ -1,5 +1,6 @@
 import { useState, type CSSProperties, type ReactNode } from 'react';
 import { config, type VehicleProfile } from '@kohra/core/contracts';
+import type { MapViewFactory } from '../adapters/map-view';
 import type { DriveEngine, EngineSnapshot } from '../engine';
 import { SUPPORTED_LOCALES, getStrings, isLocaleCode, type DriveStrings } from '../i18n';
 import {
@@ -20,6 +21,8 @@ export interface ScreenProps {
   readonly engine: DriveEngine;
   readonly state: EngineSnapshot;
   readonly text: DriveStrings;
+  /** TD 12.8; absent where no map can be drawn (tests). */
+  readonly maps?: MapViewFactory;
 }
 
 export function Brand({ text }: { readonly text: DriveStrings }) {

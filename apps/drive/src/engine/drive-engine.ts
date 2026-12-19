@@ -48,6 +48,7 @@ import {
   type HeldCluster,
   type HeldFastHazard,
 } from './local-relay';
+import { buildMapScene, traceWaysOf, type MapScene, type TraceWays } from './map-scene';
 import type {
   AudioPriority,
   CoreFactories,
@@ -155,6 +156,8 @@ export class DriveEngine {
   private clearFlashTimer: ReturnType<typeof setTimeout> | null = null;
 
   private starting = false;
+  private mapWaysKey = '';
+  private mapWaysCache: TraceWays = new Map();
 
   constructor(adapters: EngineAdapters, core?: Partial<CoreFactories>) {
     this.adapters = adapters;
@@ -183,6 +186,7 @@ export class DriveEngine {
       speedKmh: 0,
       safeSpeedKmh: vsafeKmh(config.vis.defaultM, 'CAR', null),
       speedLimitKmh: null,
+      mapOpen: false,
       inputLocked: false,
       hasLocation: false,
       gpsHealth: 'ok',
@@ -428,6 +432,57 @@ export class DriveEngine {
     });
   }
 
+  /** FR-MAP-01: works at any speed, an exception to the input lock. */
+  openMap(): void {
+    if (this.snap.screen === 'drive' || this.snap.screen === 'beacon') {
+      this.update({ mapOpen: true });
+    }
+  }
+
+  closeMap(): void {
+    this.update({ mapOpen: false });
+  }
+
+  /** TD 12.8: built on demand from what the phone already holds; nothing is published (FR-MAP-07). */
+  mapScene(): MapScene {
+    const role = this.detector.state().role;
+    const places = mergeRelayPlaces({
+      clusters: this.heldClusters,
+      fastHazards: this.heldFastHazards,
+      ownHz: role.kind === 'beacon' ? role.hz : null,
+      isOnline: this.snap.isOnline && this.snap.connectionStatus === 'connected',
+      offlineSinceMs: this.offlineSinceMs,
+      nowMs: this.adapters.clock.nowMs(),
+      path: this.lastMatch.path,
+      index: this.lastMatch.hasTileCoverage ? this.matcher.index() : null,
+    });
+    return buildMapScene({
+      places,
+      clusters: this.heldClusters,
+      fastHazards: this.heldFastHazards,
+      ways: this.mapWays(),
+      speedMs: this.lastSpeedMs,
+      profile: this.snap.profile,
+      me: this.lastPos
+        ? { lat: this.lastPos.lat, lon: this.lastPos.lon, headingDeg: this.lastHeadingDeg }
+        : null,
+    });
+  }
+
+  /** Roads of the loaded tiles, rebuilt only when the set of tiles changes. */
+  mapWays(): TraceWays {
+    const tiles = this.adapters.tileStore.getLoadedTiles();
+    const key = tiles
+      .map((t) => t.gh5)
+      .sort()
+      .join(',');
+    if (key !== this.mapWaysKey) {
+      this.mapWaysKey = key;
+      this.mapWaysCache = traceWaysOf(tiles);
+    }
+    return this.mapWaysCache;
+  }
+
   openDebugOverlay(): void {
     this.update({ debugOpen: true });
   }
@@ -632,6 +687,7 @@ export class DriveEngine {
       screen: 'start',
       previousScreen: null,
       speedKmh: 0,
+      mapOpen: false,
       inputLocked: false,
       hasLocation: false,
       activeAlert: null,

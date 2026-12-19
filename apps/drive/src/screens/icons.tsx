@@ -48,6 +48,19 @@ export const FogIcon = (p: IconProps) => (
   </Icon>
 );
 
+export const MapIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M9 4.5 3.5 6.6v12.9L9 17.4l6 2.1 5.5-2.1V4.5L15 6.6Z" />
+    <path d="M9 4.5v12.9M15 6.6v12.9" />
+  </Icon>
+);
+
+export const RecenterIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M12 3.5 19 20l-7-3.6L5 20Z" />
+  </Icon>
+);
+
 export const EyeIcon = (p: IconProps) => (
   <Icon {...p}>
     <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" />

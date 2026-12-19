@@ -99,6 +99,8 @@ export interface EngineSnapshot {
   readonly safeSpeedKmh: number;
   /** Mapped limit of the matched road (OpenStreetMap maxspeed), null when unmapped. */
   readonly speedLimitKmh: number | null;
+  /** FR-MAP-01; the Drive screen shows any alert over it (FR-MAP-06). */
+  readonly mapOpen: boolean;
   readonly inputLocked: boolean;
   readonly hasLocation: boolean;
   readonly gpsHealth: GpsHealth;

@@ -1,3 +1,4 @@
+import type { MapViewFactory } from './adapters/map-view';
 import type { DriveEngine } from './engine';
 import { getStrings } from './i18n';
 import { AreYouOk, Drive, Sos } from './screens/drive';
@@ -36,10 +37,16 @@ function screen(props: ScreenProps) {
   }
 }
 
-export function App({ engine }: { readonly engine: DriveEngine }) {
+export function App({
+  engine,
+  maps,
+}: {
+  readonly engine: DriveEngine;
+  readonly maps?: MapViewFactory;
+}) {
   const state = useDrive(engine);
   const text = getStrings(state.locale);
-  const props = { engine, state, text };
+  const props = { engine, state, text, maps };
   return (
     <main lang={state.locale}>
       {screen(props)}
