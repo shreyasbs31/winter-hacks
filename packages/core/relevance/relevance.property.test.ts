@@ -104,7 +104,7 @@ function decide(target: RelevanceTarget, speedMs: number) {
 }
 
 describe('relevance property invariants', () => {
-  it('property 1 a hazard on the opposite direction of a divided road is never relevant', () => {
+  it('FR-RLY-06 property 1: a hazard on the opposite direction of a divided road is never relevant', () => {
     void fc.assert(
       fc.property(fc.double({ min: 150, max: 900, noNaN: true }), (northM) => {
         const pos = offsetLatLon(ORIGIN, northM, 18);
@@ -128,7 +128,7 @@ describe('relevance property invariants', () => {
     );
   });
 
-  it('property 2 a hazard behind the follower is never relevant', () => {
+  it('FR-RLY-08 property 2: a hazard behind the follower is never relevant', () => {
     void fc.assert(
       fc.property(fc.double({ min: 0, max: 90, noNaN: true }), (northM) => {
         const pos = offsetLatLon(ORIGIN, northM, 0);
@@ -152,7 +152,7 @@ describe('relevance property invariants', () => {
     );
   });
 
-  it('property 3 a hazard on a different layer is never relevant', () => {
+  it('FR-CTX-05 property 3: a hazard on a different layer is never relevant', () => {
     void fc.assert(
       fc.property(fc.double({ min: 150, max: 900, noNaN: true }), (northM) => {
         const pos = offsetLatLon(ORIGIN, northM, 0);
@@ -176,7 +176,7 @@ describe('relevance property invariants', () => {
     );
   });
 
-  it('property 4 warning distance never decreases as speed increases, and never exceeds 3 km', () => {
+  it('FR-RLY-07 property 4: warning distance never decreases as speed increases, and never exceeds 3 km', () => {
     const levels: readonly AlertLevel[] = ['AMBER', 'RED', 'RED_PLUS'];
     void fc.assert(
       fc.property(
