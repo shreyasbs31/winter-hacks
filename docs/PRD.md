@@ -60,6 +60,7 @@ A requirement changes here first, then in the other tabs, and the change is logg
 
 | Date | Version | Change |
 | --- | --- | --- |
+| 19 Dec 2026 | 1.1 (amended) | Map view (section 6.17, FR-MAP-01 to 07): a street map of the hazards the phone holds, queue lines and braking zones, opened from the Drive screen at any speed and replaced by every alert; maps removed from the non-goals and the cut list (Shreyas and Muhir) |
 | 18 Dec 2026 | 1.1 | Scope split into P0 core, P1 extras and P2 roadmap; one severity rule shared by phone and cloud; hazard alerts no longer depend on the fog forecast; clusters processed by home tile; native iPhone shell, Bluetooth mesh and in-app Responder Mode moved to P2 |
 | 17 Dec 2026 | 1.0 | Baseline |
 
@@ -145,7 +146,7 @@ KOHRA succeeds when every equipped vehicle behind a hazard hears a correct warni
 
 **Non-goals (v1)**
 
-- Navigation, turn-by-turn directions or maps on the driving screen
+- Navigation or turn-by-turn directions; the only map is the map view the driver opens (FR-MAP-01), and every alert replaces it
 - Any vehicle control (automatic braking, speed limiting)
 - Enforcement, driver scoring, insurance pricing
 - Replacing 112 or any emergency service
@@ -230,7 +231,7 @@ Hazards go up from phones as events and come back down to other phones within ab
 
 Every requirement has an ID, a priority and acceptance criteria (AC) that a test can pass or fail; every threshold named here is a default kept in the configuration table of the Technical Design (TD section 22), so phone, cloud and simulator use the same value.
 
-Areas: ONB onboarding and Drive Mode, CTX road context, DET detection, RLY relay, relevance and severity, QUE queue tail, ALR alerts, SPD visibility, Fog Mode and safe speed, SLF beacon coach, SOS crash, SOS and incidents, CON Responder Console, TRU validation and lifecycle, RES resilience, PRF vehicle profiles, SET settings and privacy, WEB web app, SIM simulator and test tools.
+Areas: ONB onboarding and Drive Mode, CTX road context, DET detection, RLY relay, relevance and severity, QUE queue tail, ALR alerts, SPD visibility, Fog Mode and safe speed, SLF beacon coach, SOS crash, SOS and incidents, CON Responder Console, TRU validation and lifecycle, RES resilience, PRF vehicle profiles, SET settings and privacy, WEB web app, SIM simulator and test tools, MAP map view.
 
 ### 6.1 Onboarding and Drive Mode (ONB)
 
@@ -242,7 +243,7 @@ Areas: ONB onboarding and Drive Mode, CTX road context, DET detection, RLY relay
 | FR-ONB-04 | Denied permissions. Location denied: Drive Mode does not start and the screen says how to allow it. Motion denied: Drive Mode runs on GPS alone and says so once. | P0 | Both paths verified on an iPhone. |
 | FR-ONB-05 | Mount check: the app asks the driver to place the phone in its mount and keep the vehicle still for 5 s, to learn which way is down; the forward direction is learned while driving (TD 8.2). The check can be skipped. | P0 | Completes in ≤ 10 s. If skipped or failed, hard braking uses the speed-only rule (FR-DET-03) and the app says so once. |
 | FR-ONB-06 | Drive Mode ends only with a 2 s press-and-hold while below 10 km/h. | P0 | A tap does nothing; a 2 s hold below 10 km/h ends the session. |
-| FR-ONB-07 | Above 10 km/h the screen takes no input, except “I’m OK” on the post-crash screen (FR-SOS-03). | P0 | Taps above 10 km/h are ignored in tests. |
+| FR-ONB-07 | Above 10 km/h the screen takes no input, except “I’m OK” on the post-crash screen (FR-SOS-03) and the map view’s Map and Back buttons (FR-MAP-01). | P0 | Taps above 10 km/h are ignored in tests. |
 | FR-ONB-08 | A “test the alerts” option, available while stopped, plays every alert level once so the driver knows each sound. | P1 | All levels play in order in both languages. |
 
 ### 6.2 Road context and map matching (CTX)
@@ -495,6 +496,20 @@ The simulator answers the one question a demo cannot show on a real foggy road: 
 | FR-SIM-09 | Trace recorder: a developer setting records raw GPS and motion on the phone (kept on the phone) so drives can be replayed through the detector in tests. Route replay drives a virtual position along any road in the loaded tiles at a chosen speed, with matching synthetic motion, so alerts and countdowns can be tested and filmed at a desk at highway speeds. A debug overlay shows the match, the path and why each hazard was or was not alerted. | P0 | A recorded drive replays the same way every time; route replay at 80 km/h on the Yamuna Expressway tile starts the Red alert at about 556 m. |
 | FR-SIM-10 | Test areas: inside a configured test box (the Manipal campus test road and one road in Muhir’s city), the phone treats every road as secondary and lowers two thresholds (hard brake from 20 km/h, stop after at least 15 km/h) so field scripts run safely at 30 km/h or less. The screen shows TEST AREA, events carry the test flag, and footage filmed there is labelled. Test areas exist only on the dev and demo stages. | P0 | Debug overlay shows the override; events carry the flag. |
 
+### 6.17 Map view (MAP)
+
+The map view answers “where is it?” when the driver chooses to look: it draws what the phone already holds (hazards, queues and the road ahead) on a street map around the driver. It is one tap from the Drive screen, sends nothing new, and never hides an alert.
+
+| ID | Requirement | Pri | Acceptance criteria |
+| --- | --- | --- | --- |
+| FR-MAP-01 | A Map button on the Drive screen opens a full-screen map view; a Back button returns to the Drive screen. Both work at any speed, an exception to FR-ONB-07. The current speed stays on the map view. | P0 | One tap opens and one tap closes, moving or stopped. |
+| FR-MAP-02 | The map draws the roads of the loaded road tiles around the driver’s position and heading and follows the vehicle; the driver can pan and zoom, and Recenter resumes following. Where the stage has an Amazon Location Service map style, it is drawn beneath KOHRA’s layers; without one, or offline, the roads from the tiles alone are drawn. OpenStreetMap attribution is always visible. | P0 | With the network off, the map still shows the cached roads and the driver’s position. |
+| FR-MAP-03 | Every hazard the phone holds (fast path and clusters, after place merging) is drawn at its place in its level’s colour (Amber, Red, Red+ with a white ring) with its alert word (section 7.4). | P0 | A hazard appears within 1 s of arriving and disappears when it is cleared or expires. |
+| FR-MAP-04 | Queues: a cluster with a queue is drawn as a line along the road from its head back to its tail, in its level’s colour, labelled with its length in metres. Where ways join behind, the line follows the one with the smallest turn, as the look-ahead path does (FR-CTX-03), and stops where every way turns more than `path.maxTurnDeg`. | P0 | A queue whose head and tail lie on two joined ways is drawn along both ways, ending at the tail; at a right-angle side road it stays on the main road. |
+| FR-MAP-05 | Braking zone: behind each hazard’s tail, the stretch of road in which a vehicle arriving at the driver’s current speed must already be braking is shaded in the hazard’s colour. Its length is the stopping distance (section 13) at the driver’s current speed for the vehicle profile, and at least `map.brakeZoneMinM` so it stays visible when parked. | P0 | At 80 km/h in a Car the zone is 83 m long; parked, it is `map.brakeZoneMinM`. |
+| FR-MAP-06 | Any alert (Amber, Red, Red+ or Clear) replaces the map view with the full-screen alert at once; the map returns when the alert ends. | P0 | With the map open, a simulated hazard’s alert screen appears with its first tone. |
+| FR-MAP-07 | The map shows no other KOHRA users: only hazard places, queues, braking zones and the driver’s own position. Opening it sends nothing new to KOHRA. With an Amazon Location style, the tile requests reveal the area shown to AWS, as any online map does. | P0 | Payload review: no new topic, event or field; the map’s data comes only from held hazards, road tiles and the driver’s own fix. |
+
 ## 7. UX specification
 
 The driving experience is one screen that is quiet almost all the time and becomes a single colour, a single number and a single sentence when something has stopped ahead; every other screen is used only while parked.
@@ -508,8 +523,9 @@ The driving experience is one screen that is quiet almost all the time and becom
 | Start | Every session | Large Start button; “keep KOHRA open, screen on, not behind navigation”; chips for profile and visibility (with its source); settings | Taps |
 | Resume | Reload within 5 minutes of a drive | One large Resume button | One tap |
 | Mount check | After Start (Car, Heavy) | “Place the phone in its mount and keep still” with a 5 s ring; Skip | Skip |
-| Drive (idle) | Driving, no hazard | Current speed (dominant), safe speed beneath, status line (Fog Mode, visibility and its source, connection), TEST AREA badge in a test area; a Report crash button while stopped | None above 10 km/h |
+| Drive (idle) | Driving, no hazard | Current speed (dominant), safe speed beneath, status line (Fog Mode, visibility and its source, connection), TEST AREA badge in a test area; a Report crash button while stopped; a Map button (FR-MAP-01) | None above 10 km/h, except Map |
 | Drive (alert) | Hazard relevant | Full-screen colour, distance in metres, one word | None |
+| Map view | Opened from Drive with the Map button (section 6.17) | Street map around the driver: own position, hazards by level, queue lines, braking zones, current speed; every alert replaces it | Map and Back at any speed; pan, zoom, Recenter |
 | Beacon | Own vehicle stopped as a hazard | “You are a beacon”, vehicles warned, Report crash | Large buttons |
 | Are you OK? | After a crash report | Countdown, I’m OK, Get help | Two large buttons |
 | SOS | After Get help or the countdown | Call 112, Send location to family, Share location | Large buttons |
@@ -580,7 +596,7 @@ Total per language: 45 P0 clips (20 single lines plus 25 distance and speed vari
 - One word per alert, in capitals: STOPPED, BRAKING, SLOW, CRASH, TEAM, CLEAR.
 - Colour carries severity, and the word and border repeat it for colour-blind drivers: green idle, amber, red, red with a thick white border for Red+, grey for faults.
 - Dark background by default; contrast ratio of at least 7:1 for every number and word.
-- No maps, lists or small text on the driving screens.
+- No maps, lists or small text on the driving screens. The map view (FR-MAP-01) is a separate screen the driver opens, and any alert replaces it.
 - Works in portrait and landscape so it fits any mount.
 - Red flashes at 1 Hz unless reduce motion is on, in which case it stays solid with a pulsing border.
 - Buttons used while stopped are at least 64 pt tall; the I’m OK button fills the top half of the screen.
@@ -687,6 +703,7 @@ P0 is the core loop and must pass every acceptance criterion by Gate 4; P1 start
 | Settings, consent and privacy screen | FR-SET-01 to 04 |
 | Mobile web app: one-tap start, stay-open rule, offline, resume, fallbacks | FR-WEB-01 to 06 |
 | Simulator (Replay Nuh, City red lights, Two-way road), metrics, trace recorder, route replay, debug overlay, test areas | FR-SIM-01 to 10 |
+| Map view: street map with hazards, queue lines and braking zones | FR-MAP-01 to 07 |
 
 **P1: in this order, after Gate 4**
 
@@ -725,7 +742,7 @@ P0 is the core loop and must pass every acceptance criterion by Gate 4; P1 start
 | Warning others about wrong-way vehicles | Phone heading is too noisy to accuse a vehicle |
 | LLM or agent features (chatbot, AI summaries) | Nothing in the safety path needs them |
 | SMS, WhatsApp or call alerts to drivers | Blocked without TRAI DLT registration; reading messages while driving is unsafe |
-| Maps or navigation in Drive Mode | Navigation apps already do it; maps pull eyes to the screen |
+| Navigation in Drive Mode | Navigation apps already do it; the map view (section 6.17) shows hazards, not routes |
 | Battery and temperature handling in the web app | iPhone Safari exposes neither battery level nor device temperature |
 | Evacuation cards, vehicle checklists, trip sharing, insurance exports, hotspot analytics, driver scores | Each solves someone else’s problem |
 
@@ -767,7 +784,7 @@ The risks most likely to sink the build are iPhone Safari limits, map-matching a
 | --- | --- |
 | AWS IoT Core, Cognito, Lambda, Kinesis, DynamoDB, EventBridge, API Gateway | Messaging, identity, services, storage, APIs, schedules |
 | S3, CloudFront, CloudWatch, AWS CDK | Hosting, tiles, metrics, infrastructure as code |
-| Amazon Location Service | Console map |
+| Amazon Location Service | Console map; the driver’s map view when the stage has a map key |
 | Amazon Polly | Voice clips at build time |
 | OpenStreetMap (Overpass API for the hackathon areas) | Road tiles |
 | Open-Meteo forecast API | Visibility forecasts |

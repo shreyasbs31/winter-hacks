@@ -24,8 +24,8 @@ Set `KOHRA_CHROMIUM` to the local Chromium executable if the browser is already 
 node apps/drive/test/verify-drive.mjs
 ```
 
-The test opens the normal app and injects geolocation on the Manipal `tdm5v` fixture. The broker cycles through braking, stopped, crash and resumed events. A successful run verifies all four screen states, the 10 km/h input lock, the active I'm OK button during the lock, and zero uncaught page errors.
+The test opens the normal app and injects geolocation on Parkstreet Cross Road in Wakad, tile `tek3y`. The broker cycles through braking, stopped, crash and resumed events. A successful run verifies all four screen states, the 10 km/h input lock, the active I'm OK button during the lock, and zero uncaught page errors.
 
-If an alert is missing, check the MQTT server output for tile `tdm5v` and verify that `/tiles/v1/tdm5v.json` returns the Manipal tile. Use the debug overlay to distinguish a missing road match from a hazard rejected as behind, beyond the alert window, or on another carriageway.
+If an alert is missing, check the MQTT server output for tile `tek3y` and verify that `/tiles/v1/tek3y.json` returns the Pune tile. Use the debug overlay to distinguish a missing road match from a hazard rejected as behind, beyond the alert window, or on another carriageway.
 
 The Chromium run uses synthetic sensors. Use an iPhone on the approved test road for the physical permissions, motion, audio, and wake-lock checks in the Build Plan.

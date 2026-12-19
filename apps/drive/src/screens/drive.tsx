@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { config } from '@kohra/core/contracts';
 import type { ActiveAlertView } from '../engine/state';
+import { driveLayers } from './drive-layer';
+import { MapScreen } from './map';
 import type { ScreenProps } from './onboarding';
 import { roadSpeedsView } from './road-speeds';
 import {
@@ -12,6 +14,7 @@ import {
   GearIcon,
   HazardLightsIcon,
   LockIcon,
+  MapIcon,
   MessageIcon,
   PhoneIcon,
   PowerIcon,
@@ -180,11 +183,12 @@ function RoadSpeeds({ state, text }: Pick<ScreenProps, 'state' | 'text'>) {
 }
 
 export function Drive(props: ScreenProps) {
-  const { engine, state, text } = props;
+  const { engine, state, text, maps } = props;
   const alert = state.activeAlert;
   const showClear = state.clearFlashActive && !alert;
   const theme = showClear ? 'clear' : (alert?.lvl.toLowerCase() ?? '');
-  const alerting = Boolean(alert) || showClear;
+  const layers = driveLayers(state);
+  const alerting = layers.alert;
   const redAlert = alert?.lvl === 'RED' || alert?.lvl === 'RED_PLUS';
   const flash = Boolean(redAlert) && !state.reducedMotion;
   const pulseBorder = Boolean(redAlert) && state.reducedMotion;
@@ -214,34 +218,43 @@ export function Drive(props: ScreenProps) {
     state.wakeLockFallback && text.start.wakeLockTip,
   ].filter((note): note is string => typeof note === 'string');
 
-  if (alerting) {
+  const alertView = alerting && (
+    <section
+      className={`driving alerting ${theme}${flash ? ' flashing' : ''}${pulseBorder ? ' pulse-border' : ''}`}
+      style={flash || pulseBorder ? flashStyle : undefined}
+    >
+      {alert ? (
+        <div role="alert" className={`alert ${theme}`}>
+          <span className="alert-glyph">{alertGlyph(alert)}</span>
+          <h1>{text.alert.words[alert.kind]}</h1>
+          {alert.kind !== 'CLEAR' && !alert.gpsDegraded && (
+            <div className="reading distance">
+              {Math.round(alert.distM)}
+              <span>{text.alert.unit}</span>
+            </div>
+          )}
+        </div>
+      ) : (
+        <div role="status" className="alert clear">
+          <span className="alert-glyph">
+            <CheckCircleIcon size={64} strokeWidth={1.6} />
+          </span>
+          <h1>{text.alert.words.CLEAR}</h1>
+        </div>
+      )}
+    </section>
+  );
+
+  if (layers.map !== 'off' && maps) {
     return (
-      <section
-        className={`driving alerting ${theme}${flash ? ' flashing' : ''}${pulseBorder ? ' pulse-border' : ''}`}
-        style={flash || pulseBorder ? flashStyle : undefined}
-      >
-        {alert ? (
-          <div role="alert" className={`alert ${theme}`}>
-            <span className="alert-glyph">{alertGlyph(alert)}</span>
-            <h1>{text.alert.words[alert.kind]}</h1>
-            {alert.kind !== 'CLEAR' && !alert.gpsDegraded && (
-              <div className="reading distance">
-                {Math.round(alert.distM)}
-                <span>{text.alert.unit}</span>
-              </div>
-            )}
-          </div>
-        ) : (
-          <div role="status" className="alert clear">
-            <span className="alert-glyph">
-              <CheckCircleIcon size={64} strokeWidth={1.6} />
-            </span>
-            <h1>{text.alert.words.CLEAR}</h1>
-          </div>
-        )}
-      </section>
+      <>
+        <MapScreen {...props} maps={maps} hidden={layers.map === 'under_alert'} />
+        {alertView}
+      </>
     );
   }
+
+  if (alertView) return alertView;
 
   return (
     <section className={`driving${state.fogMode ? ' fog' : ''}`}>
@@ -309,6 +322,12 @@ export function Drive(props: ScreenProps) {
             <LockIcon size={16} />
             <span>{text.drive.inputLockedHint}</span>
           </p>
+        )}
+        {maps && (
+          <button className="map-open wide" onClick={() => engine.openMap()}>
+            <MapIcon />
+            <span>{text.drive.mapButton}</span>
+          </button>
         )}
         {!state.inputLocked && <CrashReport {...props} />}
         <div className="pair">

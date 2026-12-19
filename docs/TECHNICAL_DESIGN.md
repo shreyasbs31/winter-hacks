@@ -59,7 +59,7 @@ Everything is TypeScript in one pnpm monorepo, so the phone, the services, the c
 | Monorepo | pnpm workspaces, Turborepo | One build, cached tasks |
 | Schemas | zod | Runtime validation on the phone and in Lambdas |
 | Geometry | ngeohash, rbush (spatial index), @mapbox/polyline, small hand-written vector maths | No heavy GIS dependency on the phone |
-| Driver web app | React (latest stable), Vite, TypeScript, vite-plugin-pwa (Workbox service worker), zustand | Browser APIs only: Geolocation, DeviceMotion, Web Audio with the Audio Session API, Screen Wake Lock, Web Locks, IndexedDB (idb-keyval), Cache Storage, Web Share; eruda as an on-phone console behind ?debug=1 |
+| Driver web app | React (latest stable), Vite, TypeScript, vite-plugin-pwa (Workbox service worker), zustand, MapLibre GL JS for the map view (12.8, loaded on first open) | Browser APIs only: Geolocation, DeviceMotion, Web Audio with the Audio Session API, Screen Wake Lock, Web Locks, IndexedDB (idb-keyval), Cache Storage, Web Share; eruda as an on-phone console behind ?debug=1 |
 | Messaging client | mqtt.js v5 over WebSockets with a SigV4-signed URL built from Cognito credentials (AWS SDK v3), wrapped in `@kohra/iot-client` (section 12.4) | QoS 1 acknowledgements drive the outbox; Amplify PubSub is the fallback client |
 | Console | React, Vite, MapLibre GL JS with an Amazon Location Service map style, TanStack Query, Amplify Auth | Hosted on S3 and CloudFront under /console/ |
 | Simulator | Node.js CLI with batch and live modes | Imports `@kohra/core` and `@kohra/iot-client` |
@@ -660,10 +660,10 @@ The driver app is a mobile web app: a thin React shell around a plain TypeScript
 
 | Layer | Contents | Notes |
 | --- | --- | --- |
-| Screens | Welcome, Language and profile, Start, Resume, Mount check, Drive, Beacon, Are you OK, SOS, Settings, Debug overlay | React; read the store; never call sensors directly |
+| Screens | Welcome, Language and profile, Start, Resume, Mount check, Drive, Map view, Beacon, Are you OK, SOS, Settings, Debug overlay | React; read the store; never call sensors directly |
 | Store | zustand: session, visibility, Fog Mode, speed, safe speed, alert state, connectivity, beacon state | One store, small selectors |
 | DriveEngine | Event loop that wires adapters to the core library; owns all timers | Plain TypeScript class, no React |
-| Adapters | Location (Geolocation, or route replay, or trace player), Motion (devicemotion, or synthetic), TileStore (fetch plus Cache Storage), Messaging (`@kohra/iot-client`), Audio (Web Audio), WakeLock, Vibrate (`navigator.vibrate` where it exists), Storage (IndexedDB), Network (online and offline events plus MQTT status), Lifecycle (visibilitychange, pagehide), SOS (`tel:` and `sms:` links, Web Share), Clock | Each behind a TypeScript interface, so tests and the simulator swap in fakes |
+| Adapters | Location (Geolocation, or route replay, or trace player), Motion (devicemotion, or synthetic), TileStore (fetch plus Cache Storage), Messaging (`@kohra/iot-client`), Audio (Web Audio), WakeLock, Vibrate (`navigator.vibrate` where it exists), Storage (IndexedDB), Network (online and offline events plus MQTT status), Lifecycle (visibilitychange, pagehide), SOS (`tel:` and `sms:` links, Web Share), Clock, MapView (MapLibre GL JS, 12.8) | Each behind a TypeScript interface, so tests and the simulator swap in fakes |
 | Core | `@kohra/core`: estimation, detection, matching, relevance, severity, physics, schemas | Pure functions, unit-tested |
 
 **12.2 Engine loop**
@@ -712,7 +712,7 @@ After a reload the engine cannot restart on its own, because steps 1 to 3 need a
 - Same origin everywhere: one CloudFront distribution serves the driver app at `/`, the console at `/console/`, tiles at `/tiles/v1/*` and the APIs at `/api/v1/*` (section 15.1). Geolocation, motion, the wake lock and service workers need HTTPS, which CloudFront provides.
 - Development on a real phone: Vite’s dev server proxies `/tiles` and `/api` to the dev stage’s CloudFront domain; `pnpm tunnel` runs a Cloudflare quick tunnel (`cloudflared tunnel --url http://localhost:5173`) that gives the laptop an HTTPS address to open in iPhone Safari. Vite must allow the tunnel’s host (`server.allowedHosts: ['.trycloudflare.com']`). A LAN address over plain http does not work.
 - Offline: vite-plugin-pwa (Workbox) precaches the app shell and the audio clips and caches tiles at run time (stale while revalidate, at most 200 tiles, 7 days). `/api/*` and MQTT are never cached.
-- Configuration: `stages/<stage>.json` (region, identity pool ID, IoT ATS endpoint, user pool and client IDs, web origin, whether test areas and simulation are on, and the Visibility and Incident API domains once those stacks are deployed) is read at build time; it holds public values only.
+- Configuration: `stages/<stage>.json` (region, identity pool ID, IoT ATS endpoint, user pool and client IDs, web origin, whether test areas and simulation are on, the Visibility and Incident API domains once those stacks are deployed, and the Amazon Location map key once it exists) is read at build time; it holds public values only. The map key is public by design: it is restricted to map tile actions and to the app’s origins.
 - Home Screen: optional; the wake lock works there only from iOS 18.4, so a Safari tab is the default for testing.
 - Native shell (P2): Capacitor would wrap the same `apps/drive` build with background location, background audio, haptics and the mesh plugin (14.2); nothing in P0 depends on it.
 
@@ -722,6 +722,16 @@ After a reload the engine cannot restart on its own, because steps 1 to 3 need a
 - The debug overlay shows the matched way, `s`, lateral offset, look-ahead length, every held hazard with its relevance result and the reason it was rejected, and the TEST AREA state. It is the main tool for field tests.
 - Route replay sits behind the same location interface as the trace player: it walks a chosen way from the loaded tiles at a set speed and emits 1 Hz fixes with matching synthetic motion samples, so everything downstream of the sensors runs unchanged, with `flags.sim` set on what it publishes.
 - Debugging without a Mac: Safari’s Web Inspector for an iPhone needs a Mac, so `?debug=1` loads eruda (an in-page console with logs and network requests); desktop Chrome’s Sensors panel emulates location for desk work.
+
+**12.8 Map view (PRD 6.17)**
+
+| Part | Design |
+| --- | --- |
+| State | `mapOpen` in the engine snapshot; `openMap()` and `closeMap()` work at any speed (FR-MAP-01). The Drive screen renders the alert whenever `activeAlert` or the Clear flash is set, so an alert replaces the map without touching `mapOpen` (FR-MAP-06) |
+| Scene | `engine.mapScene()` builds plain data on demand: the driver’s fix and heading, one marker per place from `mergeRelayPlaces` (level, kind, position), one queue line per cluster with `qlen` > 0 and one braking zone per place. Nothing is published and no new state is held (FR-MAP-07) |
+| Road tracing | `traceBack(ways, point, lengthM)` walks against the direction of travel from a road point (`way, dir, s`): down its own way, then into a way that leads into its entry (from `pv` for `dir` 1, `nx` for `dir` −1, allowed by its one-way flag): the one with the smallest turn, as in 9.2. It stops at the length, at an unloaded way, or where every way turns more than `path.maxTurnDeg` (FR-MAP-04, Q9). A queue line is `traceBack` from the head for `qlen`; a braking zone is `traceBack` from the tail for `max(stoppingDistanceM(speed, profile), map.brakeZoneMinM)` (FR-MAP-05). A fast-path hazard without a road is a marker only |
+| Base map | The roads of the loaded tiles as GeoJSON lines styled by class, drawn on the app’s night background. Where `stages/<stage>.json` has `mapKey`, the Amazon Location Service Maps v2 `Standard` style (dark colour scheme, `https://maps.geo.ap-south-1.amazonaws.com/v2/styles/Standard/descriptor?color-scheme=Dark&key=…`) is loaded first and KOHRA’s layers are added above it; if it fails to load, the tile roads alone are drawn (FR-MAP-02) |
+| Adapter | `MapView` wraps MapLibre GL JS, imported lazily on the first open so Drive’s start-up budget is unchanged; it takes a scene and a road collection and owns the camera (follow, pan, Recenter) |
 
 ## 13. Responder Console and simulator architecture
 
@@ -824,7 +834,7 @@ One AWS CDK app, one stack per service, deployable per stage, so the shared dev 
 | Visibility | Table `kohra-visibility`, the visibility and time Lambdas, a public HTTP API, the refresh schedule | Shreyas |
 | Edge | Private S3 buckets for tiles and the web apps (origin access control) and one CloudFront distribution: `/` driver app, `/console/*` console, `/tiles/*` tiles, `/api/v1/visibility*` and `/api/v1/time` to the Visibility API, `/api/v1/*` to the Incident API. App routes fall back to `index.html` through a CloudFront function on the app behaviours only, so a missing tile still returns 404. `index.html` and the service worker are served with no-cache; hashed assets are cached for a year. Each API behaviour is added only once its API domain is set in stages/\<stage>.json (visibilityApiDomain, incidentApiDomain), so the Edge stack deploys before those APIs exist and needs no lookups | Shreyas (Muhir supplies the tiles and the console build) |
 | Observability | Dashboard, alarms, alarm email topic, AWS Budgets | Shreyas |
-| Console | Amazon Location API key (map tiles only, restricted to the CloudFront domain) | Muhir |
+| Console | Amazon Location API key (map tiles only, restricted to the CloudFront domain), shared by the console and the driver’s map view (12.8) | Muhir |
 | CI | GitHub OIDC provider and the deploy role used by GitHub Actions | Shreyas |
 
 **15.2 Stages**
@@ -1152,6 +1162,7 @@ Every threshold lives in `@kohra/core/contracts/config.ts` with these defaults; 
 | Resilience | `net.faultAfterS` / `net.repeatS` / `reconnect.backoffS` / `resume.windowMin` / `paused.afterS` | 10 / 300 / 1, 2, 4, 8, 15 / 5 / 10 | s, s, s, min, s | FR-RES-05, 06, FR-WEB-03, 05 |
 | Test areas | `test.roadClass` / `test.brakeMinSpeedKmh` / `test.stopPriorSpeedKmh` (boxes in `data/test-areas.json`, dev and demo only) | secondary / 20 / 15 | class, km/h, km/h | FR-SIM-10 |
 | Tiles | `tiles.cacheMax` / `tiles.freshDays` | 200 / 7 | count, days | Section 7 |
+| Map view | `map.brakeZoneMinM` | 50 | m | FR-MAP-05 |
 | Crash (P1) | `crash.g` / `crash.windowS` / `crash.priorSpeedKmh` / `crash.freeFallG` / `crash.freeFallS` | 4 / 5 / 25 / 0.3 / 0.2 | g, s, km/h, g, s | FR-DET-10 |
 | Trust (P1) | `pass.minSpeedKmh` / `clear.passes` / `clear.passWindowS` / `quarantine.refutes` / `quarantine.windowH` / `quarantine.durationH` | 30 / 2 / 60 / 3 / 24 / 24 | km/h, count, s, count, h, h | FR-DET-11, FR-TRU-06 |
 | Resilience (P1) | `dr.maxS` | 30 | s | FR-RES-07 |

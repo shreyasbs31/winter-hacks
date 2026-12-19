@@ -76,12 +76,23 @@
     "confirmCrashNo": "रद्द करें",
     "endDriveHold": "बंद करने के लिए 2 सेकंड दबाए रखें",
     "endDriveHolding": "दबाए रखें...",
-    "inputLockedHint": "10 किमी/घं से ऊपर स्क्रीन लॉक",
+    "inputLockedHint": "10 किमी/घं से ऊपर स्क्रीन लॉक, नक्शा छोड़कर",
+    "mapButton": "नक्शा",
     "visSource": {
       "forecast": "पूर्वानुमान",
       "user": "आपके द्वारा सेट",
       "default": "डिफ़ॉल्ट"
     }
+  },
+  "map": {
+    "back": "ड्राइव",
+    "recenter": "फिर से बीच में",
+    "brakeHere": "यहाँ से ब्रेक",
+    "queue": "कतार",
+    "brakeZone": "ब्रेक ज़ोन",
+    "loading": "नक्शा खुल रहा है…",
+    "waitingGps": "GPS का इंतज़ार…",
+    "failed": "इस फ़ोन पर नक्शा नहीं खुल सका।"
   },
   "alert": {
     "unit": "मी",

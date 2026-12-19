@@ -76,12 +76,23 @@
     "confirmCrashNo": "Cancel",
     "endDriveHold": "Hold 2s to end drive",
     "endDriveHolding": "Keep holding...",
-    "inputLockedHint": "Touch locked above 10 km/h",
+    "inputLockedHint": "Touch locked above 10 km/h, except Map",
+    "mapButton": "Map",
     "visSource": {
       "forecast": "Forecast",
       "user": "Set by you",
       "default": "Default"
     }
+  },
+  "map": {
+    "back": "Drive",
+    "recenter": "Recenter",
+    "brakeHere": "Brake here",
+    "queue": "Queue",
+    "brakeZone": "Brake zone",
+    "loading": "Loading map…",
+    "waitingGps": "Waiting for GPS…",
+    "failed": "The map could not start on this phone."
   },
   "alert": {
     "unit": "m",

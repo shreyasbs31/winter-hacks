@@ -48,6 +48,7 @@ import {
   type HeldCluster,
   type HeldFastHazard,
 } from './local-relay';
+import { buildMapScene, traceWaysOf, type MapScene, type TraceWays } from './map-scene';
 import type {
   AudioPriority,
   CoreFactories,
@@ -125,6 +126,9 @@ export class DriveEngine {
   private adviceOverSinceMs: number | null = null;
   private lastAdviceAtMs: number | null = null;
   private lastSessionSaveAtMs = 0;
+  private messagingRetryTimer: ReturnType<typeof setTimeout> | null = null;
+  private messagingRetryAttempt = 0;
+  private messagingWanted = false;
 
   private readonly heldClusters = new Map<ClusterId, HeldCluster>();
   private readonly heldFastHazards = new Map<Hz, HeldFastHazard>();
@@ -155,6 +159,8 @@ export class DriveEngine {
   private clearFlashTimer: ReturnType<typeof setTimeout> | null = null;
 
   private starting = false;
+  private mapWaysKey = '';
+  private mapWaysCache: TraceWays = new Map();
 
   constructor(adapters: EngineAdapters, core?: Partial<CoreFactories>) {
     this.adapters = adapters;
@@ -183,6 +189,7 @@ export class DriveEngine {
       speedKmh: 0,
       safeSpeedKmh: vsafeKmh(config.vis.defaultM, 'CAR', null),
       speedLimitKmh: null,
+      mapOpen: false,
       inputLocked: false,
       hasLocation: false,
       gpsHealth: 'ok',
@@ -428,6 +435,57 @@ export class DriveEngine {
     });
   }
 
+  /** FR-MAP-01: works at any speed, an exception to the input lock. */
+  openMap(): void {
+    if (this.snap.screen === 'drive' || this.snap.screen === 'beacon') {
+      this.update({ mapOpen: true });
+    }
+  }
+
+  closeMap(): void {
+    this.update({ mapOpen: false });
+  }
+
+  /** TD 12.8: built on demand from what the phone already holds; nothing is published (FR-MAP-07). */
+  mapScene(): MapScene {
+    const role = this.detector.state().role;
+    const places = mergeRelayPlaces({
+      clusters: this.heldClusters,
+      fastHazards: this.heldFastHazards,
+      ownHz: role.kind === 'beacon' ? role.hz : null,
+      isOnline: this.snap.isOnline && this.snap.connectionStatus === 'connected',
+      offlineSinceMs: this.offlineSinceMs,
+      nowMs: this.adapters.clock.nowMs(),
+      path: this.lastMatch.path,
+      index: this.lastMatch.hasTileCoverage ? this.matcher.index() : null,
+    });
+    return buildMapScene({
+      places,
+      clusters: this.heldClusters,
+      fastHazards: this.heldFastHazards,
+      ways: this.mapWays(),
+      speedMs: this.lastSpeedMs,
+      profile: this.snap.profile,
+      me: this.lastPos
+        ? { lat: this.lastPos.lat, lon: this.lastPos.lon, headingDeg: this.lastHeadingDeg }
+        : null,
+    });
+  }
+
+  /** Roads of the loaded tiles, rebuilt only when the set of tiles changes. */
+  mapWays(): TraceWays {
+    const tiles = this.adapters.tileStore.getLoadedTiles();
+    const key = tiles
+      .map((t) => t.gh5)
+      .sort()
+      .join(',');
+    if (key !== this.mapWaysKey) {
+      this.mapWaysKey = key;
+      this.mapWaysCache = traceWaysOf(tiles);
+    }
+    return this.mapWaysCache;
+  }
+
   openDebugOverlay(): void {
     this.update({ debugOpen: true });
   }
@@ -478,6 +536,7 @@ export class DriveEngine {
   startDrive(opts?: { readonly fromResume?: boolean }): Promise<void> {
     if (this.snap.tabConflict || this.starting) return Promise.resolve();
     this.starting = true;
+    this.messagingWanted = true;
 
     const motionPromise = this.adapters.motion.requestPermission();
     const audioPromise = this.adapters.audio.unlock();
@@ -494,6 +553,8 @@ export class DriveEngine {
       (denied, message) => {
         if (denied) {
           locationDenied = true;
+          this.messagingWanted = false;
+          this.clearMessagingRetry();
           this.stopDriveTimersAndSensors();
           this.clearPosition();
           void this.adapters.wakeLock.release();
@@ -528,6 +589,8 @@ export class DriveEngine {
   ): Promise<void> {
     const [motionRes, , wakeRes] = await Promise.all([motionPromise, audioPromise, wakePromise]);
     if (locationDenied()) {
+      this.messagingWanted = false;
+      this.clearMessagingRetry();
       this.stopDriveTimersAndSensors();
       await this.adapters.wakeLock.release();
       return;
@@ -548,10 +611,7 @@ export class DriveEngine {
     if (locationDenied()) return;
     this.lastSessionSaveAtMs = nowMs;
 
-    void this.adapters.messaging.connect().then(
-      () => this.flushOutbox(),
-      () => undefined,
-    );
+    this.connectMessaging();
     void this.adapters.clock.refreshOffset().then((offset) => {
       void this.adapters.storage.saveServerOffset(offset);
       this.update({ serverOffsetMs: offset });
@@ -620,6 +680,8 @@ export class DriveEngine {
     this.adapters.audio.stopAll();
     this.stopRouteReplay();
     await this.adapters.wakeLock.release();
+    this.messagingWanted = false;
+    this.clearMessagingRetry();
     await this.adapters.messaging.disconnect();
     this.subscribedTiles.clear();
     await this.adapters.storage.saveDriveSession(null);
@@ -632,6 +694,7 @@ export class DriveEngine {
       screen: 'start',
       previousScreen: null,
       speedKmh: 0,
+      mapOpen: false,
       inputLocked: false,
       hasLocation: false,
       activeAlert: null,
@@ -1782,10 +1845,7 @@ export class DriveEngine {
 
     const wakeRes = await this.adapters.wakeLock.acquire();
     if (this.adapters.messaging.status() !== 'connected') {
-      void this.adapters.messaging.connect().then(
-        () => this.flushOutbox(),
-        () => undefined,
-      );
+      this.connectMessaging();
     }
     const hiddenDurationS = this.hiddenAtMs !== null ? (nowMs - this.hiddenAtMs) / 1000 : 0;
     this.hiddenAtMs = null;
@@ -1832,7 +1892,43 @@ export class DriveEngine {
     });
   }
 
+  private clearMessagingRetry(): void {
+    if (this.messagingRetryTimer) {
+      clearTimeout(this.messagingRetryTimer);
+      this.messagingRetryTimer = null;
+    }
+    this.messagingRetryAttempt = 0;
+  }
+
+  /** First connect can fail on a phone even when the page loaded; keep trying while Drive Mode is on. */
+  private connectMessaging(): void {
+    if (this.messagingRetryTimer) {
+      clearTimeout(this.messagingRetryTimer);
+      this.messagingRetryTimer = null;
+    }
+    void this.adapters.messaging.connect().then(
+      () => {
+        this.messagingRetryAttempt = 0;
+        void this.flushOutbox();
+      },
+      () => this.scheduleMessagingRetry(),
+    );
+  }
+
+  private scheduleMessagingRetry(): void {
+    if (!this.messagingWanted || this.messagingRetryTimer) return;
+    const steps = config.reconnect.backoffS;
+    const baseS = steps[Math.min(this.messagingRetryAttempt, steps.length - 1)] ?? 15;
+    this.messagingRetryAttempt += 1;
+    this.messagingRetryTimer = setTimeout(() => {
+      this.messagingRetryTimer = null;
+      if (this.messagingWanted) this.connectMessaging();
+    }, baseS * 1000);
+  }
+
   destroy(): void {
+    this.messagingWanted = false;
+    this.clearMessagingRetry();
     this.adapters.location.stopRouteReplay();
     this.stopDriveTimersAndSensors();
     this.unsubMessagingMsg?.();

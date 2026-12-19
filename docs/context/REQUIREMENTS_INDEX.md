@@ -194,6 +194,18 @@ Test methods: **unit** (Vitest), **property** (fast-check, TD 21 invariant numbe
 | FR-SIM-09 | Trace recorder, route replay, debug overlay | M | M-08 | replay (deterministic) + desk (Red at about 556 m) |
 | FR-SIM-10 | Test areas with lowered thresholds, TEST AREA, `flags.test`, dev and demo only | M (S: Hazard accepts `flags.test` per stage) | M-04, S-07 | desk (overlay shows override; flag present) |
 
+### Map view (PRD 6.17, added 19 Dec, Q54)
+
+| ID | Summary | Owner | Brief | How tested |
+| --- | --- | --- | --- | --- |
+| FR-MAP-01 | Map button opens a full-screen map; Back returns; both at any speed; speed stays visible | S | Map view | unit (engine open and close while moving) + device |
+| FR-MAP-02 | Roads from loaded tiles, own position and heading, follow, pan, Recenter; Amazon Location style underneath when `mapKey` is set | S | Map view | unit (road collection from tiles) + device (offline) |
+| FR-MAP-03 | Held hazards drawn at their place by level with their word | S | Map view | unit (scene from held hazards) + desk (`pnpm mock`) |
+| FR-MAP-04 | Queue line along the road from head back to tail; smallest turn at joins, stops past `path.maxTurnDeg` | S | Map view | unit (trace across joined ways, stay on the main road at a side road) |
+| FR-MAP-05 | Braking zone behind each tail: stopping distance at current speed, at least `map.brakeZoneMinM` | S | Map view | unit (83 m at 80 km/h Car; minimum when parked) |
+| FR-MAP-06 | Any alert replaces the map at once; the map returns after | S | Map view | unit (screen choice) + desk |
+| FR-MAP-07 | No other users on the map; nothing new leaves the phone | S | Map view | review (no new topic, event or field) |
+
 ## Non-functional requirements (PRD 8)
 
 The PRD gives NFRs no tier; they are listed here because Gate 4 and the submission depend on them.

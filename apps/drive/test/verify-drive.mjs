@@ -37,11 +37,11 @@ try {
       callback({
         timestamp: Date.now(),
         coords: {
-          latitude: 13.334,
-          longitude: 74.775,
+          latitude: 18.596371,
+          longitude: 73.77933,
           accuracy: 5,
           speed: window.kohraTestSpeed,
-          heading: 262,
+          heading: 275,
         },
       });
     };

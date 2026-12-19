@@ -23,5 +23,7 @@ export const StageConfig = z.strictObject({
   incidentApiDomain: z.string().min(1).nullable(),
   /** Local stage only: WebSocket URL of the aedes broker started by `pnpm mock`. */
   brokerUrl: z.url().optional(),
+  /** Amazon Location map key (TD 12.8); public by design, restricted to map tiles and origins. */
+  mapKey: z.string().min(1).optional(),
 });
 export type StageConfig = z.infer<typeof StageConfig>;
