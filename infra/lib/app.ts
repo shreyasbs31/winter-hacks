@@ -4,6 +4,7 @@ import { CiStack } from './ci-stack';
 import { HazardStack } from './hazard-stack';
 import { IdentityStack } from './identity-stack';
 import { MessagingStack } from './messaging-stack';
+import { ALARM_EMAILS, ObservabilityStack } from './observability-stack';
 
 export const GITHUB_REPOSITORY = 'shreyasbs31/winter-hacks';
 export const DEPLOY_BRANCH = 'main';
@@ -12,7 +13,14 @@ export const DEPLOY_BRANCH = 'main';
 export function buildApp(
   app: App,
   stage: StageConfig,
-): { ci: CiStack; identity: IdentityStack; messaging: MessagingStack; hazard: HazardStack } {
+  alarmEmails: readonly string[] = ALARM_EMAILS,
+): {
+  ci: CiStack;
+  identity: IdentityStack;
+  messaging: MessagingStack;
+  hazard: HazardStack;
+  observability: ObservabilityStack;
+} {
   const account = process.env.CDK_DEFAULT_ACCOUNT;
   const env: Environment =
     account !== undefined && account !== ''
@@ -49,5 +57,14 @@ export function buildApp(
   hazard.addDependency(messaging);
   Tags.of(hazard).add('stage', stage.stage);
 
-  return { ci, identity, messaging, hazard };
+  // Names only. No dependency on Hazard or Messaging, and no export (S-11).
+  const observability = new ObservabilityStack(app, 'Observability', {
+    stackName: `Kohra-${stage.stage}-Observability`,
+    env,
+    stageConfig: stage,
+    alarmEmails,
+  });
+  Tags.of(observability).add('stage', stage.stage);
+
+  return { ci, identity, messaging, hazard, observability };
 }

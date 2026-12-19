@@ -692,3 +692,90 @@ pnpm --filter @kohra/sweeper run live-check -- --stage dev
 ```
 
 Expected: exit 0, and a line `HARD_BRAKE <id> listed in cleared on kohra/v1/dev/state/tdbmz`.
+
+---
+
+## S-11 Observability
+
+Creates the stack `Kohra-<stage>-Observability` (construct id `Observability`): dashboard `KOHRA-<stage>`, topic `kohra-alarms-<stage>`, the latency, error, iterator-age, dead-letter and rule-throttle alarms, and on dev only the monthly budget `kohra-monthly-dev`. No Lambda. No new value is pasted into `stages/*.json`. Identity, Messaging and Hazard are not part of this deploy.
+
+The latency graph stays empty until a follower sends a real fast-path acknowledgement. An empty graph is still the right dashboard. Do not publish a sample to make it move. The incidents panel and the API 5xx alarm are not on this dashboard. Those services are not built.
+
+Cost sits in the TD 19.2 CloudWatch line: one dashboard and the metrics the Hazard Service and Sweeper already emit, plus these alarms. This runbook does not add a separate price. Do not destroy the stack to check it.
+
+### 0. Sign in and deploy `Observability` on dev
+
+From the repo root, on the `s-11-observability` branch, before you merge. SSO expires, so sign in even if a recent command worked.
+
+```sh
+aws sso login --profile kohra
+aws sts get-caller-identity --profile kohra --region ap-south-1
+export AWS_PROFILE=kohra
+export CDK_DEFAULT_ACCOUNT=$(aws sts get-caller-identity --profile kohra --region ap-south-1 --query Account --output text)
+export PATH=/usr/local/bin:$PATH
+pnpm --filter @kohra/infra exec cdk deploy Observability -c stage=dev --profile kohra
+```
+
+The identity command should print `"Account"` and an `Arn` containing `AWSReservedSSO_AdministratorAccess`. Do not paste that JSON into chat.
+
+The deploy stops at `Do you wish to deploy these changes (y/n)?`. Read the IAM table before you type.
+
+The only permission this deploy adds is on the new topic `kohra-alarms-dev`: `cloudwatch.amazonaws.com` may `sns:Publish`, and only when the message is from the alarms in this stack. Expect the table to be empty, or to contain only that topic policy.
+
+Answer `n` if Identity, Messaging, or Hazard is in the stacks being updated, if the driver role changes, if anyone can publish `hz`, if a new user or access key appears, if Messaging's rule roles change, or if the Hazard consumer or Sweeper role changes.
+
+The warning `aws-cdk-lib.Stack#addDependency is deprecated` is already printed by this CDK version. Leave it. It does not change the deploy.
+
+Expected: the command finishes with `Observability` (`Kohra-dev-Observability`) deployed, and it does not update Identity, Messaging, or Hazard.
+
+### 1. Confirm the inbox
+
+AWS emails `shreyasbs2006@gmail.com` and `kapoormuhir@gmail.com`. Each message is a subscription confirmation for `kohra-alarms-dev`. The subscription stays `PendingConfirmation` until that person clicks the link. Until the click, no alarm mail arrives for that inbox. A pending subscription is not success.
+
+Click the link in `shreyasbs2006@gmail.com` before the test below. Ask Muhir to click the one in `kapoormuhir@gmail.com`, or that inbox stays silent. The page should say the subscription is confirmed.
+
+AWS Budgets sends its own confirmation to the same two addresses. Click that too, or the US$10 and US$25 lines will not arrive. That mail is separate from the alarm topic.
+
+### 2. Test the dead-letter alarm, then put it back
+
+Do this only after your own confirmation click. This sets `kohra-dlq-dev` to ALARM, which sends the mail, and then sets it back to OK. Do not leave it in ALARM.
+
+```sh
+aws cloudwatch set-alarm-state --alarm-name kohra-dlq-dev --state-value ALARM --state-reason "S-11 test" --profile kohra --region ap-south-1
+```
+
+Wait for the mail. It comes from AWS Notifications and names `kohra-dlq-dev`. If it does not arrive within a few minutes, the subscription is still pending. Set the alarm back to OK anyway, then stop and say the mail did not arrive.
+
+When the mail has arrived:
+
+```sh
+aws cloudwatch set-alarm-state --alarm-name kohra-dlq-dev --state-value OK --state-reason "S-11 test done" --profile kohra --region ap-south-1
+```
+
+### 3. Dashboard and budget
+
+```sh
+aws cloudwatch list-dashboards --profile kohra --region ap-south-1 --query 'DashboardEntries[].DashboardName' --output text
+```
+
+Expected: the names include `KOHRA-dev`. The widgets can be empty. p50 and p95 appear on the latency graph only after a real fast-path acknowledgement. Do not treat an empty latency graph as a passed check.
+
+Budgets answers from `us-east-1`. The command uses the account variable already in this shell. Do not paste the account id.
+
+```sh
+aws budgets describe-budgets --account-id "$CDK_DEFAULT_ACCOUNT" --profile kohra --region us-east-1 --query 'Budgets[].BudgetName' --output text
+```
+
+Expected: the names include `kohra-monthly-dev`. After you can see that name, delete the hand-made Day-1 budget and keep the stack's. If you cannot tell which name is the hand-made one, paste the budget names and stop. Do not paste the account id. Do not delete `kohra-monthly-dev`.
+
+```sh
+aws budgets delete-budget --account-id "$CDK_DEFAULT_ACCOUNT" --budget-name "PASTE-THE-HAND-MADE-NAME" --profile kohra --region us-east-1
+```
+
+Replace `PASTE-THE-HAND-MADE-NAME` with the other budget's name. If `kohra-monthly-dev` is the only name, there is nothing to delete.
+
+### What to paste back
+
+- The alarm mail arrived, and `kohra-dlq-dev` is back to OK.
+- The dashboard name `KOHRA-dev` and the budget name `kohra-monthly-dev`.
+- Not the account id, and not a WebSocket URL.

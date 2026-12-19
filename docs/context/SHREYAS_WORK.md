@@ -18,8 +18,11 @@ Order follows BP 6 (day-by-day tasks). Brief text, "done when" and watch-outs ar
 | S-05 | Merged on `main` (`05807c9`, PR #5, 18 Dec); live checks passed (Chrome, iPhone Safari over `pnpm tunnel`, Node); the 2-hour soak was not run | AWS mode behind the S-02 API; local mode unchanged when `brokerUrl` is set. Choices in Q48. Closes the browser connect check S-03 left open. No stack change |
 | S-06 | Merged on `main` (`1407329`, PR #6, 19 Dec) | `levelOf`, the pure cluster fold (`applyEvent`, `settle`, `applyBatch`) and safe speed, with the PRD 6.4 vectors and TD 21 invariants 5, 6, 7, 8, 12, 13 as tests (fast-check). Invariant 4 (warning distance) is S-14. No stack change, nothing on the phone. Choices in Q49 |
 | S-07 | Merged on `main` (`77d0af9`, PR #7, 19 Dec); `Kohra-dev-Hazard` deployed; laptop smoke passed (STOPPED on `tdbmz` within 3 s, then RESUMED) | Kinesis to DynamoDB to retained `state/{tile}` and `kohra-bus-<stage>`. Choices in Q50. `tools/smoke` skips inside GitHub Actions (deploy role cannot use IoT) |
-| S-08 | Code on branch `s-08-sweeper` (19 Dec); `Kohra-dev-Hazard` updated; laptop hard-brake check passed (the id listed in `cleared` on `tdbmz`). Not merged | One-minute schedule, four passes, `settle`, one retained tile, `ClusterEnded`. Choices in Q51 |
-| S-09 to S-15 | Not started | |
+| S-08 | Merged on `main` (`97b3986`, PR #8, 19 Dec); `Kohra-dev-Hazard` deployed; hard-brake check passed | One-minute schedule, four passes, `settle`, one retained tile, `ClusterEnded`. Choices in Q51 |
+| S-09 | Not started. Next after S-11 merges | Do not start it on the S-11 branch |
+| S-10 | Parked on `s-10-edge` at `b1cbfe0`. Not merged. Not deployed | CloudFront verification is pending. The account must be verified before it can add a distribution. Leave that branch alone |
+| S-11 | On branch `s-11-observability` (19 Dec). Not merged. Not deployed | Dashboard `KOHRA-<stage>`, alarms, one inbox topic, dev-only budget. Choices in Q52 |
+| S-12 to S-15 | Not started | |
 
 ## TODO
 
@@ -39,7 +42,7 @@ Order follows BP 6 (day-by-day tasks). Brief text, "done when" and watch-outs ar
 
 **The agent never edits Muhir's paths**, never adds stubs there, and before each brief checks GitHub (`gh api repos/shreyasbs31/winter-hacks/branches`, open PRs) for his new work. Files both touch: root `package.json`, `pnpm-lock.yaml` (on a conflict re-run `pnpm install`, never hand-merge), `eslint.config.js`, `turbo.json`, `tsconfig.base.json`, `apps/drive/package.json`, and `infra/bin/kohra.ts` once his stacks join. Always branch from a fresh `main`, keep PRs small, merge quickly.
 
-**State on 19 Dec.** GitHub `main` = `77d0af9` (S-07 merged, PR #7). S-08 is on `s-08-sweeper`, deployed on dev, and the hard-brake check passed. It is not merged. Muhir's `muhir/p0-*` branches are still not merged.
+**State on 19 Dec.** GitHub `main` = `97b3986` (S-08 merged, PR #8). S-10 is parked on `s-10-edge` at `b1cbfe0`, not merged and not deployed, while CloudFront verification is pending. S-11 is on `s-11-observability`, not merged and not deployed. Muhir's `muhir/p0-*` branches are still not merged.
 
 | What | Owner | Status | Blocks |
 | --- | --- | --- | --- |
@@ -48,7 +51,7 @@ Order follows BP 6 (day-by-day tasks). Brief text, "done when" and watch-outs ar
 | Manipal test-road box coordinates | S (sends) | Not sent | Muhir's `data/test-areas.json` |
 | S-03 Identity (user pool, identity pool, `tools/create-responder`) | S writes, S deploys | Merged (`ce5441c`); deployed on dev; ids in `stages/dev.json` | Muhir's console sign-in, iot-attach, S-05 |
 | S-04 Messaging (Kinesis, 5 IoT rules with Q44 names) | S writes, S deploys | Merged (`82ccf21`); deployed on dev; live check passed | S-05, real `hz` on dev |
-| S-10 Edge (S3, CloudFront) | S writes, S deploys | Not started | Muhir's app and console on a real URL; tiles served |
+| S-10 Edge (S3, CloudFront) | S writes, S deploys | Parked on `s-10-edge` at `b1cbfe0`, not merged, not deployed. CloudFront verification pending | Muhir's app and console on a real URL; tiles served |
 | `stages/dev.json` values | S (pastes after deploys) | Identity ids and `iotEndpoint` filled; `webOrigin` and API domains null | S-05, Muhir leaving the mock |
 | S-05 iot-client AWS mode | S | Merged (`05807c9`, PR #5); Chrome, iPhone Safari and Node checks passed; 2-hour soak not run | Muhir leaving the mock (was due Fri 2 PM) |
 | S-06 `levelOf`, cluster, physics | S | Merged (`1407329`, PR #6) | Muhir's beacon screen should switch off `mockLevelOf` when he rebases |
@@ -64,7 +67,7 @@ Order follows BP 6 (day-by-day tasks). Brief text, "done when" and watch-outs ar
 
 **What Shreyas waits for from Muhir:** M-05 interfaces before S-13; tiles and match output before S-14 route replay; tiles and the console build for S-10 "done when".
 
-**Shreyas's independent order now:** S-08 is deployed on dev and the hard-brake check passed. It is not merged. After it merges, S-09, S-10 and S-11 remain.
+**Shreyas's independent order now:** S-08 is merged (PR #8, `97b3986`), deployed on dev, and the hard-brake check passed. S-10 stays parked on `s-10-edge` until CloudFront is verified. S-11 is this branch. After it merges, S-09 is next. Muhir's `muhir/p0-*` branches are still not merged.
 
 ## Decisions taken since kickoff (18 Dec, message 2)
 
@@ -221,10 +224,10 @@ S-01, S-02, S-03, S-04, S-10: contracts merged; `pnpm mock` serves valid message
 
 ### S-11 Observability
 
-- **Delivers:** dashboard `KOHRA-{stage}`, alarms (latency, errors, iterator age, DLQ, API 5xx, rule throttling), alarm email topic, AWS Budgets at US$10 and US$25 (BP 4, TD 17.3).
+- **Delivers:** dashboard `KOHRA-{stage}`, alarms (latency per level, Hazard errors, iterator age, DLQ, rule throttling), alarm email topic, AWS Budgets at the configured amounts on dev only (BP 4, TD 17.3). The API 5xx alarm and the incidents widget wait (Q52). On branch `s-11-observability`. Not merged. Not deployed.
 - **Feed:** TD 17.
-- **Done when:** p50 and p95 latency visible during a simulator run; a test alarm emails.
-- **Watch out:** latency is the ack's play time minus the event time, both on corrected clocks (TD 8.8).
+- **Done when:** p50 and p95 latency visible during a simulator run; a test alarm emails. The latency lines stay empty until a real fast-path acknowledgement. An empty graph is not a passed latency check.
+- **Watch out:** latency is the ack's play time minus the event time, both on corrected clocks (TD 8.8). Do not add Powertools, and do not publish a fake sample to move the graph.
 - **Depends on:** S-07 metrics.
 - **Depended on by:** FR-CON-05 (console numbers must match), NFR-12, NFR-13.
 

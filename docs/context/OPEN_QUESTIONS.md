@@ -8,7 +8,7 @@ Status at a glance (updated 18 Dec, after the doc update of 03:48):
 | --- | --- |
 | Decided (docs updated) | Q1, Q2, Q3, Q4, Q6, Q7, Q8, Q9, Q13, Q17, Q18, Q26, Q27, Q33 |
 | Decided (docs not yet updated) | Q44 (Shreyas, 18 Dec message 3: stage segment in topics and rule names) |
-| Provisional (agent's choice, awaiting confirmation) | Q5, Q10, Q11, Q12, Q14, Q15, Q16, Q19 to Q25, Q28 to Q32, Q34 to Q39, Q43, Q45, Q46, Q47, Q48, Q49, Q50, Q51 |
+| Provisional (agent's choice, awaiting confirmation) | Q5, Q10, Q11, Q12, Q14, Q15, Q16, Q19 to Q25, Q28 to Q32, Q34 to Q39, Q43, Q45, Q46, Q47, Q48, Q49, Q50, Q51, Q52 |
 | Open, needs Shreyas | none |
 | Doc lags to fix in the docs (agent follows the newer section) | Q40, Q41, Q42 |
 
@@ -69,6 +69,7 @@ Status at a glance (updated 18 Dec, after the doc update of 03:48):
 | Q49 | Severity, cluster fold and physics choices (S-06): a held hazard stays in its cluster, an ended hazard is never re-added, `hzs` keeps every id that joined, one queue cluster per device, batch retry for order, CLEARED vs EXPIRED tie-break, member fields; list below | S-06, S-07 |
 | Q50 | Hazard Service wiring (S-07): stage-suffixed table names, load every cluster row for the tile, LATEST iterator, smoke tile `tdbmz`, GitHub smoke skip; the Sweeper arrived in S-08 (Q51); list below | S-07 |
 | Q51 | Sweeper on the Hazard stack (S-08): timeout is `sweeperLoops` × `sweeperLoopGapS`, no reserved concurrency, no scheduler dead-letter queue, retry attempts 0, gauges once per run, two buckets, a cleared id can linger after `clear.listedS`; list below | S-08 |
+| Q52 | Observability (S-11): dev-only budget because budgets are account-wide (Q20), demo retains the dashboard and alarms, API 5xx and the incidents widget wait, three per-level latency alarms, no Powertools, both inboxes committed in the stack; list below | S-11 |
 
 ## New since the doc update
 
@@ -207,6 +208,20 @@ Each is the smallest choice that lets TD 10.7 run on the Hazard stack. Q34 stays
 6. **The Sweeper environment names both tables and has no `KOHRA_HASH_SALT`.** The devices table is granted, the same grant as the consumer (TD 16.3). This function does not read devices. The handler ignores the scheduler payload, so it does not parse that event with zod. An index row that fails the schema throws `expiry item failed schema` and does not log the item.
 7. **A cleared id can stay on the retained message after `clear.listedS`.** A cluster that expires at 00:01:50 can be settled at 00:02:00, and `listedAsCleared` keeps the id until 00:03:00. The 00:03 run queries the 00:03 and 00:02 buckets, so the 00:01 key is gone and nothing republishes that tile. Phones already ignore a place past `expires` (TD 21). The console can keep the id in `cleared` until the next publish on that tile. This follows from Q34. There is no second index.
 8. **Powertools stays deferred to S-11** (Q50 item 13). GitHub Actions still skips the IoT smoke. A green deploy is not a passed smoke. The live check for this brief is a simulated HARD_BRAKE. The 10-minute stop with no heartbeat is the unit test.
+
+### Q52. Observability choices the TD leaves open (provisional, S-11)
+
+Points at Q20. Q20's text is unchanged. The manual Day-1 budget stays until `describe-budgets` shows `kohra-monthly-dev`. The S-11 runbook then tells Shreyas to delete the hand-made one and keep the stack's. If the names are ambiguous, he pastes the budget names and stops. He does not paste the account id.
+
+1. **The budget is created only when the stage is `dev`.** AWS Budgets are account-wide. Dev, demo and both sandboxes share this account. A demo or sandbox deploy must not create a second budget on the same bill. The limit is the upper `config.alarm.budgetUsd` value. The two actual notifications are the two configured amounts. Credits are excluded (`IncludeCredit: false`, BP 3 step 1).
+2. **Demo retains the topic, the subscription, the alarms and the dashboard** if the stack is deleted. Dev and sandboxes destroy them. Same split as the Cognito pools (Q46). The dev-only budget is destroyed with the dev stack. There is no Lambda, so there is no auto-delete custom resource.
+3. **No API 5xx alarm.** TD 17.3 lists one. This account has no KOHRA API. A dimension-less `AWS/ApiGateway` 5xx alarm would later match any API in the account. The alarm is added when a KOHRA API exists, aimed at that API only.
+4. **No incidents widget.** TD 17.3 lists "incidents by state". There is no incidents metric. The Incident Service is not in the tree. The widget is added with M-09, when a real incidents metric exists. No fake number.
+5. **Three latency alarms, one per level.** Every `AlertLatencyMs` point has dimension `lvl` (`AMBER`, `RED`, `RED_PLUS`). An alarm that drops the dimension does not see the points. A SEARCH expression is not a single-series alarm. Same threshold on each: `config.alarm.latencyP95Ms`, `config.alarm.latencyBreachesIn5` of 5 minutes. No undimensioned copy is added in the Hazard Service.
+6. **No Powertools.** TD 17.2 names it. The Hazard Service and the Sweeper already emit embedded metric format by hand (Q50 item 13, Q51 item 8). Adding `@aws-lambda-powertools` would be a new dependency and a behaviour change to S-07 and S-08. Those services stay as they are.
+7. **Both approved inboxes are committed in the stack** (`ALARM_EMAILS` in `infra/lib/observability-stack.ts`). They appear in the template and are subscribed when deploy-dev runs. Tests pass a fixture and do not contain the addresses. There is no `KOHRA_ALARM_EMAIL` variable, so CI synth does not need one.
+8. **`Connect.Success` is plotted with dimension `Protocol`** (`MQTT` and `HTTP`). The IoT metrics page says that metric is published with `Protocol`, and those are the valid values. Dropping the dimension would hide the points. The widget is titled IoT connections. It is not a concurrent-connection metric.
+9. **Rule throttling uses `AWS/IoT` `RuleMessageThrottled` with no `RuleName` dimension.** TD 17.3 names that metric. The CloudWatch resource-tag list still has `RuleMessageThrottled`, with an optional `RuleName`. The current IoT metrics page also describes `RuleExecutionThrottled` with a `RuleName` dimension. This alarm does not switch to that name and does not set `RuleName`, so one alarm covers all five rules. A quiet minute does not page (`notBreaching` when the series is missing).
 
 ---
 

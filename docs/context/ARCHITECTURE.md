@@ -206,7 +206,7 @@ Errors: RFC 7807 problem documents; 400, 401, 403, 404, 409, 429, 5xx (TD 6).
 | Incident | `kohra-incidents`, EventBridge rules, incident Lambdas, HTTP API with JWT authorizer, iot-attach Lambda | M |
 | Visibility | `kohra-visibility`, visibility and time Lambdas, public HTTP API, refresh schedule | S |
 | Edge | Private S3 buckets (OAC), one CloudFront distribution with the behaviours in section 9. Each API behaviour is added only once `visibilityApiDomain` / `incidentApiDomain` is set in `stages/<stage>.json`; no lookups, no cross-stack references to Muhir's stacks (decided Q6). Default `*.cloudfront.net` domain; TLSv1.2_2021 with a custom domain is a launch item (decided Q18) | S (M supplies tiles and console build) |
-| Observability | Dashboard, alarms, alarm email topic, AWS Budgets | S |
+| Observability | Stack `Kohra-<stage>-Observability` (construct id `Observability`). In place (S-11). Dashboard `KOHRA-<stage>`. Topic `kohra-alarms-<stage>` with the alarm inbox. Alarms `kohra-latency-<level>-<stage>` for AMBER, RED and RED_PLUS, `kohra-hazard-errors-<stage>`, `kohra-iterator-age-<stage>`, `kohra-dlq-<stage>`, `kohra-rule-throttle-<stage>`. Monthly budget `kohra-monthly-dev` on dev only (Q20, Q52). The incidents widget and the API 5xx alarm are not on this dashboard; they wait until those services exist (Q52). Demo retains the topic, the alarms and the dashboard | S |
 | Console | Amazon Location API key (map tiles only, restricted to the CloudFront domain) | M |
 | CI | GitHub OIDC provider and the deploy role | S |
 
