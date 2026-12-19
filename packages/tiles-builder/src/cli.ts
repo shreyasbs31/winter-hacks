@@ -88,7 +88,7 @@ export function parseCliArgs(argv: readonly string[]): ParsedCliArgs {
 
 function usageText(): string {
   return [
-    'Usage: tiles-builder [--areas manipal,nuh,yamuna,muhir-home] [--fetch] [--endpoint URL] [--data-dir PATH] [--built ISO] [--force]',
+    'Usage: tiles-builder [--areas manipal,noida,pune] [--fetch] [--endpoint URL] [--data-dir PATH] [--built ISO] [--force]',
     '  --areas     Comma-separated area names from data/areas.json (defaults to all areas)',
     '  --fetch     Fetch fresh Overpass data into data/raw/<area>.json before compiling',
     '  --endpoint  Overpass API endpoint URL',

@@ -6,25 +6,18 @@
     "minLon": 74.74,
     "maxLon": 74.794
   },
-  "nuh": {
-    "name": "Delhi-Mumbai Expressway (Nuh)",
-    "minLat": 28.038,
-    "maxLat": 28.095,
-    "minLon": 76.993,
-    "maxLon": 77.055
+  "noida": {
+    "name": "Noida",
+    "minLat": 28.400667,
+    "maxLat": 28.63547,
+    "minLon": 77.292886,
+    "maxLon": 77.506517
   },
-  "yamuna": {
-    "name": "Yamuna Expressway (Mathura)",
-    "minLat": 27.515,
-    "maxLat": 27.58,
-    "minLon": 77.715,
-    "maxLon": 77.775
-  },
-  "muhir-home": {
-    "name": "Bengaluru Central (Muhir)",
-    "minLat": 12.965,
-    "maxLat": 12.995,
-    "minLon": 77.575,
-    "maxLon": 77.615
+  "pune": {
+    "name": "Pune",
+    "minLat": 18.429497,
+    "maxLat": 18.62087,
+    "minLon": 73.749847,
+    "maxLon": 74.020214
   }
 }

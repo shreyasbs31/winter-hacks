@@ -8,7 +8,7 @@ describe('test areas', () => {
   it('FR-SIM-10 keeps the Manipal campus box on dev and demo', () => {
     for (const raw of [devStageRaw, demoStageRaw]) {
       const ids = loadTestAreas(StageConfig.parse(raw)).map((area) => area.id);
-      expect(ids).toEqual(['manipal-campus', 'muhir-home-test']);
+      expect(ids).toEqual(['manipal-campus']);
     }
   });
 
