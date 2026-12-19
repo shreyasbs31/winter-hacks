@@ -42,13 +42,12 @@ describe('pnpm mock', () => {
     });
     await phone.subscribeAsync([hzTopic, stateTopic], { qos: 1 });
 
-    await expect.poll(() => hz.length, { timeout: 3000 }).toBeGreaterThanOrEqual(4);
+    await expect
+      .poll(() => new Set(hz.map((e) => e.type)), { timeout: 3000 })
+      .toEqual(new Set(['HARD_BRAKE', 'STOPPED', 'CRASH', 'RESUMED']));
     await phone.endAsync();
 
     expect(states.length).toBeGreaterThan(0);
-    expect(new Set(hz.map((e) => e.type))).toEqual(
-      new Set(['HARD_BRAKE', 'STOPPED', 'CRASH', 'RESUMED']),
-    );
     expect(hz.every((e) => !('did' in e))).toBe(true);
     const seqs = states.map((s) => s.seq);
     expect(seqs).toEqual([...seqs].sort((a, b) => a - b));
