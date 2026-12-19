@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>KOHRA iot-client dev check</title>
+    <style>
+      body {
+        font-family: system-ui, sans-serif;
+        margin: 1rem;
+        max-width: 40rem;
+      }
+      dt {
+        font-weight: 600;
+        margin-top: 0.75rem;
+      }
+      dd {
+        margin: 0.25rem 0 0;
+        word-break: break-all;
+      }
+      pre {
+        background: #f3f3f3;
+        padding: 0.5rem;
+        white-space: pre-wrap;
+        word-break: break-all;
+      }
+      button {
+        font-size: 1rem;
+        margin: 0.5rem 0.5rem 0 0;
+        padding: 0.6rem 1rem;
+      }
+      #status[data-status='connected'] {
+        color: #0a7a2f;
+      }
+      #status[data-status='reconnecting'],
+      #status[data-status='connecting'] {
+        color: #9a6700;
+      }
+      #status[data-status='disconnected'] {
+        color: #b3261e;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>KOHRA iot-client (dev)</h1>
+    <dl>
+      <dt>Stage</dt>
+      <dd id="stage"></dd>
+      <dt>Status</dt>
+      <dd id="status" data-status="disconnected">disconnected</dd>
+      <dt>Identity id</dt>
+      <dd id="identity">none yet</dd>
+      <dt>Subscribed</dt>
+      <dd id="filters"></dd>
+      <dt>Error</dt>
+      <dd id="error">none</dd>
+    </dl>
+    <button id="connect" type="button">Connect</button>
+    <button id="publish" type="button">Publish STOPPED (flags.sim)</button>
+    <h2>Last message</h2>
+    <dl>
+      <dt>Topic</dt>
+      <dd id="topic">none yet</dd>
+      <dt>Check</dt>
+      <dd id="check"></dd>
+    </dl>
+    <pre id="body"></pre>
+    <h2>Status history</h2>
+    <pre id="history"></pre>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
