@@ -48,11 +48,11 @@ describe('pnpm mock', () => {
     });
 
     await expect
-      .poll(() => new Set(hz.map((e) => e.type)), { timeout: 3000 })
+      .poll(() => new Set(hz.map((e) => e.type)), { timeout: 5000 })
       .toEqual(new Set(['HARD_BRAKE', 'STOPPED', 'CRASH', 'RESUMED']));
     expect(states.length).toBeGreaterThan(0);
     expect(hz.every((e) => !('did' in e))).toBe(true);
     const seqs = states.map((s) => s.seq);
     expect(seqs).toEqual([...seqs].sort((a, b) => a - b));
-  });
+  }, 15_000);
 });

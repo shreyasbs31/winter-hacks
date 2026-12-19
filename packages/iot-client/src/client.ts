@@ -1,5 +1,7 @@
 import { MQTT_MAX_FILTERS_PER_SUBSCRIBE, config, type StageConfig } from '@kohra/core/contracts';
 import { connect as mqttConnect, type IClientOptions, type MqttClient } from 'mqtt';
+import { awsTarget, createAwsSession, type AwsDeps, type AwsSession } from './aws';
+import { defaultIdentityStore, type IdentityStore } from './identity-store';
 
 export type ConnectionStatus = 'connecting' | 'connected' | 'reconnecting' | 'disconnected';
 
@@ -8,8 +10,15 @@ export type MessageHandler = (topic: string, payload: Uint8Array) => void;
 export type StatusHandler = (status: ConnectionStatus) => void;
 
 export interface ConnectOptions {
-  /** Local mode only. The AWS mode (S-05) always uses the Cognito identity id. */
+  /** Local mode only. The AWS mode always uses the Cognito identity id and rejects this option. */
   clientId?: string;
+}
+
+/** Apps call `createIotClient()` with nothing. Tests and the dev tools in `dev/` pass these. */
+export interface IotClientDeps extends AwsDeps {
+  /** Default: IndexedDB in a browser, memory in Node. */
+  identityStore?: IdentityStore;
+  connectMqtt?: (url: string, opts: IClientOptions) => MqttClient;
 }
 
 /** The `@kohra/iot-client` API (TD 12.4), for the browser and Node. */
@@ -49,12 +58,18 @@ export function reconnectDelayMs(attempt: number, random: () => number = Math.ra
   return Math.round(base * 1000 * (1 + config.reconnect.jitter * (2 * random() - 1)));
 }
 
-export function createIotClient(): KohraIotClient {
+export function createIotClient(deps: IotClientDeps = {}): KohraIotClient {
+  const connectMqtt = deps.connectMqtt ?? mqttConnect;
   let client: MqttClient | undefined;
   let current: ConnectionStatus = 'disconnected';
   let wanted = false;
   let attempt = 0;
+  let generation = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let identityStore: IdentityStore | undefined;
+  let session: AwsSession | undefined;
+  /** AWS mode: refresh credentials and presign before every socket open. Local mode: none. */
+  let beforeOpen: (() => Promise<unknown>) | undefined;
   const filters = new Set<string>();
   const messageHandlers = new Set<MessageHandler>();
   const statusHandlers = new Set<StatusHandler>();
@@ -99,13 +114,21 @@ export function createIotClient(): KohraIotClient {
     setStatus('reconnecting');
     timer = setTimeout(() => {
       timer = undefined;
-      if (wanted && client === mqtt) mqtt.reconnect();
+      if (!wanted || client !== mqtt) return;
+      if (!beforeOpen) return void mqtt.reconnect();
+      beforeOpen().then(
+        () => {
+          if (wanted && client === mqtt) mqtt.reconnect();
+        },
+        () => scheduleReconnect(mqtt),
+      );
     }, reconnectDelayMs(attempt));
     attempt += 1;
   };
 
   const close = async (): Promise<void> => {
     wanted = false;
+    generation += 1;
     if (timer !== undefined) clearTimeout(timer);
     timer = undefined;
     const mqtt = client;
@@ -116,18 +139,18 @@ export function createIotClient(): KohraIotClient {
 
   return {
     async connect(stage, options) {
-      await close();
-      const url = stage.brokerUrl;
-      if (!url) {
+      const mode = stage.brokerUrl
+        ? ({ kind: 'local', url: stage.brokerUrl } as const)
+        : ({ kind: 'aws', target: awsTarget(stage) } as const);
+      if (mode.kind === 'aws' && options?.clientId !== undefined) {
         throw new Error(
-          `@kohra/iot-client: stage "${stage.stage}" has no brokerUrl; the AWS mode arrives in S-05 (TD 12.4)`,
+          `@kohra/iot-client: clientId is local mode only; on stage "${stage.stage}" the client id is the Cognito identity id (TD 12.4)`,
         );
       }
-
-      const opts: IClientOptions = {
+      await close();
+      const gen = generation;
+      const common: IClientOptions = {
         protocolVersion: 4,
-        clientId:
-          options?.clientId ?? `kohra-${stage.stage}-${Math.random().toString(36).slice(2, 12)}`,
         keepalive: config.reconnect.keepAliveS,
         clean: false,
         reconnectPeriod: 0,
@@ -135,12 +158,54 @@ export function createIotClient(): KohraIotClient {
       wanted = true;
       attempt = 0;
       setStatus('connecting');
-      const mqtt = mqttConnect(url, opts);
+
+      let url: string;
+      let opts: IClientOptions;
+      if (mode.kind === 'local') {
+        url = mode.url;
+        beforeOpen = undefined;
+        opts = {
+          ...common,
+          clientId:
+            options?.clientId ?? `kohra-${stage.stage}-${Math.random().toString(36).slice(2, 12)}`,
+        };
+      } else {
+        const { target } = mode;
+        if (
+          session?.target.identityPoolId !== target.identityPoolId ||
+          session.target.iotEndpoint !== target.iotEndpoint
+        ) {
+          identityStore ??= deps.identityStore ?? defaultIdentityStore();
+          session = createAwsSession(target, identityStore, deps);
+        }
+        const aws = session;
+        let identityId: string;
+        try {
+          identityId = await aws.prepare();
+        } catch (err) {
+          if (gen === generation) {
+            wanted = false;
+            setStatus('disconnected');
+          }
+          throw new Error(
+            `@kohra/iot-client: could not get Cognito credentials for stage "${stage.stage}"`,
+            { cause: err },
+          );
+        }
+        if (gen !== generation) throw new Error('@kohra/iot-client: connect() was superseded');
+        url = `wss://${target.iotEndpoint}/mqtt`;
+        beforeOpen = () => aws.prepare();
+        opts = { ...common, clientId: identityId, transformWsUrl: () => aws.signedUrl() };
+      }
+      const mqtt = connectMqtt(url, opts);
       client = mqtt;
       mqtt.on('message', (topic, payload) => {
         for (const handler of messageHandlers) handler(topic, payload);
       });
-      mqtt.on('error', () => undefined);
+      let lastError: Error | undefined;
+      mqtt.on('error', (err) => {
+        lastError = err;
+      });
 
       await new Promise<void>((resolve, reject) => {
         const onConnect = (): void => {
@@ -153,7 +218,7 @@ export function createIotClient(): KohraIotClient {
           client = undefined;
           mqtt.end(true);
           setStatus('disconnected');
-          reject(new Error(`@kohra/iot-client: could not connect to ${url}`));
+          reject(new Error(`@kohra/iot-client: could not connect to ${url}`, { cause: lastError }));
         };
         mqtt.once('connect', onConnect);
         mqtt.once('close', onFirstClose);
