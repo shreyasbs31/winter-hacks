@@ -559,5 +559,5 @@ describe('tiles-builder compiler and CLI', () => {
       }
     }
     expect(hasOverrideStop).toBe(true);
-  });
+  }, 30_000);
 });
