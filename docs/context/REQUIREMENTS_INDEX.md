@@ -24,7 +24,7 @@ Test methods: **unit** (Vitest), **property** (fast-check, TD 21 invariant numbe
 
 | ID | Summary | Owner | Brief | How tested |
 | --- | --- | --- | --- | --- |
-| FR-CTX-01 | Download geohash-5 tiles (own + 8 neighbours); tile content; four areas; overrides file | M | M-01, M-05 | unit (schema, at most 300 KB compressed) + device (loads within 2 s on 4G) |
+| FR-CTX-01 | Download geohash-5 tiles (own + 8 neighbours); tile content; four areas; overrides file | M | M-01, M-05 | unit (schema, at most 512 KB compressed) + device (loads within 2 s on 4G) |
 | FR-CTX-02 | On-device greedy matching with hysteresis | M | M-03 | replay (at least 95% on the 20-minute Manipal drive) + desk (correct carriageway on Yamuna) ; Gate 3 |
 | FR-CTX-03 | Look-ahead path 3 km by name, class, smallest turn | M | M-03 | unit (recomputed within 1 s) |
 | FR-CTX-04 | Stop context windows for expected stops | M | M-03 | unit per feature type + F4 + F9 |

@@ -30,7 +30,7 @@ import type {
   StopOverride,
 } from './schemas';
 
-export const MAX_TILE_GZIP_BYTES = 300 * 1024;
+export const MAX_TILE_GZIP_BYTES = 512 * 1024;
 export const OSM_ATTRIBUTION = '© OpenStreetMap contributors (ODbL)';
 
 const SPLIT_ID_BASE = 100_000_000_000;

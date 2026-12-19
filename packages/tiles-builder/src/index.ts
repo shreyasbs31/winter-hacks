@@ -35,6 +35,8 @@ export {
   buildOverpassQuery,
   DEFAULT_OVERPASS_ENDPOINT,
   fetchOverpassArea,
+  MAX_OVERPASS_SPAN_DEG,
+  splitBboxForOverpass,
   type FetchOverpassOptions,
   type HttpPostFn,
   type HttpResponse,

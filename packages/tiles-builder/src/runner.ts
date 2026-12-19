@@ -1,4 +1,11 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { RoadTile, type Gh5 } from '@kohra/core/contracts';
@@ -136,7 +143,7 @@ export async function runBuild(options: BuildRunOptions = {}): Promise<BuildRunS
         postImpl: options.postImpl,
         sleepImpl: options.sleepImpl,
       });
-      writeFileSync(rawPath, formatPrettierJson(fetched), 'utf8');
+      writeFileSync(rawPath, `${JSON.stringify(fetched)}\n`, 'utf8');
       areaInputs.set(id, fetched);
     } else {
       if (!existsSync(rawPath)) {
@@ -240,6 +247,14 @@ export async function runBuild(options: BuildRunOptions = {}): Promise<BuildRunS
   });
 
   writeFileSync(indexPath, formatPrettierJson(index), 'utf8');
+
+  const keepTileFiles = new Set(tileEntries.map((entry) => `${entry.gh5}.json`));
+  keepTileFiles.add('index.json');
+  for (const name of readdirSync(tilesDir)) {
+    if (name.endsWith('.json') && !keepTileFiles.has(name)) {
+      unlinkSync(join(tilesDir, name));
+    }
+  }
 
   return {
     dataDir,

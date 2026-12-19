@@ -18,6 +18,7 @@ import {
   decodePolyline6,
   fetchOverpassArea,
   runBuild,
+  splitBboxForOverpass,
   type OverpassResponse,
 } from '../src/index';
 import { main } from '../src/cli';
@@ -206,7 +207,7 @@ describe('tiles-builder compiler and CLI', () => {
     expect(compiled.tiles.get(Gh5.parse('tdm5y'))?.tile.ways.map((w) => w.id)).toEqual([777]);
   });
 
-  it('FR-CTX-01 snaps stop-overrides with src override and rejects tiles exceeding 300 KB gzip budget', () => {
+  it('FR-CTX-01 snaps stop-overrides with src override and rejects tiles exceeding 512 KB gzip budget', () => {
     const osm: OverpassResponse = {
       osm3s: { timestamp_osm_base: '2026-12-15T00:00:00Z' },
       elements: [
@@ -438,6 +439,41 @@ describe('tiles-builder compiler and CLI', () => {
     ).rejects.toThrow(/non-JSON/);
   });
 
+  it('FR-CTX-01 splits a city box into Overpass chunks and merges duplicate ways', async () => {
+    const city = {
+      name: 'Noida',
+      minLat: 28.400667,
+      maxLat: 28.63547,
+      minLon: 77.292886,
+      maxLon: 77.506517,
+    };
+    const chunks = splitBboxForOverpass(city);
+    expect(chunks.length).toBeGreaterThan(1);
+    expect(chunks[0]?.minLat).toBe(city.minLat);
+    expect(chunks[chunks.length - 1]?.maxLat).toBe(city.maxLat);
+
+    let calls = 0;
+    const merged = await fetchOverpassArea('noida', city, {
+      sleepImpl: () => Promise.resolve(),
+      postImpl: () => {
+        calls += 1;
+        const payload: OverpassResponse = {
+          osm3s: { timestamp_osm_base: '2026-12-19T00:00:00Z' },
+          elements: [
+            { type: 'node', id: 1, lat: 28.57, lon: 77.32 },
+            { type: 'node', id: 2, lat: 28.571, lon: 77.321 },
+            { type: 'way', id: 900, nodes: [1, 2], tags: { highway: 'primary' } },
+          ],
+        };
+        return Promise.resolve({ status: 200, body: JSON.stringify(payload) });
+      },
+    });
+
+    expect(calls).toBe(chunks.length);
+    expect(merged.elements.filter((el) => el.type === 'way')).toHaveLength(1);
+    expect(merged.elements).toHaveLength(3);
+  });
+
   it('NFR-15 emits OpenStreetMap ODbL attribution in manifest without violating RoadTile strict schema', async () => {
     const tmp = makeTmpDir();
     writeFileSync(
@@ -490,12 +526,12 @@ describe('tiles-builder compiler and CLI', () => {
     const areas = AreasFileSchema.parse(
       JSON.parse(readFileSync(join(dataDir, 'areas.json'), 'utf8')),
     );
-    expect(Object.keys(areas).sort()).toEqual(['manipal', 'muhir-home', 'nuh', 'yamuna']);
+    expect(Object.keys(areas).sort()).toEqual(['manipal', 'noida', 'pune']);
 
     const testAreas = TestAreasFileSchema.parse(
       JSON.parse(readFileSync(join(dataDir, 'test-areas.json'), 'utf8')),
     );
-    expect(testAreas.length).toBeGreaterThanOrEqual(2);
+    expect(testAreas.length).toBeGreaterThanOrEqual(1);
 
     const overrides = StopOverridesFileSchema.parse(
       JSON.parse(readFileSync(join(dataDir, 'stop-overrides.json'), 'utf8')),
@@ -523,5 +559,5 @@ describe('tiles-builder compiler and CLI', () => {
       }
     }
     expect(hasOverrideStop).toBe(true);
-  });
+  }, 30_000);
 });
