@@ -172,7 +172,7 @@ describe('iot-client local mode (aedes over WebSocket)', () => {
     expect(high(4)).toBe(15000 * (1 + config.reconnect.jitter));
   });
 
-  it('FR-RES-05 the first connect fails clearly; a stage without brokerUrl waits for S-05', async () => {
+  it('FR-RES-05 the first connect fails clearly; a stage without brokerUrl names the missing AWS fields', async () => {
     const phone = newClient();
     await expect(phone.connect({ ...broker.stage, brokerUrl: 'ws://127.0.0.1:1' })).rejects.toThrow(
       /could not connect/,
@@ -180,6 +180,9 @@ describe('iot-client local mode (aedes over WebSocket)', () => {
     expect(phone.status()).toBe('disconnected');
     const { brokerUrl: _unused, ...dev } = broker.stage;
     void _unused;
-    await expect(phone.connect({ ...dev, stage: 'dev' })).rejects.toThrow(/S-05/);
+    await expect(phone.connect({ ...dev, stage: 'dev' })).rejects.toThrow(
+      /stage "dev" has no brokerUrl and no identityPoolId or iotEndpoint/,
+    );
+    expect(phone.status()).toBe('disconnected');
   });
 });
