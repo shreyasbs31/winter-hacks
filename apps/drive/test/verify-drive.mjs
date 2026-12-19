@@ -55,7 +55,7 @@ try {
       clearWatch: { value: (id) => clearInterval(id) },
     });
   });
-  await page.goto(new URL('/test/mock-drive.html?debug=1', baseUrl).href);
+  await page.goto(new URL('/?debug=1', baseUrl).href);
   await page.getByRole('button', { name: 'Agree & Continue' }).click();
   await page.getByRole('heading', { name: 'Language & Vehicle' }).waitFor();
   await page.getByRole('button', { name: 'Continue', exact: true }).click();

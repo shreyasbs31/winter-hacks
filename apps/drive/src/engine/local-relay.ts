@@ -16,6 +16,8 @@ import {
   type VehicleProfile,
 } from '@kohra/core/contracts';
 import type { LookAheadPath, RoadIndex } from '@kohra/core/match';
+import { brakingOf, safeSpeedKmh } from '@kohra/core/physics';
+import { levelOf } from '@kohra/core/severity';
 import type { ClipId } from '../i18n';
 import type { DebugHazardRow } from './state';
 
@@ -32,24 +34,12 @@ const LEVEL_RANK: Readonly<Record<AlertLevel, number>> = {
   RED_PLUS: 3,
 };
 
-export function stoppingDistanceM(speedMs: number, profile: VehicleProfile): number {
-  const t = config.phys.reactionS[profile];
-  const a = config.phys.brakeMs2[profile];
-  return speedMs * t + (speedMs * speedMs) / (2 * a);
-}
-
 export function vsafeKmh(
   visibilityM: number,
   profile: VehicleProfile,
   speedLimitKmh: number | null,
 ): number {
-  const t = config.phys.reactionS[profile];
-  const a = config.phys.brakeMs2[profile];
-  const clampedVis = Math.max(0, visibilityM);
-  const vMs = a * (-t + Math.sqrt(t * t + (2 * clampedVis) / a));
-  const rawKmh = vMs * 3.6;
-  const capped = speedLimitKmh === null ? rawKmh : Math.min(rawKmh, speedLimitKmh);
-  return Math.floor(capped / config.advice.stepKmh) * config.advice.stepKmh;
+  return safeSpeedKmh(Math.max(0, visibilityM), brakingOf(profile), speedLimitKmh);
 }
 
 export interface FogHysteresisState {
@@ -171,7 +161,6 @@ function angularDiffDeg(a: number, b: number): number {
 export function mergeRelayPlaces(opts: {
   readonly clusters: ReadonlyMap<ClusterId, HeldCluster>;
   readonly fastHazards: ReadonlyMap<Hz, HeldFastHazard>;
-  readonly levelOf?: (hazard: HeldFastHazard) => AlertLevel;
   readonly ownHz: Hz | null;
   readonly isOnline: boolean;
   readonly offlineSinceMs: number | null;
@@ -226,9 +215,7 @@ export function mergeRelayPlaces(opts: {
   for (const [hz, fh] of opts.fastHazards) {
     if (opts.ownHz && hz === opts.ownHz) continue;
 
-    const level = opts.levelOf?.(fh);
-    if (!level) continue;
-    let lvl = level;
+    let lvl = levelOf({ kind: fh.type, gradual: fh.gradual });
     let kind: ClusterKind | 'OLD' = fh.type;
     let isOldOffline = false;
 

@@ -10,7 +10,6 @@ import {
   type EventRef,
   type EventRoad,
   type Gh5,
-  type AlertLevel,
   type RoadClass,
   type VehicleProfile,
 } from '@kohra/core/contracts';
@@ -154,15 +153,10 @@ export class DriveEngine {
   private crashCountdownTimer: ReturnType<typeof setInterval> | null = null;
   private clearFlashTimer: ReturnType<typeof setTimeout> | null = null;
 
-  private readonly levelOf: ((hazard: HeldFastHazard) => AlertLevel) | undefined;
   private starting = false;
 
-  constructor(
-    adapters: EngineAdapters,
-    core?: Partial<CoreFactories> & { levelOf?: (hazard: HeldFastHazard) => AlertLevel },
-  ) {
+  constructor(adapters: EngineAdapters, core?: Partial<CoreFactories>) {
     this.adapters = adapters;
-    this.levelOf = core?.levelOf;
     this.core = {
       createEstimator: core?.createEstimator ?? createSpeedEstimator,
       createMatcher: core?.createMatcher ?? createGreedyMatcher,
@@ -1494,7 +1488,6 @@ export class DriveEngine {
     const places = mergeRelayPlaces({
       clusters: this.heldClusters,
       fastHazards: this.heldFastHazards,
-      ...(this.levelOf ? { levelOf: this.levelOf } : {}),
       ownHz,
       isOnline: this.snap.isOnline && this.snap.connectionStatus === 'connected',
       offlineSinceMs: this.offlineSinceMs,

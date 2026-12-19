@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { HeldFastHazard } from '../src/engine';
 import { mergeRelayPlaces } from '../src/engine';
-import { mockLevelOf } from './mock-severity';
 
 const hazard: HeldFastHazard = {
   id: '01JFXA0000CRASH0000000000A',
@@ -32,13 +31,19 @@ const relay = {
 };
 
 describe('Drive fast-path severity', () => {
-  it('FR-RLY-03 evaluates fast events through the injected test severity', () => {
-    expect(mergeRelayPlaces({ ...relay, levelOf: mockLevelOf })).toMatchObject([
-      { ref: hazard.id, lvl: 'RED_PLUS', kind: 'CRASH' },
-    ]);
-  });
-
-  it('FR-RLY-03 waits for authoritative tile severity when no provider is wired', () => {
-    expect(mergeRelayPlaces(relay)).toEqual([]);
-  });
+  it.each([
+    { type: 'CRASH', gradual: false, level: 'RED_PLUS' },
+    { type: 'TEAM', gradual: false, level: 'RED_PLUS' },
+    { type: 'HARD_BRAKE', gradual: false, level: 'AMBER' },
+    { type: 'STOPPED', gradual: false, level: 'RED' },
+    { type: 'STOPPED', gradual: true, level: 'AMBER' },
+  ] satisfies readonly { type: HeldFastHazard['type']; gradual: boolean; level: string }[])(
+    'FR-RLY-03 shows $type at $level before tile state arrives (gradual=$gradual)',
+    ({ type, gradual, level }) => {
+      const fastHazards = new Map([[hazard.id, { ...hazard, type, gradual }]]);
+      expect(mergeRelayPlaces({ ...relay, fastHazards })).toMatchObject([
+        { ref: hazard.id, lvl: level, kind: type },
+      ]);
+    },
+  );
 });

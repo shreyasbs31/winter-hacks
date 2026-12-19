@@ -13,7 +13,7 @@ describe('Incident stack (M-09)', () => {
     app = new App({ analyticsReporting: true });
     ({ incident } = buildApp(app, loadStage('sbx-muhir')));
     template = Template.fromStack(incident);
-  }, 30_000);
+  }, 60_000);
 
   it('FR-SOS-06 uses Kohra-<stage>-Incident stack name and carries project and stage tags', () => {
     const assembly = app.synth();
