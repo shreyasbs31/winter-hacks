@@ -1,0 +1,111 @@
+{
+  "v": 1,
+  "gh5": "tdr1v",
+  "built": "2026-12-18T16:04:10.116Z",
+  "osm": "2026-12-15T00:00:00.000Z",
+  "ways": [
+    {
+      "id": 423456781,
+      "c": 2,
+      "lnk": 0,
+      "o": 0,
+      "l": 0,
+      "b": 0,
+      "t": 0,
+      "ms": 50,
+      "n": "Kasturba Road",
+      "g": "w}uvW_dn~rCwQgrOoKgrOoK_sN",
+      "nx": [],
+      "pv": []
+    },
+    {
+      "id": 423456782,
+      "c": 1,
+      "lnk": 0,
+      "o": 1,
+      "l": 1,
+      "b": 1,
+      "t": 0,
+      "ms": 60,
+      "n": "Richmond Flyover",
+      "g": "_covW_re_sC_yF?gxG?",
+      "nx": [],
+      "pv": []
+    },
+    {
+      "id": 423456783,
+      "c": 3,
+      "lnk": 0,
+      "o": 0,
+      "l": -1,
+      "b": 0,
+      "t": 1,
+      "ms": 40,
+      "n": "Cubbon Park Underpass",
+      "g": "gbpvWgw~~rCgmE?gfF?",
+      "nx": [],
+      "pv": []
+    },
+    {
+      "id": 423456784,
+      "c": 4,
+      "lnk": 0,
+      "o": 0,
+      "l": 0,
+      "b": 0,
+      "t": 0,
+      "ms": 30,
+      "n": "Cubbon Park Loop",
+      "g": "gv_wWo|w~rC?wyE?_yF",
+      "nx": [],
+      "pv": []
+    },
+    {
+      "id": 423456785,
+      "c": 8,
+      "lnk": 0,
+      "o": 0,
+      "l": 0,
+      "b": 0,
+      "t": 0,
+      "ms": null,
+      "n": "Church Street",
+      "g": "oohwWo_t~rC?owH",
+      "nx": [],
+      "pv": []
+    },
+    {
+      "id": 423456786,
+      "c": 9,
+      "lnk": 0,
+      "o": 0,
+      "l": 0,
+      "b": 0,
+      "t": 0,
+      "ms": null,
+      "n": null,
+      "g": "oipwWo_t~rC?owH",
+      "nx": [],
+      "pv": []
+    },
+    {
+      "id": 423456787,
+      "c": 5,
+      "lnk": 0,
+      "o": -1,
+      "l": 0,
+      "b": 0,
+      "t": 0,
+      "ms": null,
+      "n": null,
+      "g": "ocxwW_~u~rC?_vJ",
+      "nx": [],
+      "pv": []
+    }
+  ],
+  "stops": [
+    { "k": "sig", "lat": 12.972, "lon": 77.603, "w": 423456781, "src": "osm" },
+    { "k": "sig", "lat": 12.9718, "lon": 77.5945, "w": 423456781, "src": "override" },
+    { "k": "sig", "lat": 12.9765, "lon": 77.591, "w": 423456784, "src": "osm" }
+  ]
+}
