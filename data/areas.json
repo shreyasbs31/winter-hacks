@@ -1,0 +1,30 @@
+{
+  "manipal": {
+    "name": "Manipal & Udupi",
+    "minLat": 13.32,
+    "maxLat": 13.358,
+    "minLon": 74.74,
+    "maxLon": 74.794
+  },
+  "nuh": {
+    "name": "Delhi-Mumbai Expressway (Nuh)",
+    "minLat": 28.038,
+    "maxLat": 28.095,
+    "minLon": 76.993,
+    "maxLon": 77.055
+  },
+  "yamuna": {
+    "name": "Yamuna Expressway (Mathura)",
+    "minLat": 27.515,
+    "maxLat": 27.58,
+    "minLon": 77.715,
+    "maxLon": 77.775
+  },
+  "muhir-home": {
+    "name": "Bengaluru Central (Muhir)",
+    "minLat": 12.965,
+    "maxLat": 12.995,
+    "minLon": 77.575,
+    "maxLon": 77.615
+  }
+}

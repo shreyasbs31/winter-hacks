@@ -1,0 +1,215 @@
+{
+  "locale": "en-IN",
+  "appName": "KOHRA",
+  "tagline": "In fog your eyes see 15 metres. KOHRA sees 2 kilometres.",
+  "welcome": {
+    "title": "Stay ahead of unseen stops",
+    "summary": "KOHRA turns your mounted phone into a safety lookout and beacon. When a vehicle ahead brakes hard, stops unexpectedly, or reports a crash, nearby drivers behind it on the same road hear an instant warning.",
+    "consentHeading": "How sharing works",
+    "consentBody": "By tapping Agree, you consent to share anonymous hazard and queue events (position, speed, heading, matched road, vehicle profile) with nearby KOHRA drivers while Drive Mode is active. No account, name, phone number, or trip history is collected.",
+    "disclaimerHeading": "Safety disclaimer",
+    "disclaimer": "KOHRA is an advisory aid. It cannot see every vehicle and its warnings may be late, missing or wrong. Always drive to the conditions, keep a safe distance and follow traffic law. Do not touch your phone while driving. KOHRA is not an emergency service; in an emergency call 112.",
+    "crashDetectionNote": "KOHRA coexists with iPhone Crash Detection and never cancels or duplicates system emergency calls.",
+    "agree": "Agree & Continue"
+  },
+  "onboarding": {
+    "title": "Language & Vehicle",
+    "subtitle": "Choose how KOHRA speaks to you and your vehicle stopping physics.",
+    "languageLabel": "Language",
+    "profileLabel": "Vehicle profile",
+    "continue": "Continue",
+    "languages": {
+      "en-IN": "English",
+      "hi-IN": "हिन्दी (Hindi)"
+    },
+    "profiles": {
+      "CAR": "Car / SUV",
+      "CARDesc": "1.5 s reaction, 5.0 m/s² braking",
+      "HEAVY": "Heavy (Truck / Bus)",
+      "HEAVYDesc": "2.0 s reaction, 3.5 m/s² braking, earlier alerts"
+    }
+  },
+  "start": {
+    "stayOpenNotice": "Keep KOHRA open with the screen on, not behind a navigation app. Alerts may pause background music.",
+    "permissionsNote": "Tapping Start asks for location, motion sensors, audio playback, and screen wake lock.",
+    "startButton": "Start Drive Mode",
+    "starting": "Starting...",
+    "profileChip": "Vehicle",
+    "visibilityChip": "Visibility",
+    "languageChip": "Language",
+    "settingsButton": "Settings",
+    "debugButton": "Debug",
+    "locationDeniedTitle": "Location access required",
+    "locationDeniedBody": "Drive Mode cannot start without location access. Open your browser site settings, allow Location for KOHRA, and tap Start again.",
+    "tabConflictTitle": "KOHRA is open in another tab",
+    "tabConflictBody": "Close the other driving tab so only one session connects at a time.",
+    "wakeLockTip": "Wake lock fallback active: set Auto-Lock to Never if your screen dims."
+  },
+  "resume": {
+    "title": "Resume your drive?",
+    "body": "Your previous Drive Mode session ended recently. Tap once to restore sensors, audio, and screen wake lock.",
+    "resumeButton": "Resume Drive Mode",
+    "startFresh": "Configure before starting"
+  },
+  "mount": {
+    "title": "Mount Check",
+    "body": "Place the phone in its dashboard mount and keep the vehicle still for 5 seconds.",
+    "secondsLeft": "seconds remaining",
+    "skip": "Skip mount check"
+  },
+  "drive": {
+    "speedUnit": "km/h",
+    "safeSpeedLabel": "Safe speed",
+    "fogModeOn": "Fog Mode ON",
+    "fogModeOff": "Clear weather",
+    "connected": "Live",
+    "reconnecting": "Reconnecting",
+    "disconnected": "Offline",
+    "testAreaBadge": "TEST AREA",
+    "simulatedBadge": "SIMULATED",
+    "motionOffBanner": "Motion access off — using GPS speed only.",
+    "mountSkippedBanner": "Mount check skipped — hard brake uses speed only.",
+    "reportCrash": "Report crash",
+    "confirmCrashPrompt": "Report a crash now? Nearby followers and responders will be alerted.",
+    "confirmCrashYes": "Confirm crash",
+    "confirmCrashNo": "Cancel",
+    "endDriveHold": "Hold 2s to end drive",
+    "endDriveHolding": "Keep holding...",
+    "inputLockedHint": "Touch locked above 10 km/h",
+    "visSource": {
+      "forecast": "Forecast",
+      "user": "Set by you",
+      "default": "Default"
+    }
+  },
+  "alert": {
+    "unit": "m",
+    "words": {
+      "STOPPED": "STOPPED",
+      "HARD_BRAKE": "BRAKING",
+      "SLOW": "SLOW",
+      "CRASH": "CRASH",
+      "TEAM": "TEAM",
+      "CLEAR": "CLEAR",
+      "OLD": "EARLIER"
+    }
+  },
+  "beacon": {
+    "title": "You are a beacon",
+    "subtitle": "Vehicles behind you are being warned automatically.",
+    "warnedLabel": "KOHRA vehicles warned",
+    "getOutBanner": "If it is safe, get out and stand away from the road, behind the barrier.",
+    "hazardLights": "Turn on your hazard lights."
+  },
+  "areYouOk": {
+    "title": "Are you OK?",
+    "imOk": "I'm OK",
+    "getHelp": "Get help",
+    "countdownPrefix": "Help options open in",
+    "secondsUnit": "s"
+  },
+  "sos": {
+    "title": "Emergency SOS",
+    "subtitle": "Choose an action below. Calls and SMS require your tap to send.",
+    "call112": "Call 112",
+    "gpsRequiredForAlert": "A GPS location is required for a crash alert. Emergency calling is available.",
+    "waitForGps": "Wait for GPS to share your location.",
+    "sendSms": "Send location to family",
+    "noContactsHint": "No emergency contacts saved. Add up to 3 in Settings or use Share location.",
+    "shareLocation": "Share location",
+    "shareTitle": "KOHRA Emergency Location",
+    "smsPrefix": "KOHRA: possible accident. My location:",
+    "timeLabel": "Time:",
+    "backToDrive": "Return to Drive Mode"
+  },
+  "status": {
+    "noNetwork": "No network",
+    "gpsWeak": "GPS weak",
+    "gpsLost": "No GPS",
+    "earlierInfo": "Earlier information",
+    "noMap": "No road map",
+    "paused": "Paused while hidden"
+  },
+  "settings": {
+    "title": "Settings",
+    "back": "Back",
+    "lockedNotice": "Settings can only be changed while stopped (below 10 km/h).",
+    "visibilityLabel": "Visibility",
+    "visibilityAuto": "Auto (Forecast)",
+    "contactsTitle": "Emergency contacts (phone-only, max 3)",
+    "contactPlaceholder": "Phone number (e.g. +919876543210)",
+    "addContact": "Add contact",
+    "removeContact": "Remove",
+    "developerTitle": "Developer tools",
+    "debugOverlayToggle": "Enable debug overlay",
+    "privacyTitle": "Privacy & Data",
+    "leavesPhoneTitle": "What leaves your phone",
+    "leavesPhoneItems": [
+      "Hazard and queue events (position, speed, heading, matched road, profile, server-corrected time) — deleted within 24 hours after the cluster ends.",
+      "Alert acknowledgements (hazard ref, timestamps, distance, speed, visibility, level) — kept 24 hours raw; aggregate latency metrics kept in CloudWatch.",
+      "Anonymous device identity ID (no name, email, or phone number)."
+    ],
+    "staysOnPhoneTitle": "What never leaves your phone",
+    "staysOnPhoneItems": [
+      "Continuous location track or trip history (never collected).",
+      "Emergency contacts (stored on this device only unless you send an SMS).",
+      "Recorded sensor traces and local alert history."
+    ],
+    "wipeButton": "Clear local data",
+    "wipeDone": "Local contacts, traces, cache, and preferences cleared.",
+    "aboutTitle": "About KOHRA",
+    "versionLabel": "App version",
+    "attribution": "Map road data © OpenStreetMap contributors, available under the Open Database Licence (ODbL). Weather forecasts provided by Open-Meteo (non-commercial).",
+    "disclaimerLabel": "Disclaimer"
+  },
+  "debug": {
+    "title": "Debug Overlay",
+    "close": "Close",
+    "stageLabel": "Stage",
+    "matchLabel": "Matched road",
+    "unmatched": "Unmatched",
+    "pathLabel": "Look-ahead path",
+    "testAreaLabel": "Test area",
+    "outboxLabel": "Outbox queued",
+    "hazardsLabel": "Held hazards",
+    "noHazards": "No held hazards",
+    "traceTitle": "Trace recorder",
+    "startTrace": "Record trace",
+    "stopTrace": "Stop trace",
+    "traceCount": "Recorded samples",
+    "replayTitle": "Route replay (SIMULATED)",
+    "replaySpeed": "Speed (km/h)",
+    "startReplay": "Start route replay",
+    "stopReplay": "Stop route replay",
+    "simControlsTitle": "Simulator event triggers",
+    "simulateStop": "Simulate stop",
+    "simulateResume": "Simulate resume",
+    "erudaButton": "Load eruda console"
+  },
+  "clips": {
+    "on": "KOHRA is on.",
+    "fog_on": "Fog mode on. Drive carefully.",
+    "fog_off": "Fog has cleared.",
+    "amber_brake": "Caution, a vehicle ahead braked suddenly.",
+    "amber_slow": "Slow traffic ahead.",
+    "amber_old": "Earlier report: vehicles may be stopped ahead.",
+    "red_stop_dist": "Caution! Vehicles stopped {d} metres ahead. Slow down.",
+    "red_stop_nodist": "Caution! Vehicles stopped ahead. Slow down.",
+    "red_crash_dist": "Caution! Crash {d} metres ahead. Go very slowly.",
+    "red_crash_nodist": "Caution! Crash ahead. Go very slowly.",
+    "red_responder": "Emergency team on the road ahead. Go very slowly.",
+    "clear": "Road ahead is clear.",
+    "speed_advice": "Safe speed in this fog is {v}. Slow down.",
+    "beacon": "You are stopped on the road. Vehicles behind have been warned. Turn on your hazard lights.",
+    "get_out": "If it is safe, get out and stand away from the road, behind the barrier.",
+    "crash_ok": "Are you OK? Help options open in 15 seconds.",
+    "sos_call": "For help, call 112.",
+    "sos_options": "For help, call 112 or send your location to family.",
+    "net_lost": "No network. Live warnings off, earlier information still on.",
+    "net_back": "KOHRA is back.",
+    "gps_lost": "No GPS. Warnings are paused.",
+    "gps_back": "GPS is back.",
+    "paused": "KOHRA was paused. No warnings played meanwhile.",
+    "nomap": "No road map here. Warnings are off."
+  }
+}

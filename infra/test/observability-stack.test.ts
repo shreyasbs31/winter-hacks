@@ -22,6 +22,7 @@ describe('Observability stack', () => {
       'ci',
       'hazard',
       'identity',
+      'incident',
       'messaging',
       'observability',
     ]);

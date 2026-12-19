@@ -1,0 +1,14 @@
+[
+  {
+    "k": "sig",
+    "lat": 13.35,
+    "lon": 74.7885,
+    "note": "Manipal Tiger Circle signal missing in OSM (EC-02)"
+  },
+  {
+    "k": "sig",
+    "lat": 12.9718,
+    "lon": 77.5945,
+    "note": "Bengaluru Kasturba Rd signal missing in OSM (EC-02)"
+  }
+]
