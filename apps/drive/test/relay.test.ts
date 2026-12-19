@@ -46,4 +46,11 @@ describe('Drive fast-path severity', () => {
       ]);
     },
   );
+
+  it('FR-CON-04 a team marker keeps a null heading so two-way relevance can use the road', () => {
+    const fastHazards = new Map([[hazard.id, { ...hazard, type: 'TEAM' as const, hdg: null }]]);
+    expect(mergeRelayPlaces({ ...relay, fastHazards })).toMatchObject([
+      { ref: hazard.id, lvl: 'RED_PLUS', kind: 'TEAM', hdg: null },
+    ]);
+  });
 });

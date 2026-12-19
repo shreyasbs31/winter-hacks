@@ -37,11 +37,11 @@ try {
       callback({
         timestamp: Date.now(),
         coords: {
-          latitude: 28.07265,
-          longitude: 77.03454,
+          latitude: 13.334,
+          longitude: 74.775,
           accuracy: 5,
           speed: window.kohraTestSpeed,
-          heading: 180,
+          heading: 262,
         },
       });
     };
@@ -98,7 +98,7 @@ try {
     window.kohraTestSpeed = 0;
   });
   await page.getByRole('button', { name: 'Record trace', exact: true }).click();
-  await page.getByRole('combobox', { name: 'Matched road' }).selectOption('1334567960001');
+  await page.getByRole('combobox', { name: 'Matched road' }).selectOption('803290869');
   await page.getByRole('spinbutton', { name: 'Speed (km/h)' }).fill('80');
   await page.getByRole('button', { name: 'Start route replay' }).click();
   await page.getByText('SIMULATED', { exact: true }).waitFor();

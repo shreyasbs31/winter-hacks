@@ -15,3 +15,6 @@ cdk.out/
 .env.*
 *.pem
 *.key
+
+# Voice audition renders (audio/src/audition.ts); the chosen voice's clips live in apps/drive/public/audio
+audio/out/

@@ -30,16 +30,21 @@ import {
 } from '@kohra/core/match';
 import {
   beepIntervalMs,
+  stepAlertSchedule,
+  stepFogHysteresis,
+  stepSafeSpeedAdvice,
+  warningDistanceM,
+  type AlertScheduleState,
+  type FogHysteresisState,
+} from '@kohra/core/relevance';
+import {
   evaluatePlaces,
   fastHazardExpiryMs,
   haversineDistanceM,
   isSameHazardType,
   mergeRelayPlaces,
   pickAlertClip,
-  selectDistanceBucket,
-  stepFogHysteresis,
   vsafeKmh,
-  type FogHysteresisState,
   type HeldCluster,
   type HeldFastHazard,
 } from './local-relay';
@@ -74,12 +79,8 @@ function generateUlid(nowMs: number): Hz {
   return Hz.parse(time + rand);
 }
 
-interface AlertTracker {
+interface AlertTracker extends AlertScheduleState {
   readonly ref: EventRef;
-  readonly lastBucket: 1000 | 500 | 300 | 200 | 100 | null;
-  readonly lastVoiceAtMs: number;
-  readonly lastDistM: number;
-  readonly spokenCount: number;
 }
 
 export class DriveEngine {
@@ -181,6 +182,7 @@ export class DriveEngine {
       fogMode: true,
       speedKmh: 0,
       safeSpeedKmh: vsafeKmh(config.vis.defaultM, 'CAR', null),
+      speedLimitKmh: null,
       inputLocked: false,
       hasLocation: false,
       gpsHealth: 'ok',
@@ -913,6 +915,7 @@ export class DriveEngine {
       hasLocation: true,
       speedKmh,
       safeSpeedKmh,
+      speedLimitKmh,
       inputLocked,
       speedAmberWarning,
       hasTileCoverage: matchSnap.hasTileCoverage,
@@ -939,28 +942,25 @@ export class DriveEngine {
   }
 
   private checkSafeSpeedAdvice(speedKmh: number, safeSpeedKmh: number, nowMs: number): void {
-    if (speedKmh > safeSpeedKmh + config.advice.overKmh) {
-      if (this.adviceOverSinceMs === null) {
-        this.adviceOverSinceMs = nowMs;
-      }
-      const heldLongEnough = nowMs - this.adviceOverSinceMs >= config.advice.holdS * 1000;
-      const repeatElapsed =
-        this.lastAdviceAtMs === null || nowMs - this.lastAdviceAtMs >= config.advice.repeatS * 1000;
-      if (
-        heldLongEnough &&
-        repeatElapsed &&
-        safeSpeedKmh >= config.advice.clipMinKmh &&
-        safeSpeedKmh <= config.advice.clipMaxKmh
-      ) {
-        this.lastAdviceAtMs = nowMs;
-        this.adapters.audio.play({
-          clipId: `speed_${safeSpeedKmh}`,
-          priority: 'advice',
-          tone: 'tick',
-        });
-      }
-    } else {
-      this.adviceOverSinceMs = null;
+    const stepped = stepSafeSpeedAdvice(
+      { overSinceMs: this.adviceOverSinceMs, lastAdviceAtMs: this.lastAdviceAtMs },
+      {
+        fogMode: this.snap.fogMode,
+        alertActive: this.snap.activeAlert !== null,
+        beaconActive: this.snap.beacon.active,
+        speedKmh,
+        safeSpeedKmh,
+        nowMs,
+      },
+    );
+    this.adviceOverSinceMs = stepped.next.overSinceMs;
+    this.lastAdviceAtMs = stepped.next.lastAdviceAtMs;
+    if (stepped.speak) {
+      this.adapters.audio.play({
+        clipId: `speed_${safeSpeedKmh}`,
+        priority: 'advice',
+        tone: 'tick',
+      });
     }
   }
 
@@ -1408,7 +1408,7 @@ export class DriveEngine {
             layer: p.road?.layer ?? null,
             cls: p.road?.cls ?? null,
             s: p.road?.s ?? null,
-            hdg: p.type === 'TEAM_ON' ? 0 : p.hdg,
+            hdg: p.type === 'TEAM_ON' ? null : p.hdg,
             eventTMs: p.t,
             receivedAtMs: msg.rxMs,
             updatedAtMs: p.t,
@@ -1485,6 +1485,7 @@ export class DriveEngine {
     const ownRole = this.detector.state().role;
     const ownHz = ownRole.kind === 'beacon' ? ownRole.hz : null;
 
+    const index = this.lastMatch.hasTileCoverage ? this.matcher.index() : null;
     const places = mergeRelayPlaces({
       clusters: this.heldClusters,
       fastHazards: this.heldFastHazards,
@@ -1492,12 +1493,14 @@ export class DriveEngine {
       isOnline: this.snap.isOnline && this.snap.connectionStatus === 'connected',
       offlineSinceMs: this.offlineSinceMs,
       nowMs,
+      path: this.lastMatch.path,
+      index,
     });
 
     const evaluated = evaluatePlaces({
       places,
       path: this.lastMatch.path,
-      index: this.lastMatch.hasTileCoverage ? this.matcher.index() : null,
+      index,
       effectiveCls: this.lastMatch.effectiveCls,
       speedMs,
       profile: this.snap.profile,
@@ -1516,20 +1519,10 @@ export class DriveEngine {
 
     const target = evaluated.best.place;
     const distM = Math.max(0, Math.round(evaluated.best.alongM));
-    const bucket = selectDistanceBucket(distM);
     const prev = this.alertedTargets.get(target.ref);
-    const minGapMs = config.alert.minVoiceGapS * 1000;
-    const tailJump = prev !== undefined && prev.lastDistM - distM >= config.alert.tailJumpM;
-    const bucketDropped =
-      prev !== undefined &&
-      bucket !== prev.lastBucket &&
-      bucket !== null &&
-      (prev.lastBucket === null || bucket < prev.lastBucket);
-
-    const shouldSpeak =
-      !prev ||
-      ((bucketDropped || (tailJump && bucket !== prev.lastBucket)) &&
-        nowMs - prev.lastVoiceAtMs >= minGapMs);
+    const scheduled = stepAlertSchedule(prev ?? null, distM, nowMs);
+    const bucket = scheduled.bucket;
+    const shouldSpeak = scheduled.speak;
 
     const beepMs = beepIntervalMs(target.lvl, distM);
     this.adapters.audio.setBeepInterval(beepMs);
@@ -1574,15 +1567,12 @@ export class DriveEngine {
 
       this.alertedTargets.set(target.ref, {
         ref: target.ref,
-        lastBucket: bucket,
-        lastVoiceAtMs: nowMs,
-        lastDistM: distM,
-        spokenCount: (prev?.spokenCount ?? 0) + 1,
+        ...scheduled.next,
       });
     } else if (prev) {
       this.alertedTargets.set(target.ref, {
         ...prev,
-        lastDistM: distM,
+        ...scheduled.next,
       });
     }
 
@@ -1652,11 +1642,7 @@ export class DriveEngine {
         ? this.matcher.index().projectOnPath(this.lastMatch.path, c.tail)
         : null;
       const alertInfo = this.alertedTargets.get(c.id);
-      const leadS = config.rel.leadS[this.snap.profile][c.lvl];
-      const warnDistM = Math.min(
-        config.rel.maxDistM,
-        Math.max(config.rel.minDistM[c.lvl], this.lastSpeedMs * leadS),
-      );
+      const warnDistM = warningDistanceM(this.lastSpeedMs, this.snap.profile, c.lvl);
       out.push({
         ref: c.id,
         home: entry.home,

@@ -127,12 +127,26 @@ describe('RoadIndex, polyline decoding, and geohash coverage', () => {
     expect(snap?.match.sM).toBeCloseTo(150, 0);
     expect(snap?.match.lateralM).toBeLessThan(0.5);
     expect(snap?.match.segmentHeadingDeg).toBeCloseTo(0, 1);
+    expect(index.oneWayOf(101)).toBe(0);
+    expect(index.oneWayOf(999)).toBeNull();
 
     const matcherRev = createGreedyMatcher({ tiles: [makeTile('tsyz8', [way])] });
     const rev = matcherRev.matchFix(makeFix(q.lat, q.lon, { headingDeg: 180, speedMs: 10 }));
     expect(rev.match?.dir).toBe(-1);
     expect(rev.match?.sM).toBeCloseTo(350, 0);
     expect(rev.match?.segmentHeadingDeg).toBeCloseTo(180, 1);
+  });
+
+  it('FR-RLY-08 projectOnPath reports negative along-path distance behind the follower', () => {
+    const way = makeWay(101, [ORIGIN, offsetLatLon(ORIGIN, 500, 0)], { o: 1 });
+    const index = createRoadIndex([makeTile('tsyz8', [way])]);
+    const snap = index.snapPoint(offsetLatLon(ORIGIN, 150, 0), 25)[0];
+    expect(snap).toBeDefined();
+    if (!snap) return;
+    const path = buildLookAheadPath(index, snap.match);
+    const behind = index.projectOnPath(path, offsetLatLon(ORIGIN, 40, 0));
+    expect(behind?.alongM).toBeLessThan(-50);
+    expect(behind?.lateralM).toBeLessThan(1);
   });
 
   it('FR-CTX-02 deduplicates shared cross-tile ways while preserving nx/pv links and tile coverage', () => {

@@ -114,6 +114,8 @@ export interface RoadIndex {
   hasTile(gh5: Gh5): boolean;
   snapPoint(pos: LatLon, maxRadiusM?: number): readonly WaySnapCandidate[];
   projectOnPath(path: LookAheadPath, pos: LatLon): PathProjection | null;
+  /** Tile `o` for a loaded way: 0 two-way, ±1 one-way. Null when the way is not loaded. */
+  oneWayOf(way: number): -1 | 0 | 1 | null;
 }
 
 /** Stateful map matcher owning the held segment, hysteresis counters, and cached look-ahead path. */

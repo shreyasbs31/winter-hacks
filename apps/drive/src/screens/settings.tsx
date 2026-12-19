@@ -1,9 +1,71 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { VisibilitySetting } from '../engine';
 import { SUPPORTED_LOCALES, isLocaleCode } from '../i18n';
+import {
+  CarIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  LockIcon,
+  PhoneIcon,
+  TruckIcon,
+} from './icons';
 import type { ScreenProps } from './onboarding';
 
 const visibilityChoices: readonly VisibilitySetting[] = ['auto', 500, 200, 100, 50, 25];
+
+function Segment({
+  label,
+  children,
+  columns,
+}: {
+  readonly label: string;
+  readonly children: ReactNode;
+  readonly columns?: number;
+}) {
+  return (
+    <div
+      className="segmented"
+      role="group"
+      aria-label={label}
+      style={columns ? { gridTemplateColumns: `repeat(${columns}, 1fr)` } : undefined}
+    >
+      {children}
+    </div>
+  );
+}
+
+function SegmentButton({
+  selected,
+  onSelect,
+  children,
+}: {
+  readonly selected: boolean;
+  readonly onSelect: () => void;
+  readonly children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      className={`segment${selected ? ' selected' : ''}`}
+      aria-pressed={selected}
+      onClick={onSelect}
+    >
+      {children}
+    </button>
+  );
+}
+
+function Disclosure({ title, children }: { readonly title: string; readonly children: ReactNode }) {
+  return (
+    <details className="disclosure">
+      <summary>
+        <span>{title}</span>
+        <ChevronRightIcon size={18} className="icon disclosure-chevron" />
+      </summary>
+      <div className="disclosure-body">{children}</div>
+    </details>
+  );
+}
 
 export function Settings({ engine, state, text }: ScreenProps) {
   const [phone, setPhone] = useState('');
@@ -12,143 +74,183 @@ export function Settings({ engine, state, text }: ScreenProps) {
   const copy = text.settings;
   const validPhone = /^\+?[0-9][0-9 ()-]{5,19}$/.test(phone.trim());
   return (
-    <section className="panel">
-      <h1>{copy.title}</h1>
-      {state.inputLocked && <p>{copy.lockedNotice}</p>}
-      <fieldset disabled={state.inputLocked || wiping}>
-        <label>
-          {text.onboarding.languageLabel}
-          <select
-            value={state.locale}
-            onChange={(event) => {
-              if (isLocaleCode(event.target.value)) void engine.setLocale(event.target.value);
-            }}
-          >
+    <section className="screen settings">
+      <header className="nav-bar">
+        <button className="nav-back" onClick={() => engine.closeSettings()}>
+          <ChevronLeftIcon />
+          <span>{copy.back}</span>
+        </button>
+        <h1>{copy.title}</h1>
+      </header>
+      <div className="screen-scroll">
+        {state.inputLocked && (
+          <p className="callout">
+            <LockIcon size={18} />
+            <span>{copy.lockedNotice}</span>
+          </p>
+        )}
+        <fieldset disabled={state.inputLocked || wiping}>
+          <p className="group-label">{text.onboarding.languageLabel}</p>
+          <Segment label={text.onboarding.languageLabel}>
             {SUPPORTED_LOCALES.map((locale) => (
-              <option key={locale} value={locale}>
+              <SegmentButton
+                key={locale}
+                selected={state.locale === locale}
+                onSelect={() => {
+                  if (isLocaleCode(locale)) void engine.setLocale(locale);
+                }}
+              >
                 {text.onboarding.languages[locale]}
-              </option>
+              </SegmentButton>
             ))}
-          </select>
-        </label>
-        <label>
-          {text.onboarding.profileLabel}
-          <select
-            value={state.profile}
-            onChange={(event) =>
-              void engine.setProfile(event.target.value === 'HEAVY' ? 'HEAVY' : 'CAR')
-            }
-          >
-            <option value="CAR">{text.onboarding.profiles.CAR}</option>
-            <option value="HEAVY">{text.onboarding.profiles.HEAVY}</option>
-          </select>
-        </label>
-        <label>
-          {copy.visibilityLabel}
-          <select
-            value={state.visibilitySetting}
-            onChange={(event) => {
-              const selection = visibilityChoices.find(
-                (choice) => String(choice) === event.target.value,
-              );
-              if (selection !== undefined) void engine.setVisibilitySetting(selection);
-            }}
-          >
+          </Segment>
+
+          <p className="group-label">{text.onboarding.profileLabel}</p>
+          <Segment label={text.onboarding.profileLabel}>
+            <SegmentButton
+              selected={state.profile === 'CAR'}
+              onSelect={() => void engine.setProfile('CAR')}
+            >
+              <CarIcon size={20} />
+              {text.onboarding.profiles.CAR}
+            </SegmentButton>
+            <SegmentButton
+              selected={state.profile === 'HEAVY'}
+              onSelect={() => void engine.setProfile('HEAVY')}
+            >
+              <TruckIcon size={20} />
+              {text.onboarding.profiles.HEAVY}
+            </SegmentButton>
+          </Segment>
+
+          <p className="group-label">{copy.visibilityLabel}</p>
+          <Segment label={copy.visibilityLabel} columns={3}>
             {visibilityChoices.map((choice) => (
-              <option key={choice} value={choice}>
+              <SegmentButton
+                key={choice}
+                selected={state.visibilitySetting === choice}
+                onSelect={() => void engine.setVisibilitySetting(choice)}
+              >
                 {choice === 'auto' ? copy.visibilityAuto : `${choice} ${text.alert.unit}`}
-              </option>
+              </SegmentButton>
             ))}
-          </select>
-        </label>
-        <h2>{copy.contactsTitle}</h2>
-        {state.contacts.length > 0 && (
-          <ul className="contacts">
+          </Segment>
+
+          <p className="group-label">{copy.contactsTitle}</p>
+          <div className="group">
             {state.contacts.map((contact, index) => (
-              <li key={`${contact}-${index}`}>
-                {contact}{' '}
+              <div className="row static" key={`${contact}-${index}`}>
+                <span className="row-glyph" aria-hidden="true">
+                  <PhoneIcon size={18} />
+                </span>
+                <span className="row-text">{contact}</span>
                 <button
                   type="button"
+                  className="row-action"
                   onClick={() =>
                     void engine.setContacts(state.contacts.filter((_, at) => at !== index))
                   }
                 >
                   {copy.removeContact}
                 </button>
-              </li>
+              </div>
             ))}
-          </ul>
-        )}
-        <form
-          className="actions"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (validPhone && state.contacts.length < 3 && !state.contacts.includes(phone.trim())) {
-              void engine.setContacts([...state.contacts, phone.trim()]);
-              setPhone('');
-            }
-          }}
-        >
-          <input
-            type="tel"
-            aria-label={copy.contactPlaceholder}
-            placeholder={copy.contactPlaceholder}
-            value={phone}
-            disabled={state.contacts.length >= 3}
-            onChange={(event) => setPhone(event.target.value)}
-          />
-          <button type="submit" disabled={!validPhone || state.contacts.length >= 3}>
-            {copy.addContact}
-          </button>
-        </form>
-        <h2>{copy.privacyTitle}</h2>
-        <h3>{copy.leavesPhoneTitle}</h3>
-        <ul>
-          {copy.leavesPhoneItems.map((item) => (
-            <li key={item}>{item}</li>
-          ))}
-        </ul>
-        <h3>{copy.staysOnPhoneTitle}</h3>
-        <ul>
-          {copy.staysOnPhoneItems.map((item) => (
-            <li key={item}>{item}</li>
-          ))}
-        </ul>
-        <button
-          onClick={() => {
-            setWiping(true);
-            setWipeError(false);
-            void engine
-              .wipeLocalData()
-              .catch(() => setWipeError(true))
-              .finally(() => setWiping(false));
-          }}
-        >
-          {copy.wipeButton}
-        </button>
-        {state.wipeNotice && <p role="status">{copy.wipeDone}</p>}
-        {wipeError && (
-          <p role="alert">
-            {state.locale === 'hi-IN' ? 'स्थानीय डेटा साफ़ नहीं हुआ।' : 'Could not clear local data.'}
-          </p>
-        )}
-        <h2>{copy.aboutTitle}</h2>
-        <p>
-          {copy.versionLabel} {state.appVersion}
-        </p>
-        <p>{copy.attribution}</p>
-        <p>{text.welcome.disclaimer}</p>
-        <h2>{copy.developerTitle}</h2>
-        <label className="checkbox">
-          <input
-            type="checkbox"
-            checked={state.debugEnabled}
-            onChange={(event) => void engine.setDebugEnabled(event.target.checked)}
-          />
-          {copy.debugOverlayToggle}
-        </label>
-        <button onClick={() => engine.closeSettings()}>{copy.back}</button>
-      </fieldset>
+            {state.contacts.length < 3 && (
+              <form
+                className="row contact-form"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  if (validPhone && !state.contacts.includes(phone.trim())) {
+                    void engine.setContacts([...state.contacts, phone.trim()]);
+                    setPhone('');
+                  }
+                }}
+              >
+                <input
+                  type="tel"
+                  inputMode="tel"
+                  autoComplete="tel"
+                  aria-label={copy.contactPlaceholder}
+                  placeholder={copy.contactPlaceholder}
+                  value={phone}
+                  onChange={(event) => setPhone(event.target.value)}
+                />
+                <button className="row-action accent" type="submit" disabled={!validPhone}>
+                  {copy.addContact}
+                </button>
+              </form>
+            )}
+          </div>
+
+          <div className="group disclosures">
+            <Disclosure title={copy.privacyTitle}>
+              <h3>{copy.leavesPhoneTitle}</h3>
+              <ul>
+                {copy.leavesPhoneItems.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+              </ul>
+              <h3>{copy.staysOnPhoneTitle}</h3>
+              <ul>
+                {copy.staysOnPhoneItems.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+              </ul>
+            </Disclosure>
+            <Disclosure title={copy.aboutTitle}>
+              <p>
+                {copy.versionLabel} {state.appVersion}
+              </p>
+              <p>{copy.attribution}</p>
+              <p>{text.welcome.disclaimer}</p>
+            </Disclosure>
+          </div>
+
+          {state.debugEnabled && (
+            <>
+              <p className="group-label">{copy.developerTitle}</p>
+              <div className="group">
+                <label className="row toggle-row">
+                  <span className="row-text">{copy.debugOverlayToggle}</span>
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    checked={state.debugEnabled}
+                    onChange={(event) => void engine.setDebugEnabled(event.target.checked)}
+                  />
+                </label>
+              </div>
+            </>
+          )}
+
+          <div className="group">
+            <button
+              type="button"
+              className="row destructive"
+              onClick={() => {
+                setWiping(true);
+                setWipeError(false);
+                void engine
+                  .wipeLocalData()
+                  .catch(() => setWipeError(true))
+                  .finally(() => setWiping(false));
+              }}
+            >
+              {copy.wipeButton}
+            </button>
+          </div>
+          {state.wipeNotice && (
+            <p className="footnote" role="status">
+              {copy.wipeDone}
+            </p>
+          )}
+          {wipeError && (
+            <p className="footnote" role="alert">
+              {state.locale === 'hi-IN' ? 'स्थानीय डेटा साफ़ नहीं हुआ।' : 'Could not clear local data.'}
+            </p>
+          )}
+        </fieldset>
+      </div>
     </section>
   );
 }

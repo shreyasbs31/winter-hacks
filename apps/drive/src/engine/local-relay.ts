@@ -17,16 +17,17 @@ import {
 } from '@kohra/core/contracts';
 import type { LookAheadPath, RoadIndex } from '@kohra/core/match';
 import { brakingOf, safeSpeedKmh } from '@kohra/core/physics';
+import {
+  evaluateRelevance,
+  isDismissedBehind,
+  isPlaceExpired,
+  pickAlertCandidate,
+  shouldMergeIntoPlace,
+  type MergePoint,
+} from '@kohra/core/relevance';
 import { levelOf } from '@kohra/core/severity';
 import type { ClipId } from '../i18n';
 import type { DebugHazardRow } from './state';
-
-const LOW_SPEED_CLASSES: ReadonlySet<RoadClass> = new Set([
-  'residential',
-  'service',
-  'living_street',
-  'track',
-]);
 
 const LEVEL_RANK: Readonly<Record<AlertLevel, number>> = {
   AMBER: 1,
@@ -34,39 +35,20 @@ const LEVEL_RANK: Readonly<Record<AlertLevel, number>> = {
   RED_PLUS: 3,
 };
 
+export {
+  beepIntervalMs,
+  selectDistanceBucket,
+  stepFogHysteresis,
+  type DistanceBucket,
+  type FogHysteresisState,
+} from '@kohra/core/relevance';
+
 export function vsafeKmh(
   visibilityM: number,
   profile: VehicleProfile,
   speedLimitKmh: number | null,
 ): number {
   return safeSpeedKmh(Math.max(0, visibilityM), brakingOf(profile), speedLimitKmh);
-}
-
-export interface FogHysteresisState {
-  readonly fogMode: boolean;
-  readonly clearSinceMs: number | null;
-}
-
-export function stepFogHysteresis(
-  state: FogHysteresisState,
-  visibilityM: number,
-  nowMs: number,
-): FogHysteresisState {
-  if (visibilityM <= config.fog.onM) {
-    return { fogMode: true, clearSinceMs: null };
-  }
-  if (!state.fogMode) {
-    return { fogMode: false, clearSinceMs: null };
-  }
-  if (visibilityM > config.fog.offM) {
-    const clearSince = state.clearSinceMs ?? nowMs;
-    const holdMs = config.fog.offHoldMin * 60_000;
-    if (nowMs - clearSince >= holdMs) {
-      return { fogMode: false, clearSinceMs: null };
-    }
-    return { fogMode: true, clearSinceMs: clearSince };
-  }
-  return { fogMode: true, clearSinceMs: null };
 }
 
 export interface HeldFastHazard {
@@ -82,7 +64,7 @@ export interface HeldFastHazard {
   readonly layer: number | null;
   readonly cls: RoadClass | null;
   readonly s: number | null;
-  readonly hdg: number;
+  readonly hdg: number | null;
   readonly eventTMs: number;
   readonly receivedAtMs: number;
   readonly updatedAtMs: number;
@@ -153,9 +135,44 @@ export function haversineDistanceM(lat1: number, lon1: number, lat2: number, lon
   return 2 * r * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
-function angularDiffDeg(a: number, b: number): number {
-  const d = Math.abs(((a - b) % 360) + 360) % 360;
-  return d > 180 ? 360 - d : d;
+function clusterPoints(cluster: HeldCluster['cluster']): MergePoint[] {
+  return [
+    {
+      lat: cluster.head.lat,
+      lon: cluster.head.lon,
+      way: cluster.head.way,
+      dir: cluster.head.dir,
+      layer: cluster.head.layer,
+    },
+    {
+      lat: cluster.tail.lat,
+      lon: cluster.tail.lon,
+      way: cluster.tail.way,
+      dir: cluster.tail.dir,
+      layer: cluster.tail.layer,
+    },
+  ];
+}
+
+function placePoint(place: RelayPlace): MergePoint {
+  return {
+    lat: place.lat,
+    lon: place.lon,
+    way: place.way,
+    dir: place.dir,
+    layer: place.layer,
+  };
+}
+
+function clusterPointsForPlace(
+  clusters: ReadonlyMap<ClusterId, HeldCluster>,
+  place: RelayPlace,
+): MergePoint[] {
+  if (place.source !== 'state') return [placePoint(place)];
+  for (const [, entry] of clusters) {
+    if (entry.cluster.id === place.ref) return clusterPoints(entry.cluster);
+  }
+  return [placePoint(place)];
 }
 
 export function mergeRelayPlaces(opts: {
@@ -165,6 +182,8 @@ export function mergeRelayPlaces(opts: {
   readonly isOnline: boolean;
   readonly offlineSinceMs: number | null;
   readonly nowMs: number;
+  readonly path?: LookAheadPath | null;
+  readonly index?: RoadIndex | null;
 }): RelayPlace[] {
   const places: RelayPlace[] = [];
 
@@ -186,7 +205,7 @@ export function mergeRelayPlaces(opts: {
         kind = 'OLD';
         isOldOffline = true;
       }
-    } else if (opts.nowMs > c.expires) {
+    } else if (isPlaceExpired(opts.nowMs, c.expires)) {
       continue;
     }
 
@@ -228,23 +247,27 @@ export function mergeRelayPlaces(opts: {
         kind = 'OLD';
         isOldOffline = true;
       }
-    } else if (opts.nowMs > fh.expiresAtMs) {
+    } else if (isPlaceExpired(opts.nowMs, fh.expiresAtMs)) {
       continue;
     }
 
-    const mergedIndex = places.findIndex((p) => {
-      if (p.hzs.includes(hz)) return true;
-      if (
-        p.way !== null &&
-        fh.way !== null &&
-        p.way === fh.way &&
-        p.dir === fh.dir &&
-        p.layer === fh.layer
-      ) {
-        return haversineDistanceM(p.lat, p.lon, fh.lat, fh.lon) <= config.rel.placeMergeM;
-      }
-      return false;
-    });
+    const hazardPoint: MergePoint = {
+      lat: fh.lat,
+      lon: fh.lon,
+      way: fh.way,
+      dir: fh.dir,
+      layer: fh.layer,
+    };
+    const mergedIndex = places.findIndex((p) =>
+      shouldMergeIntoPlace({
+        clusterHzs: p.hzs,
+        hazardId: hz,
+        clusterPoints: clusterPointsForPlace(opts.clusters, p),
+        hazard: hazardPoint,
+        path: opts.path ?? null,
+        index: opts.index ?? null,
+      }),
+    );
 
     if (mergedIndex >= 0) {
       const existing = places[mergedIndex];
@@ -283,7 +306,7 @@ export interface EvaluatedPlace {
   readonly place: RelayPlace;
   readonly relevant: boolean;
   readonly reason: string;
-  readonly alongM: number | null;
+  readonly alongM: number;
   readonly warnDistM: number;
 }
 
@@ -300,88 +323,33 @@ export function evaluatePlaces(opts: {
   readonly rows: readonly DebugHazardRow[];
   readonly behindDismissedRefs: readonly EventRef[];
 } {
-  const speedKmh = opts.speedMs * 3.6;
   const rows: DebugHazardRow[] = [];
   const behindDismissedRefs: EventRef[] = [];
-  let best: EvaluatedPlace | null = null;
+  const relevantPlaces: EvaluatedPlace[] = [];
 
   for (const place of opts.places) {
-    const leadS = config.rel.leadS[opts.profile][place.lvl];
-    const minDist = config.rel.minDistM[place.lvl];
-    const warnDistM = Math.min(config.rel.maxDistM, Math.max(minDist, opts.speedMs * leadS));
-
-    if (!opts.path || !opts.index) {
-      rows.push({
-        id: place.ref,
-        source: place.source,
+    const oneway = opts.index && place.way !== null ? opts.index.oneWayOf(place.way) : null;
+    const decision = evaluateRelevance({
+      target: {
+        lat: place.lat,
+        lon: place.lon,
+        way: place.way,
+        dir: place.dir,
+        layer: place.layer,
+        cls: place.cls,
+        hdg: place.hdg,
         lvl: place.lvl,
-        kind: place.kind,
-        relevant: false,
-        reason: 'no_path',
-        distM: null,
-        expiresAtMs: place.expiresAtMs,
-      });
-      continue;
-    }
+        oneway,
+      },
+      path: opts.path,
+      index: opts.index,
+      speedMs: opts.speedMs,
+      profile: opts.profile,
+      inTestArea: opts.inTestArea,
+    });
 
-    const proj = opts.index.projectOnPath(opts.path, { lat: place.lat, lon: place.lon });
-    if (!proj) {
-      rows.push({
-        id: place.ref,
-        source: place.source,
-        lvl: place.lvl,
-        kind: place.kind,
-        relevant: false,
-        reason: 'off_path',
-        distM: null,
-        expiresAtMs: place.expiresAtMs,
-      });
-      continue;
-    }
-
-    if (proj.alongM < -config.alert.dismissBehindM) {
+    if (decision.alongM !== null && isDismissedBehind(decision.alongM)) {
       behindDismissedRefs.push(place.ref);
-    }
-
-    let reason = 'ok';
-    let relevant = true;
-
-    if (proj.lateralM > config.rel.lateralM) {
-      relevant = false;
-      reason = `lateral>${config.rel.lateralM}m`;
-    } else if (place.layer !== null && proj.layer !== place.layer) {
-      relevant = false;
-      reason = 'layer_mismatch';
-    } else if (place.way !== null && place.dir !== null) {
-      if (place.way !== proj.way || place.dir !== proj.dir) {
-        relevant = false;
-        reason = 'wrong_way_or_dir';
-      }
-    } else if (place.hdg !== null) {
-      if (angularDiffDeg(place.hdg, proj.pathHeadingDeg) >= config.rel.headingUnknownRoadDeg) {
-        relevant = false;
-        reason = 'heading_mismatch';
-      }
-    }
-
-    if (relevant && proj.alongM <= 0) {
-      relevant = false;
-      reason = 'behind';
-    } else if (relevant && speedKmh < config.rel.minFollowerKmh) {
-      relevant = false;
-      reason = `speed<${config.rel.minFollowerKmh}`;
-    } else if (
-      relevant &&
-      !opts.inTestArea &&
-      place.cls !== null &&
-      LOW_SPEED_CLASSES.has(place.cls) &&
-      place.lvl !== 'RED_PLUS'
-    ) {
-      relevant = false;
-      reason = 'low_speed_road';
-    } else if (relevant && proj.alongM > warnDistM) {
-      relevant = false;
-      reason = `out_of_window(${Math.round(proj.alongM)}>${Math.round(warnDistM)})`;
     }
 
     rows.push({
@@ -389,43 +357,27 @@ export function evaluatePlaces(opts: {
       source: place.source,
       lvl: place.lvl,
       kind: place.kind,
-      relevant,
-      reason,
-      distM: Math.round(proj.alongM),
+      relevant: decision.relevant,
+      reason: decision.reason,
+      distM: decision.alongM === null ? null : Math.round(decision.alongM),
       expiresAtMs: place.expiresAtMs,
     });
 
-    if (relevant) {
-      if (
-        !best ||
-        LEVEL_RANK[place.lvl] > LEVEL_RANK[best.place.lvl] ||
-        (LEVEL_RANK[place.lvl] === LEVEL_RANK[best.place.lvl] &&
-          best.alongM !== null &&
-          proj.alongM < best.alongM)
-      ) {
-        best = { place, relevant: true, reason: 'ok', alongM: proj.alongM, warnDistM };
-      }
+    if (decision.relevant && decision.alongM !== null) {
+      relevantPlaces.push({
+        place,
+        relevant: true,
+        reason: 'ok',
+        alongM: decision.alongM,
+        warnDistM: decision.warnDistM,
+      });
     }
   }
 
-  return { best, rows, behindDismissedRefs };
-}
-
-export function selectDistanceBucket(distM: number): 1000 | 500 | 300 | 200 | 100 | null {
-  for (const b of config.alert.bucketsM) {
-    if (distM >= b) return b;
-  }
-  return null;
-}
-
-export function beepIntervalMs(lvl: AlertLevel, distM: number): number | null {
-  if (lvl === 'AMBER' && distM > config.alert.amberBeepFromM) return null;
-  if (distM <= 100) return config.alert.beepMsAt100;
-  if (distM >= 500) return config.alert.beepMsAt500;
-  return Math.round(
-    config.alert.beepMsAt100 +
-      ((distM - 100) / 400) * (config.alert.beepMsAt500 - config.alert.beepMsAt100),
+  const ranked = pickAlertCandidate(
+    relevantPlaces.map((item) => ({ ...item, lvl: item.place.lvl })),
   );
+  return { best: ranked, rows, behindDismissedRefs };
 }
 
 export function pickAlertClip(
