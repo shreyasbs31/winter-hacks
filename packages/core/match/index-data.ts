@@ -16,6 +16,7 @@ import {
   metersToLatDeg,
   metersToLonDeg,
   projectPointOnSegment,
+  projectPointOnSegmentBehind,
   reverseHeadingDeg,
 } from './geo';
 import { decodePolyline6 } from './polyline';
@@ -265,6 +266,9 @@ export function createRoadIndexImpl(tiles: readonly RoadTile[]): {
     projectOnPath(path: LookAheadPath, pos: LatLon): PathProjection | null {
       return projectPointOnLookAheadPath(path, pos);
     },
+    oneWayOf(way: number): -1 | 0 | 1 | null {
+      return waysById.get(way)?.o ?? null;
+    },
   };
 
   INDEX_INTERNALS.set(roadIndex, data);
@@ -370,7 +374,8 @@ function projectPointOnLookAheadPath(path: LookAheadPath, pos: LatLon): PathProj
     const edgeHeading = edgeLen > 1e-6 ? bearingDeg(a, b) : lastValidHeading;
     if (edgeLen > 1e-6) lastValidHeading = edgeHeading;
 
-    const proj = projectPointOnSegment(pos, a, b);
+    const proj =
+      i === 0 ? projectPointOnSegmentBehind(pos, a, b) : projectPointOnSegment(pos, a, b);
     if (proj.distM < bestDistM) {
       bestDistM = proj.distM;
       bestAlongM = a.alongM + proj.t * (b.alongM - a.alongM);

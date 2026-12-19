@@ -42,8 +42,8 @@ export default defineConfig({
       manifest: {
         name: 'KOHRA',
         short_name: 'KOHRA',
-        theme_color: '#111111',
-        background_color: '#111111',
+        theme_color: '#0b0e1f',
+        background_color: '#0b0e1f',
         display: 'standalone',
         icons: [
           { src: '/icon-192.png', sizes: '192x192', type: 'image/png' },
@@ -51,6 +51,9 @@ export default defineConfig({
         ],
       },
       includeAssets: ['icon-192.png', 'icon-512.png', 'wake.mp4'],
+      workbox: {
+        globPatterns: ['**/*.{js,css,html,png,mp4,mp3,wav,json}'],
+      },
     }),
   ],
   server: {

@@ -68,6 +68,35 @@ export function projectPointOnSegment(p: LatLon, a: LatLon, b: LatLon): SegmentP
   return { t, pos, distM: distanceM(p, pos) };
 }
 
+/** Same projection as `projectPointOnSegment`, with `t` allowed behind `a` (`t` < 0). */
+export function projectPointOnSegmentBehind(p: LatLon, a: LatLon, b: LatLon): SegmentProjection {
+  const midLat = 0.5 * (a.lat + b.lat);
+  const midLon = 0.5 * (a.lon + b.lon);
+  const cosLat = Math.max(MIN_COS_LAT, Math.cos(midLat * DEG_TO_RAD));
+
+  const ax = (a.lon - midLon) * DEG_TO_RAD * EARTH_RADIUS_M * cosLat;
+  const ay = (a.lat - midLat) * DEG_TO_RAD * EARTH_RADIUS_M;
+  const bx = (b.lon - midLon) * DEG_TO_RAD * EARTH_RADIUS_M * cosLat;
+  const by = (b.lat - midLat) * DEG_TO_RAD * EARTH_RADIUS_M;
+  const px = (p.lon - midLon) * DEG_TO_RAD * EARTH_RADIUS_M * cosLat;
+  const py = (p.lat - midLat) * DEG_TO_RAD * EARTH_RADIUS_M;
+
+  const vx = bx - ax;
+  const vy = by - ay;
+  const lenSq = vx * vx + vy * vy;
+  if (lenSq <= 1e-12) {
+    return { t: 0, pos: a, distM: distanceM(p, a) };
+  }
+
+  const rawT = ((px - ax) * vx + (py - ay) * vy) / lenSq;
+  const t = Math.min(1, rawT);
+  const pos: LatLon = {
+    lat: a.lat + t * (b.lat - a.lat),
+    lon: a.lon + t * (b.lon - a.lon),
+  };
+  return { t, pos, distM: distanceM(p, pos) };
+}
+
 export function metersToLatDeg(meters: number): number {
   return (meters / EARTH_RADIUS_M) * RAD_TO_DEG;
 }

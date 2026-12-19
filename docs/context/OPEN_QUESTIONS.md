@@ -7,8 +7,8 @@ Status at a glance (updated 18 Dec, after the doc update of 03:48):
 | Status | Questions |
 | --- | --- |
 | Decided (docs updated) | Q1, Q2, Q3, Q4, Q6, Q7, Q8, Q9, Q13, Q17, Q18, Q26, Q27, Q33 |
-| Decided (docs not yet updated) | Q44 (Shreyas, 18 Dec message 3: stage segment in topics and rule names) |
-| Provisional (agent's choice, awaiting confirmation) | Q5, Q10, Q11, Q12, Q14, Q15, Q16, Q19 to Q25, Q28 to Q32, Q34 to Q39, Q43, Q45, Q46, Q47, Q48, Q49, Q50, Q51, Q52 |
+| Decided (docs not yet updated) | Q44 (Shreyas, 18 Dec message 3: stage segment in topics and rule names), Q15 (Shreyas, 19 Dec: hide safe speed above 80 km/h on screen, show the mapped road limit; FR-SPD-03 text to follow), Q53 (Shreyas, 19 Dec: voice Kiara generative, natural pace, 4-second line limit relaxed) |
+| Provisional (agent's choice, awaiting confirmation) | Q5, Q10, Q11, Q12, Q14, Q16, Q19 to Q25, Q28 to Q32, Q34 to Q39, Q43, Q45, Q46, Q47, Q48, Q49, Q50, Q51, Q52 |
 | Open, needs Shreyas | none |
 | Doc lags to fix in the docs (agent follows the newer section) | Q40, Q41, Q42 |
 
@@ -41,7 +41,7 @@ Status at a glance (updated 18 Dec, after the doc update of 03:48):
 | Q11 | A tail-jump re-announcement waits at least `max(alert.tailJumpMinGapS 2 s, alert.minVoiceGapS 5 s)` after the previous line and plays only if its bucket differs from the last spoken one (FR-ALR-03 wins); "between updates" = between successive tail positions the phone receives (TileState or fast path) | S-14 |
 | Q12 | Below 100 m the line has no distance: `red_stop_nodist` / `red_crash_nodist` (PRD 7.3); above 500 m the proximity beep runs at 1 per second | S-14 |
 | Q14 | Follow the docs literally: the 1,000 m default turns Fog Mode on | S-14 |
-| Q15 | Safe speed is rounded down to a 5 km/h step; outside 10 to 80 km/h the advice is not spoken (the screen still shows the number) | S-14 |
+| Q15 | Safe speed is rounded down to a 5 km/h step; outside 10 to 80 km/h the advice is not spoken. Shreyas (19 Dec): the screen also hides the safe speed above 80 km/h, and shows the mapped road limit when the matched road has one | S-14 |
 | Q16 | Each backoff step (1, 2, 4, 8, 15 s) gets ±20 % jitter (new key `reconnect.jitter` 0.2), keeping reconnect under 20 s; the 60 s spread in TD 18.2 is a launch setting, not used in P0 | S-05 |
 | Q19 | Salt for hashed device IDs = the CloudFormation stack ID, passed as a Lambda environment variable (unique per stack, not in the repo, not a secret store) | S-07 |
 | Q20 | Budgets live in the Observability stack (TD 15.1); the S-11 runbook tells Shreyas to delete the manual budget once the stack's budgets exist | S-11 |
@@ -70,6 +70,7 @@ Status at a glance (updated 18 Dec, after the doc update of 03:48):
 | Q50 | Hazard Service wiring (S-07): stage-suffixed table names, load every cluster row for the tile, LATEST iterator, smoke tile `tdbmz`, GitHub smoke skip; the Sweeper arrived in S-08 (Q51); list below | S-07 |
 | Q51 | Sweeper on the Hazard stack (S-08): timeout is `sweeperLoops` × `sweeperLoopGapS`, no reserved concurrency, no scheduler dead-letter queue, retry attempts 0, gauges once per run, two buckets, a cleared id can linger after `clear.listedS`; list below | S-08 |
 | Q52 | Observability (S-11): dev-only budget because budgets are account-wide (Q20), demo retains the dashboard and alarms, API 5xx and the incidents widget wait, three per-level latency alarms, no Powertools, both inboxes committed in the stack; list below | S-11 |
+| Q53 | Voice is Kiara, generative, generated in ap-southeast-1 (Shreyas, 19 Dec, after the 9-voice audition); PRD 7.3, FR-ALR-02 and TD 12.5 / build section still say Kajal neural | S-12 |
 
 ## New since the doc update
 
@@ -222,6 +223,14 @@ Points at Q20. Q20's text is unchanged. The manual Day-1 budget stays until `des
 7. **Both approved inboxes are committed in the stack** (`ALARM_EMAILS` in `infra/lib/observability-stack.ts`). They appear in the template and are subscribed when deploy-dev runs. Tests pass a fixture and do not contain the addresses. There is no `KOHRA_ALARM_EMAIL` variable, so CI synth does not need one.
 8. **`Connect.Success` is plotted with dimension `Protocol`** (`MQTT` and `HTTP`). The IoT metrics page says that metric is published with `Protocol`, and those are the valid values. Dropping the dimension would hide the points. The widget is titled IoT connections. It is not a concurrent-connection metric.
 9. **Rule throttling uses `AWS/IoT` `RuleMessageThrottled` with no `RuleName` dimension.** TD 17.3 names that metric. The CloudWatch resource-tag list still has `RuleMessageThrottled`, with an optional `RuleName`. The current IoT metrics page also describes `RuleExecutionThrottled` with a `RuleName` dimension. This alarm does not switch to that name and does not set `RuleName`, so one alarm covers all five rules. A quiet minute does not page (`notBreaching` when the series is missing).
+
+### Q53. Voice: Kiara, generative (decided by Shreyas, S-12)
+
+- PRD 7.3: "generated once with Amazon Polly (neural voice Kajal, hi-IN and en-IN)"; FR-ALR-02: "neural voice"; TD build section: "`pnpm --filter audio generate` calls Polly (Kajal, neural, hi-IN and en-IN)".
+- Shreyas heard nine voices (`pnpm --filter @kohra/audio audition`) and picked Kiara (female, bilingual hi-IN and en-IN). Kiara exists only on the generative engine, which Polly does not offer in ap-south-1, so clips are generated once in ap-southeast-1. This is a build-time call; nothing runs there and phones play the committed MP3 files.
+- `audio/src/voices.ts` `DEFAULT_VOICE` is Kiara; `generate` with no flags uses it.
+- Clip length: at Kiara's natural pace 22 of 92 clips exceed PRD 7.3 "Lines stay under 4 seconds" (longest: beacon 5.4 s en, 5.7 s hi; Hindi Red lines 4.2 to 5.1 s). Shreyas (19 Dec): keep the natural pace and relax the 4-second rule.
+- Docs to follow: PRD 7.3 and FR-ALR-02 (voice, engine and the 4-second line), the TD build line, and the runbook's "everything in ap-south-1" line (one exception: clip generation).
 
 ---
 

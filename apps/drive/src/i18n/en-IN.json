@@ -4,7 +4,7 @@
   "tagline": "In fog your eyes see 15 metres. KOHRA sees 2 kilometres.",
   "welcome": {
     "title": "Stay ahead of unseen stops",
-    "summary": "KOHRA turns your mounted phone into a safety lookout and beacon. When a vehicle ahead brakes hard, stops unexpectedly, or reports a crash, nearby drivers behind it on the same road hear an instant warning.",
+    "summary": "Mount your phone. When a vehicle ahead brakes hard, stops, or reports a crash, drivers behind it on the same road hear a warning.",
     "consentHeading": "How sharing works",
     "consentBody": "By tapping Agree, you consent to share anonymous hazard and queue events (position, speed, heading, matched road, vehicle profile) with nearby KOHRA drivers while Drive Mode is active. No account, name, phone number, or trip history is collected.",
     "disclaimerHeading": "Safety disclaimer",
@@ -31,7 +31,7 @@
   },
   "start": {
     "stayOpenNotice": "Keep KOHRA open with the screen on, not behind a navigation app. Alerts may pause background music.",
-    "permissionsNote": "Tapping Start asks for location, motion sensors, audio playback, and screen wake lock.",
+    "permissionsNote": "Start asks for location, motion, sound, and keeping the screen on.",
     "startButton": "Start Drive Mode",
     "starting": "Starting...",
     "profileChip": "Vehicle",
@@ -43,11 +43,11 @@
     "locationDeniedBody": "Drive Mode cannot start without location access. Open your browser site settings, allow Location for KOHRA, and tap Start again.",
     "tabConflictTitle": "KOHRA is open in another tab",
     "tabConflictBody": "Close the other driving tab so only one session connects at a time.",
-    "wakeLockTip": "Wake lock fallback active: set Auto-Lock to Never if your screen dims."
+    "wakeLockTip": "Keep the screen on. If it dims, set Auto-Lock to Never."
   },
   "resume": {
     "title": "Resume your drive?",
-    "body": "Your previous Drive Mode session ended recently. Tap once to restore sensors, audio, and screen wake lock.",
+    "body": "Your last drive ended a few minutes ago. Tap Resume to continue.",
     "resumeButton": "Resume Drive Mode",
     "startFresh": "Configure before starting"
   },
@@ -60,6 +60,7 @@
   "drive": {
     "speedUnit": "km/h",
     "safeSpeedLabel": "Safe speed",
+    "speedLimitLabel": "Speed limit",
     "fogModeOn": "Fog Mode ON",
     "fogModeOff": "Clear weather",
     "connected": "Live",
@@ -110,7 +111,7 @@
   },
   "sos": {
     "title": "Emergency SOS",
-    "subtitle": "Choose an action below. Calls and SMS require your tap to send.",
+    "subtitle": "Tap to call or send. KOHRA never calls for you.",
     "call112": "Call 112",
     "gpsRequiredForAlert": "A GPS location is required for a crash alert. Emergency calling is available.",
     "waitForGps": "Wait for GPS to share your location.",
@@ -136,7 +137,7 @@
     "lockedNotice": "Settings can only be changed while stopped (below 10 km/h).",
     "visibilityLabel": "Visibility",
     "visibilityAuto": "Auto (Forecast)",
-    "contactsTitle": "Emergency contacts (phone-only, max 3)",
+    "contactsTitle": "Emergency contacts",
     "contactPlaceholder": "Phone number (e.g. +919876543210)",
     "addContact": "Add contact",
     "removeContact": "Remove",
@@ -145,15 +146,15 @@
     "privacyTitle": "Privacy & Data",
     "leavesPhoneTitle": "What leaves your phone",
     "leavesPhoneItems": [
-      "Hazard and queue events (position, speed, heading, matched road, profile, server-corrected time) — deleted within 24 hours after the cluster ends.",
-      "Alert acknowledgements (hazard ref, timestamps, distance, speed, visibility, level) — kept 24 hours raw; aggregate latency metrics kept in CloudWatch.",
-      "Anonymous device identity ID (no name, email, or phone number)."
+      "Hazard and queue events: position, speed, heading, road, and vehicle type. Deleted within 24 hours after the warning ends.",
+      "Alert acknowledgements: that a warning played, with distance, speed, visibility, and level. Kept 24 hours.",
+      "An anonymous ID. No name, email, or phone number."
     ],
     "staysOnPhoneTitle": "What never leaves your phone",
     "staysOnPhoneItems": [
-      "Continuous location track or trip history (never collected).",
-      "Emergency contacts (stored on this device only unless you send an SMS).",
-      "Recorded sensor traces and local alert history."
+      "Trip history or a continuous location track.",
+      "Emergency contacts, unless you send an SMS.",
+      "Alert history and recorded sensor traces."
     ],
     "wipeButton": "Clear local data",
     "wipeDone": "Local contacts, traces, cache, and preferences cleared.",

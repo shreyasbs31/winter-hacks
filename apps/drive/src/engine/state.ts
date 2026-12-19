@@ -97,6 +97,8 @@ export interface EngineSnapshot {
   readonly fogMode: boolean;
   readonly speedKmh: number;
   readonly safeSpeedKmh: number;
+  /** Mapped limit of the matched road (OpenStreetMap maxspeed), null when unmapped. */
+  readonly speedLimitKmh: number | null;
   readonly inputLocked: boolean;
   readonly hasLocation: boolean;
   readonly gpsHealth: GpsHealth;

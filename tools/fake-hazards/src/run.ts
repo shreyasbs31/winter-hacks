@@ -8,18 +8,18 @@ export interface RunOptions extends FakeHazardOptions {
   log?: (line: string) => void;
 }
 
-/** TD 5 example position and road (the KMP expressway near Nuh). */
+/** Covered Manipal tertiary road on tile `tdm5v`, 180 m ahead of the mock follower. */
 export const DEFAULT_PLACE = {
-  lat: 28.07121,
-  lon: 77.03452,
-  hdg: 184,
+  lat: 13.333951,
+  lon: 74.773476,
+  hdg: 339,
   road: {
-    way: 123456789,
+    way: 803290869,
     dir: 1,
-    cls: 'motorway',
+    cls: 'tertiary',
     layer: 0,
-    s: 1534.2,
-    name: 'Delhi-Mumbai Expressway',
+    s: 380,
+    name: null,
   },
 } as const satisfies Omit<FakeHazardOptions, 'stage'>;
 
