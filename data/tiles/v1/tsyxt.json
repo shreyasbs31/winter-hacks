@@ -1,0 +1,65 @@
+{
+  "v": 1,
+  "gh5": "tsyxt",
+  "built": "2026-12-19T22:38:19.444Z",
+  "osm": "2026-12-19T22:36:30.000Z",
+  "ways": [
+    {
+      "id": 663623890,
+      "c": 5,
+      "lnk": 0,
+      "o": 0,
+      "l": 0,
+      "b": 0,
+      "t": 0,
+      "ms": null,
+      "n": null,
+      "g": "_s~ot@oh_tqCd@yWlKgm@kA{i@sL{Yx@gm@v]usBe]mRgJo^pByUin@cWeEaLwx@aHkF`J_sAoZ_\\kEIo[rD}i@yJkJ_BmUd@cPiDcQiTaNiYwLgGwP`AaEhQ_A}AkJkQcSwHaHwMkAiB_DHkEwMwMgb@yTkVcT",
+      "nx": [663623891],
+      "pv": [6736104640001, 6736104640002]
+    },
+    {
+      "id": 663623891,
+      "c": 9,
+      "lnk": 0,
+      "o": 0,
+      "l": 0,
+      "b": 0,
+      "t": 0,
+      "ms": null,
+      "n": null,
+      "g": "smkpt@ezvtqCap@{`@m`@mRa{@mOedBuIg\\aEk^wPcjA}o@gRqb@}Aea@FyTqTcSkx@gi@gMkG{DaNqGkI_GmHbCuEjN_AfRcNbSc_@rNoQ~NwQ`DaMfWaHbKjBtFmG`FwNzWcYxJmMzGmU|Lgh@hIuGd]yNhL_GzTsp@hGcPScWvKmJra@wQPmQeMaMeHaLmCmMgJkHwPmLaAaMjAcPcCwO}DyVd@yZaAwLcFmKwEoc@eCwLtI{^sDo]hIcTsAec@[o\\yEcS}LRyO_AqEaOaSKaI_GuFk@cAmUnPuBnEaL~FwEv@wRv@mMfo@_E",
+      "nx": [],
+      "pv": [663623890]
+    },
+    {
+      "id": 6736104640001,
+      "c": 4,
+      "lnk": 0,
+      "o": 0,
+      "l": 0,
+      "b": 0,
+      "t": 0,
+      "ms": null,
+      "n": null,
+      "g": "kt_qt@cctqqCla@kn@p\\cSxj@i_AxWe[`V{a@hTiv@rQoZjIoYjSqe@vKql@~Se[nUiv@|c@mkA|T{f@ft@wK`^oTxJuJzGyUvPkbA~[_t@za@e{A~A{`@tCy\\b`@cgAbk@gkBfOeU|YahAf\\a`Ave@qeBHwJl[_y@vEmQpR{e@hYuz@pWsm@~N{g@pTis@vScPvEcTjDef@kVe[jK}i@rGmUjFaF|Lgn@fG}i@tFaMn]mQtF{`@|QevAxBy_@`Qa~@rLsn@~Feb@pGkLvCsl@bC{`@xBaH",
+      "nx": [663623890, 6736104640002],
+      "pv": [663610464, 1873370820001]
+    },
+    {
+      "id": 6736104640002,
+      "c": 4,
+      "lnk": 0,
+      "o": 0,
+      "l": 0,
+      "b": 0,
+      "t": 0,
+      "ms": null,
+      "n": null,
+      "g": "_s~ot@oh_tqCpg@bKj^vMhi@o[rNyPra@}m@jImRrQwKd]aLdm@aNn_@oU|TcSlPeb@pGyXlKwMlPkHnPzIjNbOfOjK~g@nAxBeHj{@zGpCy[lN~B~SvQdb@lKt^tC|VtElXvJhTjEl`@tChn@bSry@bPvU~Dtc@u@dXvHdU`Pt[lGpJ~ClPjJ`QxSr^`N~k@n[dMuBpo@jBdMjFbp@tDbm@jFd`@tDhTJ|f@jDzd@Uhi@lMziAnd@nMlLdZ`Lp_@jFhl@kDh^s@rOmHlMgC",
+      "nx": [],
+      "pv": [663623890, 6736104640001]
+    }
+  ],
+  "stops": [{ "k": "junc", "lat": 28.0655996, "lon": 76.8902636, "w": 6736104640001, "src": "osm" }]
+}

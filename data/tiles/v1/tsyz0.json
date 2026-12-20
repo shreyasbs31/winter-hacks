@@ -1,0 +1,37 @@
+{
+  "v": 1,
+  "gh5": "tsyz0",
+  "built": "2026-12-19T22:38:19.444Z",
+  "osm": "2026-12-19T22:36:30.000Z",
+  "ways": [
+    {
+      "id": 22834622,
+      "c": 1,
+      "lnk": 0,
+      "o": 0,
+      "l": 0,
+      "b": 0,
+      "t": 0,
+      "ms": null,
+      "n": null,
+      "g": "skrht@{fe{qCmZcBcOj@sVbEq`@vI}c@hKab@bI_}Cfr@my@xQs\\dHuS`DmMZy[gBg`@uDerAiLsmAsJapIes@_|BgQuuB}PieEi\\}`AoIe}CyVkw@sGyp@{GqpLw~@gxIgt@yo@wFuc@yGwtEgv@mpE{s@g{B{^m_AuP{OiBeIs@kQa@uO|@}\\`CksDbTutEdI",
+      "nx": [234735472, 328346220001],
+      "pv": [169623952]
+    },
+    {
+      "id": 234735472,
+      "c": 4,
+      "lnk": 0,
+      "o": 0,
+      "l": 0,
+      "b": 0,
+      "t": 0,
+      "ms": null,
+      "n": null,
+      "g": "ux`it@qhoarCygA|hFcwAtrEgL~f@iq@|wCe{CvoEcbFboH_bBnoA}}@ts@k}DvyHseIpmOcwBvmFqzFhbHokI`xJij@tm@sjE`nC_@r{Ea@lnG`AhqLy|Q|ij@w{L~kQ",
+      "nx": [22834622, 328346220001],
+      "pv": [169623952, 1796239520001]
+    }
+  ],
+  "stops": []
+}

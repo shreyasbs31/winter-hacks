@@ -201,7 +201,12 @@ export function Start({ engine, state, text }: ScreenProps) {
               <FogIcon size={18} />
               <span className="sr-only">{start.visibilityChip}: </span>
               {state.visibilityM} {text.alert.unit}
-              <small>{text.drive.visSource[state.visibilitySource]}</small>
+              <small>
+                {text.drive.visSource[state.visibilitySource]}
+                {!state.isOnline && state.visibilityFetchedAtMs !== null
+                  ? ` · ${text.drive.visAgeMin.replace('{min}', String(Math.max(0, Math.round((Date.now() - state.visibilityFetchedAtMs) / 60000))))}`
+                  : ''}
+              </small>
             </span>
           </div>
         )}

@@ -1,0 +1,79 @@
+{
+  "v": 1,
+  "gh5": "ttp12",
+  "built": "2026-12-19T20:37:01.472Z",
+  "osm": "2026-12-19T09:27:06.000Z",
+  "ways": [
+    {
+      "id": 164460775,
+      "c": 4,
+      "lnk": 0,
+      "o": 0,
+      "l": 0,
+      "b": 0,
+      "t": 0,
+      "ms": null,
+      "n": "Tigaon Road",
+      "g": "atscu@{|zprC}HfLsDlJk@vAkN|RaYt`@{Tz_@qNdX_ClEoUrb@eCtE}g@ht@mPlSuT~RaR~I{BhA}ZvO}QbE{c@dGuLlGkbA`y@e^bWya@r^{MtJuWrUe`@p[yDlDsIzGqO|Ni@d@kUvSuKpKc@`@wLjLuFlFi`@f`@{R`ScOhNoV~TsJrJ_d@tf@sOfOwN~Ni]v^yOhPkFtF",
+      "nx": [1072296418, 10822964160015],
+      "pv": []
+    },
+    {
+      "id": 358614435,
+      "c": 4,
+      "lnk": 0,
+      "o": 1,
+      "l": 0,
+      "b": 0,
+      "t": 0,
+      "ms": null,
+      "n": null,
+      "g": "iymbu@gwcprCmErByI`@cE@gz@jBuv@nAcJN}v@lAmXb@gn@bAiDFez@pAy\\WmFa@sIwAsL?m^r@}BJaEJsaAn@c^Ty`B`EouCdEqdBdBa]zHiMdHaVvM}QbJePtH{JxA_O^wpAy]af@uOaTFst@fBgGtGmNT{iBnCkn@`Ak{@rAoi@~@o{@|Aa}@rAcZf@yFN{jBjDks@jBwDGsh@hAkc@h@oCFw@BkNZed@\\ch@vAk_@bAqOC",
+      "nx": [1073874855, 3686144350001],
+      "pv": [3686144240007]
+    },
+    {
+      "id": 442864301,
+      "c": 4,
+      "lnk": 0,
+      "o": 0,
+      "l": 0,
+      "b": 0,
+      "t": 0,
+      "ms": null,
+      "n": null,
+      "g": "{tjcu@ct~qrC?o@Kq@m@O{@Ga~@N}jHoA_v@GmFAizEe@euAOoe@Ese@OcFJkKCmmDHoENaGf@yBf@cCh@}JxDwJfFoFtBcH~AaGh@iDXuFC",
+      "nx": [1582368975, 4528643010001],
+      "pv": []
+    },
+    {
+      "id": 1581204549,
+      "c": 5,
+      "lnk": 0,
+      "o": 0,
+      "l": 0,
+      "b": 0,
+      "t": 0,
+      "ms": null,
+      "n": null,
+      "g": "{h|bu@qe`rrCum@{Is~AuRsjCk`@uIWgGu@aFuCwHeDoa@qF{MUmJReSmCq_@uFmGuEcEoCaHOwBp@qSkDsVmH}^cHqTm@aHDuKJyMiBaJmEiI_E}IeBgLEeToBoFk@_Ec@i`@_HmNyCuBw@}CkCgDoAwWoG_IqAmPeAwTcB_U{EoYeFw_@wG{]qHg`@mHscAwSoASs\\qEgqAaW}sCqb@ce@cLuyAqMgkA}QmyBc_@",
+      "nx": [1069841163, 4528646820006, 4528646820007],
+      "pv": []
+    },
+    {
+      "id": 3686144240007,
+      "c": 4,
+      "lnk": 0,
+      "o": 1,
+      "l": 0,
+      "b": 0,
+      "t": 0,
+      "ms": null,
+      "n": "Accord Hospital Road",
+      "g": "kjndu@u}`prCv]VvbBwDxXk@n@?lC?z_@c@n^o@bMUtDHhNg@f@Ch[k@hHMz`BaDxFSnFQnZi@zyBgDxiAcB`wA}BrACnjBiEvF}IxNc@xo@iAvKL|Y|G~C`AfoAr`@vMbAxNyB~LgFzFyBrWkOfNmHxV_JxMaD~Bi@xXgA~XWfs@m@xyAwBrEGb|@oAxpAkB~e@q@l@AjLM~b@c@~LSjT_@|RBrJd@dM`BxFdA~QOnKEn|@]lCCx@?tzBsDxaAaBrp@iAdYeAzE`A",
+      "nx": [358614435],
+      "pv": [1072296418, 3686144240006, 10822964180001]
+    }
+  ],
+  "stops": []
+}

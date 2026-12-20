@@ -27,6 +27,11 @@ export function mayInterrupt(playing: AudioPriority | null, next: AudioPriority)
   return playing === null || rank[next] >= rank[playing];
 }
 
+/** Keep the highest waiting line so Clear and the beacon line play after the current voice. */
+export function preferWaiting(waiting: AudioPriority | null, next: AudioPriority): boolean {
+  return waiting === null || rank[next] >= rank[waiting];
+}
+
 export const clipKey = (locale: LocaleCode, clipId: string) => `${locale}/${clipId}`;
 export const toneKey = (tone: ToneName) => `tones/${tone}`;
 

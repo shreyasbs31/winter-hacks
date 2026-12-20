@@ -45,7 +45,7 @@ interface Feature {
 
 interface FeatureCollection {
   readonly type: 'FeatureCollection';
-  readonly features: readonly Feature[];
+  features: Feature[];
 }
 
 type DataSource = Source & { setData(data: FeatureCollection): Promise<void> };
@@ -296,14 +296,22 @@ function midpoint(
 }
 
 export function createMapViewFactory(stage: StageConfig): MapViewFactory {
+  const generations = new WeakMap<HTMLElement, number>();
   return async (container, options) => {
+    const generation = (generations.get(container) ?? 0) + 1;
+    generations.set(container, generation);
     const [{ Map: MapClass, setWorkerUrl }, { default: workerUrl }] = await Promise.all([
       import('maplibre-gl'),
-      import('maplibre-gl/dist/maplibre-gl-worker.mjs?url'),
+      import('maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'),
       import('maplibre-gl/dist/maplibre-gl.css'),
     ]);
+    if (generations.get(container) !== generation) {
+      throw new Error('Map view was replaced');
+    }
     // MapLibre finds its worker next to its own module, which Vite's bundling moves.
-    setWorkerUrl(workerUrl);
+    // Vite's worker URL keeps spaces from the workspace path; MapLibre needs a valid URL.
+    setWorkerUrl(encodeURI(workerUrl));
+    container.replaceChildren();
     const canvasBox = document.createElement('div');
     canvasBox.className = 'map-canvas';
     const labelBox = document.createElement('div');
@@ -319,6 +327,7 @@ export function createMapViewFactory(stage: StageConfig): MapViewFactory {
       attributionControl: { compact: true },
       pitchWithRotate: false,
       fadeDuration: 0,
+      canvasContextAttributes: { preserveDrawingBuffer: true },
     });
 
     let usingTileRoads = amazon === null;
@@ -469,19 +478,16 @@ export function createMapViewFactory(stage: StageConfig): MapViewFactory {
     map.on('move', placeLabels);
     map.on('dragstart', () => setFollowing(false));
     let loaded = false;
+    let destroyed = false;
     map.on('error', () => {
       if (usingTileRoads || loaded) return;
       usingTileRoads = true;
       map.setStyle(tileRoadStyle());
     });
-
-    await new Promise<void>((resolve) => {
-      map.once('load', () => {
-        loaded = true;
-        resolve();
-      });
-      map.once('error', () => resolve());
+    map.on('load', () => {
+      loaded = true;
     });
+    map.resize();
 
     return {
       setRoads(ways) {
@@ -506,7 +512,13 @@ export function createMapViewFactory(stage: StageConfig): MapViewFactory {
         placeLabels();
       },
       destroy() {
-        map.remove();
+        if (destroyed) return;
+        destroyed = true;
+        try {
+          map.remove();
+        } catch {
+          // Strict Mode can destroy a map after its container was cleared.
+        }
         canvasBox.remove();
         labelBox.remove();
       },

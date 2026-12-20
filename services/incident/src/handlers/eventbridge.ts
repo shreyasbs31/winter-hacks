@@ -1,10 +1,12 @@
 import { StageName } from '@kohra/core/contracts';
 import type { Context } from 'aws-lambda';
+import { createDynamoClusterReader } from '../adapters/dynamodb-hazards';
 import { createDynamoIncidentRepository } from '../adapters/dynamodb-incidents';
 import { createIotIncidentPublisher } from '../adapters/iot-publisher';
 import { createServiceLogger, type ServiceLogger } from '../adapters/logger';
 import {
   processDomainEvent,
+  type ClusterSizeReader,
   type IncidentPublisher,
   type IncidentRepository,
   type ProcessDomainEventResult,
@@ -14,6 +16,7 @@ export interface EventBridgeHandlerDeps {
   readonly stage: StageName;
   readonly repo: IncidentRepository;
   readonly publisher: IncidentPublisher;
+  readonly clusters?: ClusterSizeReader;
   readonly logger?: ServiceLogger;
 }
 
@@ -39,6 +42,7 @@ export function createEventBridgeHandler(
         stage: deps.stage,
         repo: deps.repo,
         publisher: deps.publisher,
+        ...(deps.clusters !== undefined ? { clusters: deps.clusters } : {}),
       });
       for (const change of result.published) {
         logger.info({
@@ -89,10 +93,14 @@ export async function handler(
     const stage = StageName.parse(process.env['STAGE'] ?? 'dev');
     const tableName = process.env['INCIDENTS_TABLE'] ?? `kohra-incidents-${stage}`;
     const iotEndpoint = process.env['IOT_ENDPOINT'];
+    const hazardsTable = process.env['HAZARDS_TABLE'];
     cachedHandler = createEventBridgeHandler({
       stage,
       repo: createDynamoIncidentRepository({ tableName }),
       publisher: createIotIncidentPublisher(iotEndpoint ? { endpoint: iotEndpoint } : undefined),
+      ...(hazardsTable !== undefined && hazardsTable.length > 0
+        ? { clusters: createDynamoClusterReader({ tableName: hazardsTable }) }
+        : {}),
     });
   }
   return cachedHandler(event, context);

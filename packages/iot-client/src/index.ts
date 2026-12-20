@@ -13,11 +13,13 @@ export {
   reconnectDelayMs,
   type ConnectOptions,
   type ConnectionStatus,
+  type IotAuth,
   type IotClientDeps,
   type KohraIotClient,
   type MessageHandler,
   type StatusHandler,
 } from './client';
+export type { TemporaryCredentials } from './cognito';
 
 /**
  * One shared client for an app (TD 12.4 API). Tools and the simulator that need several

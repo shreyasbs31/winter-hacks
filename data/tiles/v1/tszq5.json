@@ -1,0 +1,37 @@
+{
+  "v": 1,
+  "gh5": "tszq5",
+  "built": "2026-12-19T22:04:56.692Z",
+  "osm": "2026-12-19T22:02:59.000Z",
+  "ways": [
+    {
+      "id": 671508636,
+      "c": 4,
+      "lnk": 0,
+      "o": 0,
+      "l": 0,
+      "b": 0,
+      "t": 0,
+      "ms": null,
+      "n": null,
+      "g": "cybat@mx`psCpKlOnv@jj@jYnQhC~BtFlMvCtDbBh@pJ^pCj@hj@tz@vr@jdAxMbOly@th@blB|~AbqAt_Azr@fe@bwA`kAvcAhu@j_@nVbdBfh@||@lRtYjIly@bRn~Axy@d_Afd@fEhCjU~Wrk@`g@bB`DrHvo@|@jFx@jAnx@ta@|{@xXjo@`J~`AfJhDnBxEjCdf@fm@fBtAjEz@pdAfSh~@hZx`@vI~hArStZpGlFnAnD?vg@aH|CNrDTnP|Nfq@|q@jDjC|EtAdSXrGjDtU|QzfAdy@xv@pi@~FtCtl@pK`s@hP~r@fOp|@zEdWb@tEd@hOpF~FdGnEtCdDjBtHtAt}@jHnSj@bVkAtEo@nM?zQnBp`AfNflAjYfYpKtB?`Cu@|TwM|c@qc@xB_BjDOtR~C|CJdo@aChj@vOrk@~Qrf@lXfh@j]jdArt@v`Az_AfV|Qvu@`a@xD~@nQtBvN~AjF~Adq@j]~]zI|s@hQfp@fRz|@lRhg@xV~QjG|k@pJvb@pGx`@fO|j@bPzSvJlF^t\\x@~BjBzm@fSnStAdc@`LffBfj@ze@vFlbAxVnWjJfEzAjBHhC_AlJ{FpN{DtI^zNnBnWrNjA`A",
+      "nx": [1360826398, 6815086360001],
+      "pv": []
+    },
+    {
+      "id": 675166929,
+      "c": 4,
+      "lnk": 0,
+      "o": 0,
+      "l": 0,
+      "b": 0,
+      "t": 0,
+      "ms": null,
+      "n": null,
+      "g": "uu__t@slvksCga@mn@_xAsgB}D{e@{mAq}AeoCmaEi}BicD|DkNa_AiaDjAy[{MkFoEwQmwCuaFa~@evAgZy\\i}AuzBk_AaxA{iBezCyvAkxBofAyeBw@iD[eCvC}LVuFSwFoAwI_f@gk@mn@u`@{BeDqN}SsCwFax@{e@_BkDaFcYyDaM_v@{uAo[af@gRu]}\\ke@wC_EyEsRyd@yjAkTqm@mKsNy@uA`@yBbRqd@fBeCDeCoH_\\u`@is@oAaEi@qNqBgH}HaL{BqJ{BkEkp@_v@mj@qn@o`AqcAsz@mgAwn@_t@sSsUkZi]_^mSsWgHqUqNeHcOMqKjAgLZeHQ{BkMmScRwa@kLs]ua@}h@oUe[ca@sp@ePed@}_AgcBmVe_@iOkI{OaF_bA_y@wG_ByE~@qF^oCiAaq@a_A_OwL_n@{]_n@iv@}Ty[qa@wn@i^pKqWtDwCuBy@kFpEeZwCuHuAwGqB{~Aw@y]lCga@pBaPnEmM",
+      "nx": [],
+      "pv": [6812919220001, 6812919220002]
+    }
+  ],
+  "stops": []
+}

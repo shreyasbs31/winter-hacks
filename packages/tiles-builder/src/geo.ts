@@ -21,6 +21,50 @@ export function areaBboxGeohashes(bbox: {
     .map((code) => Gh5.parse(code));
 }
 
+/** One geohash-5 ring (~5 km) so a phone inside the documented box can load 8 neighbours. */
+export const AREA_NEIGHBOUR_PAD_DEG = 0.05;
+
+export function padBboxForNeighbours(
+  bbox: {
+    readonly name: string;
+    readonly minLat: number;
+    readonly maxLat: number;
+    readonly minLon: number;
+    readonly maxLon: number;
+  },
+  padDeg: number = AREA_NEIGHBOUR_PAD_DEG,
+): {
+  name: string;
+  minLat: number;
+  maxLat: number;
+  minLon: number;
+  maxLon: number;
+} {
+  return {
+    name: bbox.name,
+    minLat: Math.max(-90, bbox.minLat - padDeg),
+    maxLat: Math.min(90, bbox.maxLat + padDeg),
+    minLon: Math.max(-180, bbox.minLon - padDeg),
+    maxLon: Math.min(180, bbox.maxLon + padDeg),
+  };
+}
+
+/** Documented box plus the 8 neighbours of every cell that box touches (FR-CTX-01). */
+export function areaCoverageGeohashes(bbox: {
+  readonly minLat: number;
+  readonly maxLat: number;
+  readonly minLon: number;
+  readonly maxLon: number;
+}): Gh5[] {
+  const cells = new Set<Gh5>(areaBboxGeohashes(bbox));
+  for (const gh5 of [...cells]) {
+    for (const neighbour of ngeohash.neighbors(gh5)) {
+      cells.add(Gh5.parse(neighbour));
+    }
+  }
+  return [...cells];
+}
+
 export function haversineM(aLat: number, aLon: number, bLat: number, bLon: number): number {
   const dLat = (bLat - aLat) * DEG_TO_RAD;
   const dLon = (bLon - aLon) * DEG_TO_RAD;
@@ -56,6 +100,34 @@ export function pointToSegmentDistM(
   const cx = ax + t * dx;
   const cy = ay + t * dy;
   return Math.hypot(cx, cy);
+}
+
+/** Douglas-Peucker simplification that keeps endpoints and drops points within `toleranceM`. */
+export function simplifyPolyline(
+  coords: readonly LatLonCoord[],
+  toleranceM: number,
+): LatLonCoord[] {
+  if (coords.length <= 2 || toleranceM <= 0) return [...coords];
+  const first = coords[0];
+  const last = coords[coords.length - 1];
+  if (!first || !last) return [...coords];
+
+  let maxDist = -1;
+  let maxIndex = 0;
+  for (let i = 1; i + 1 < coords.length; i += 1) {
+    const point = coords[i];
+    if (!point) continue;
+    const dist = pointToSegmentDistM(point[0], point[1], first[0], first[1], last[0], last[1]);
+    if (dist > maxDist) {
+      maxDist = dist;
+      maxIndex = i;
+    }
+  }
+
+  if (maxDist <= toleranceM) return [first, last];
+  const left = simplifyPolyline(coords.slice(0, maxIndex + 1), toleranceM);
+  const right = simplifyPolyline(coords.slice(maxIndex), toleranceM);
+  return [...left.slice(0, -1), ...right];
 }
 
 export function pointToPolylineDistM(

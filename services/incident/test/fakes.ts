@@ -12,6 +12,7 @@ import type { ClusterReader } from '../src/adapters/dynamodb-hazards';
 import type { ServiceLogger } from '../src/adapters/logger';
 import {
   compareIncidentsForConsole,
+  type ClusterEndedMarker,
   type IncidentCondition,
   type IncidentPublisher,
   type IncidentQueryResult,
@@ -30,6 +31,7 @@ import type { IncidentApiEvent } from '../src/handlers/api';
 
 export class InMemoryIncidentRepository implements IncidentRepository {
   readonly items = new Map<IncidentId, IncidentRecord>();
+  readonly ended = new Map<ClusterId, ClusterEndedMarker>();
   createAttempts = 0;
   updateAttempts = 0;
 
@@ -75,6 +77,16 @@ export class InMemoryIncidentRepository implements IncidentRepository {
       this.items.set(id, published);
     }
     return Promise.resolve();
+  }
+
+  markClusterEnded(marker: ClusterEndedMarker): Promise<void> {
+    this.ended.set(marker.clusterId, structuredClone(marker));
+    return Promise.resolve();
+  }
+
+  getClusterEnded(clusterId: ClusterId): Promise<ClusterEndedMarker | null> {
+    const found = this.ended.get(clusterId);
+    return Promise.resolve(found ? structuredClone(found) : null);
   }
 
   listByCluster(clusterId: ClusterId): Promise<readonly IncidentRecord[]> {
@@ -132,6 +144,14 @@ export class InMemoryClusterReader implements ClusterReader {
         (c) => c.state === 'ACTIVE' && (isPointInBBox(c.head, bbox) || isPointInBBox(c.tail, bbox)),
       ),
     );
+  }
+
+  readSize(
+    _home: ClusterChange['gh5'],
+    clusterId: string,
+  ): Promise<{ members: number; qlen: number } | null> {
+    const found = this.records.find((cluster) => cluster.id === clusterId);
+    return Promise.resolve(found ? { members: found.members, qlen: found.qlen } : null);
   }
 }
 

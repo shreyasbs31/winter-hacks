@@ -6,9 +6,15 @@ import {
   type TileStopKind,
   type TileWay,
 } from '@kohra/core/contracts';
-import { encodePolyline6 } from './polyline';
+import { decodePolyline6, encodePolyline6 } from './polyline';
 import ngeohash from 'ngeohash';
-import { encodeGh5, pointToPolylineDistM, polylineGeohashes, type LatLonCoord } from './geo';
+import {
+  encodeGh5,
+  pointToPolylineDistM,
+  polylineGeohashes,
+  simplifyPolyline,
+  type LatLonCoord,
+} from './geo';
 import { formatPrettierJson } from './json-format';
 import {
   classifyHighway,
@@ -32,6 +38,7 @@ import type {
 
 export const MAX_TILE_GZIP_BYTES = 512 * 1024;
 export const OSM_ATTRIBUTION = '© OpenStreetMap contributors (ODbL)';
+const SIMPLIFY_TOLERANCES_M: readonly number[] = [0, 1.5, 3, 6, 10, 16, 24];
 
 const SPLIT_ID_BASE = 100_000_000_000;
 const SPLIT_ID_STRIDE = 10_000;
@@ -587,10 +594,12 @@ export function compileOsmToTiles(
     const seenStopKeys = new Set<string>();
     const stops: TileStop[] = [];
     for (const stop of rawStops) {
-      const key = `${stop.k}:${stop.w}:${stop.src}:${stop.lat.toFixed(6)}:${stop.lon.toFixed(6)}`;
+      const lat = Number(stop.lat.toFixed(6));
+      const lon = Number(stop.lon.toFixed(6));
+      const key = `${stop.k}:${stop.w}:${stop.src}:${lat.toFixed(6)}:${lon.toFixed(6)}`;
       if (!seenStopKeys.has(key)) {
         seenStopKeys.add(key);
-        stops.push(stop);
+        stops.push({ ...stop, lat, lon });
       }
     }
     stops.sort((a, b) => {
@@ -601,29 +610,15 @@ export function compileOsmToTiles(
       return a.lon - b.lon;
     });
 
-    const tile = RoadTile.parse({
-      v: 1,
+    const encoded = encodeTileWithinBudget({
       gh5,
-      built: builtIso,
-      osm: osmIso,
+      builtIso,
+      osmIso,
       ways,
       stops,
+      maxGzipBytes,
     });
-
-    const json = formatPrettierJson(tile);
-    const buf = Buffer.from(json, 'utf8');
-    const gzipBytes = gzipSync(buf, { level: 9 }).byteLength;
-    if (gzipBytes > maxGzipBytes) {
-      throw new Error(`Tile ${gh5} exceeds ${maxGzipBytes} byte gzip budget (${gzipBytes} bytes)`);
-    }
-
-    artifacts.set(gh5, {
-      gh5,
-      tile,
-      json,
-      bytes: buf.byteLength,
-      gzipBytes,
-    });
+    artifacts.set(gh5, encoded);
   }
 
   return {
@@ -632,4 +627,70 @@ export function compileOsmToTiles(
     builtIso,
     attribution: OSM_ATTRIBUTION,
   };
+}
+
+function waysWithSimplifiedGeometry(ways: readonly TileWay[], toleranceM: number): TileWay[] {
+  if (toleranceM <= 0) return [...ways];
+  return ways.map((way) => {
+    const coords = decodePolyline6(way.g);
+    const simplified = simplifyPolyline(coords, toleranceM);
+    if (simplified.length < 2) return way;
+    return { ...way, g: encodePolyline6(simplified) };
+  });
+}
+
+function encodeTileWithinBudget(input: {
+  readonly gh5: Gh5;
+  readonly builtIso: string;
+  readonly osmIso: string;
+  readonly ways: readonly TileWay[];
+  readonly stops: readonly TileStop[];
+  readonly maxGzipBytes: number;
+}): CompiledTileArtifact {
+  let lastGzip = 0;
+  for (const toleranceM of SIMPLIFY_TOLERANCES_M) {
+    const tile = RoadTile.parse({
+      v: 1,
+      gh5: input.gh5,
+      built: input.builtIso,
+      osm: input.osmIso,
+      ways: waysWithSimplifiedGeometry(input.ways, toleranceM),
+      stops: input.stops,
+    });
+    for (const json of [formatPrettierJson(tile), `${JSON.stringify(tile)}\n`]) {
+      const buf = Buffer.from(json, 'utf8');
+      const gzipBytes = gzipSync(buf, { level: 9 }).byteLength;
+      lastGzip = gzipBytes;
+      if (gzipBytes <= input.maxGzipBytes && buf.byteLength <= MAX_TILE_RAW_BYTES) {
+        return {
+          gh5: input.gh5,
+          tile,
+          json,
+          bytes: buf.byteLength,
+          gzipBytes,
+        };
+      }
+    }
+  }
+  throw new Error(
+    `Tile ${input.gh5} exceeds ${input.maxGzipBytes} byte gzip budget (${lastGzip} bytes)`,
+  );
+}
+
+/** Origin Lambda rejects objects above 4.5 MB, so large pretty tiles are stored compact. */
+export const MAX_TILE_RAW_BYTES = 4_000_000;
+
+/** Pretty JSON when it fits the gzip and raw budgets; otherwise compact JSON. */
+export function serializeRoadTileJson(
+  tile: RoadTile,
+  maxGzipBytes: number = MAX_TILE_GZIP_BYTES,
+): string {
+  let lastGzip = 0;
+  for (const json of [formatPrettierJson(tile), `${JSON.stringify(tile)}\n`]) {
+    const buf = Buffer.from(json, 'utf8');
+    const gzipBytes = gzipSync(buf, { level: 9 }).byteLength;
+    lastGzip = gzipBytes;
+    if (gzipBytes <= maxGzipBytes && buf.byteLength <= MAX_TILE_RAW_BYTES) return json;
+  }
+  throw new Error(`Tile ${tile.gh5} exceeds ${maxGzipBytes} byte gzip budget (${lastGzip} bytes)`);
 }

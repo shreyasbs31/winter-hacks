@@ -1,0 +1,23 @@
+{
+  "name": "simulator",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "batch": "tsx src/cli.ts batch",
+    "live": "tsx src/cli.ts live",
+    "typecheck": "tsc -p .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@aws-sdk/client-sts": "^3.1192.0",
+    "@kohra/core": "workspace:*",
+    "@kohra/iot-client": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "tsx": "^4.23.16",
+    "typescript": "~5.9.3",
+    "vitest": "^5.1.2"
+  }
+}

@@ -50,6 +50,26 @@ describe('voice clips', () => {
     }
   });
 
+  it('FR-QUE-04 spoken lines never state a vehicle count', () => {
+    const count = /\b\d+\s+(vehicles?|cars?|trucks?)\b/i;
+    for (const locale of ['en-IN', 'hi-IN'] as const) {
+      for (const clip of clipsFor(locale)) {
+        expect(clip.text, clip.id).not.toMatch(count);
+      }
+    }
+    expect(clipsFor('en-IN').find((clip) => clip.id === 'red_stop_nodist')?.text).toContain(
+      'Vehicles stopped',
+    );
+  });
+
+  it('FR-ALR-08 FR-SLF-01 FR-SLF-04 clear and beacon lines exist and resume has no clip', () => {
+    const ids = clipsFor('en-IN').map((clip) => clip.id);
+    expect(ids).toContain('clear');
+    expect(ids).toContain('beacon');
+    expect(ids).not.toContain('resume');
+    expect(ids).not.toContain('resumed');
+  });
+
   it('FR-ALR-03 distance lines speak the bucket number', () => {
     const line = clipsFor('en-IN').find((clip) => clip.id === 'red_stop_300');
     expect(line?.text).toBe('Caution! Vehicles stopped 300 metres ahead. Slow down.');

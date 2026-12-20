@@ -41,14 +41,20 @@ export const topics = {
   evt: (stage: string, gh5: string): string => `${topicPrefix(stage)}/evt/${Gh5.parse(gh5)}`,
   /** Fast rule and responder rule → phones on the tile. QoS 1. */
   hz: (stage: string, gh5: string): string => `${topicPrefix(stage)}/hz/${Gh5.parse(gh5)}`,
+  /** Console subscribe filter for every fast-path hazard (FR-PRF-03, TD 16.3). */
+  hzFilter: (stage: string): string => `${topicPrefix(stage)}/hz/+`,
   /** Retained TileState for clusters whose home tile is `gh5`. QoS 1. */
   state: (stage: string, gh5: string): string => `${topicPrefix(stage)}/state/${Gh5.parse(gh5)}`,
+  /** Console subscribe filter for every retained tile state (TD 16.3). */
+  stateFilter: (stage: string): string => `${topicPrefix(stage)}/state/+`,
   /** ClusterChange → console. QoS 0. */
   opsClusters: (stage: string): string => `${topicPrefix(stage)}/ops/clusters`,
   /** IncidentChange → console. QoS 1. */
   opsIncidents: (stage: string): string => `${topicPrefix(stage)}/ops/incidents`,
   /** SimFrame → console. QoS 0. */
   sim: (stage: string, runId: string): string => `${topicPrefix(stage)}/sim/${RunId.parse(runId)}`,
+  /** Console subscribe filter for every live run (TD 13.1). */
+  simFilter: (stage: string): string => `${topicPrefix(stage)}/sim/+`,
   /** SimCommand from admins → simulator. QoS 1. */
   simctl: (stage: string): string => `${topicPrefix(stage)}/simctl`,
   /** QUEUE_JOIN, QUEUE_POS, HEARTBEAT, SOS_OK, SOS_HELP. QoS 1. */

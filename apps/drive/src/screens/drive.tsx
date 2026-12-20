@@ -209,7 +209,7 @@ export function Drive(props: ScreenProps) {
     state.pausedNotice && text.status.paused,
     state.gpsHealth === 'degraded' && text.status.gpsWeak,
     state.gpsHealth === 'lost' && text.status.gpsLost,
-    state.gpsHealth === 'ok' && !state.hasTileCoverage && text.status.noMap,
+    state.hasLocation && state.gpsHealth === 'ok' && !state.hasTileCoverage && text.status.noMap,
     !state.isOnline && text.status.noNetwork,
   ].filter((fault): fault is string => typeof fault === 'string');
   const notes = [
@@ -227,6 +227,7 @@ export function Drive(props: ScreenProps) {
         <div role="alert" className={`alert ${theme}`}>
           <span className="alert-glyph">{alertGlyph(alert)}</span>
           <h1>{text.alert.words[alert.kind]}</h1>
+          {alert.isOldOffline && <p className="status-line">{text.status.earlierInfo}</p>}
           {alert.kind !== 'CLEAR' && !alert.gpsDegraded && (
             <div className="reading distance">
               {Math.round(alert.distM)}
@@ -271,7 +272,12 @@ export function Drive(props: ScreenProps) {
           <span>
             {state.visibilityM} {text.alert.unit}
           </span>
-          <small>{text.drive.visSource[state.visibilitySource]}</small>
+          <small>
+            {text.drive.visSource[state.visibilitySource]}
+            {!state.isOnline && state.visibilityFetchedAtMs !== null
+              ? ` · ${text.drive.visAgeMin.replace('{min}', String(Math.max(0, Math.round((Date.now() - state.visibilityFetchedAtMs) / 60000))))}`
+              : ''}
+          </small>
         </span>
         {state.inTestArea && <strong className="capsule badge">{text.drive.testAreaBadge}</strong>}
         {state.simulated && <strong className="capsule badge">{text.drive.simulatedBadge}</strong>}

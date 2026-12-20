@@ -76,7 +76,11 @@ export function Settings({ engine, state, text }: ScreenProps) {
   return (
     <section className="screen settings">
       <header className="nav-bar">
-        <button className="nav-back" onClick={() => engine.closeSettings()}>
+        <button
+          className="nav-back"
+          disabled={state.inputLocked}
+          onClick={() => engine.closeSettings()}
+        >
           <ChevronLeftIcon />
           <span>{copy.back}</span>
         </button>
@@ -268,7 +272,14 @@ export function DebugOverlay({ engine, state, text }: ScreenProps) {
         {copy.stageLabel} {debug.stage} · {debug.gh5}
       </p>
       <p>
-        {copy.matchLabel} {debug.match ? `${debug.match.way} / ${debug.match.dir}` : copy.unmatched}
+        {copy.matchLabel}{' '}
+        {debug.match
+          ? `${debug.match.way} / ${debug.match.dir} · s ${debug.match.sM.toFixed(1)} m · ${debug.match.lateralM.toFixed(1)} m`
+          : copy.unmatched}
+      </p>
+      <p>
+        {copy.stopLabel}{' '}
+        {debug.stopContext.expected ? debug.stopContext.reason : copy.stopUnexpected}
       </p>
       <p>
         {copy.pathLabel} {Math.round(debug.lookAheadM)} {text.alert.unit}
@@ -298,6 +309,9 @@ export function DebugOverlay({ engine, state, text }: ScreenProps) {
         ) : (
           <button onClick={() => engine.startTraceRecording()}>{copy.startTrace}</button>
         )}
+        <button disabled={debug.traceCount === 0} onClick={() => engine.exportTraces()}>
+          {copy.downloadTrace}
+        </button>
         {state.simulationEnabled && (
           <>
             <h3>{copy.replayTitle}</h3>

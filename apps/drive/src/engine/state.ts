@@ -8,7 +8,7 @@ import type {
   StageName,
   VehicleProfile,
 } from '@kohra/core/contracts';
-import type { RoadMatch } from '@kohra/core/match';
+import type { RoadMatch, StopContext } from '@kohra/core/match';
 import type { LocaleCode } from '../i18n';
 import type { ConnectionStatus, VisibilitySetting } from './ports';
 
@@ -68,6 +68,7 @@ export interface DebugSnapshot {
   readonly stage: StageName;
   readonly gh5: Gh5 | null;
   readonly match: RoadMatch | null;
+  readonly stopContext: StopContext;
   readonly lookAheadM: number;
   readonly inTestArea: boolean;
   readonly hasTileCoverage: boolean;

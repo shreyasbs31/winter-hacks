@@ -10,15 +10,25 @@ import {
   AreasFileSchema,
   MAX_TILE_GZIP_BYTES,
   OSM_ATTRIBUTION,
+  OverpassResponseSchema,
   StopOverridesFileSchema,
   TestAreasFileSchema,
   TileIndexSchema,
   buildOverpassQuery,
+  compileGh5Tile,
   compileOsmToTiles,
   decodePolyline6,
+  simplifyPolyline,
+  areaBboxGeohashes,
+  areaCoverageGeohashes,
   fetchOverpassArea,
+  parseOsmMapXml,
+  tileIntersectsIndia,
+  TileOutsideIndiaError,
+  padBboxForNeighbours,
   runBuild,
   splitBboxForOverpass,
+  ON_DEMAND_OVERPASS_SPAN_DEG,
   type OverpassResponse,
 } from '../src/index';
 import { main } from '../src/cli';
@@ -245,6 +255,20 @@ describe('tiles-builder compiler and CLI', () => {
       }),
     ).toThrow(/gzip budget/);
 
+    const simplified = simplifyPolyline(
+      [
+        [13.35, 74.785],
+        [13.35001, 74.7854],
+        [13.35002, 74.7858],
+        [13.35, 74.792],
+      ],
+      5,
+    );
+    expect(simplified).toEqual([
+      [13.35, 74.785],
+      [13.35, 74.792],
+    ]);
+
     expect(() =>
       compileOsmToTiles([osm], {
         builtIso: '2026-12-18T12:00:00.000Z',
@@ -422,9 +446,18 @@ describe('tiles-builder compiler and CLI', () => {
       },
     });
 
-    expect(attempts).toBe(2);
+    const paddedChunks = splitBboxForOverpass(
+      padBboxForNeighbours({
+        name: 'Manipal',
+        minLat: 13.32,
+        maxLat: 13.358,
+        minLon: 74.74,
+        maxLon: 74.794,
+      }),
+    );
+    expect(attempts).toBe(paddedChunks.length + 1);
     expect(existsSync(join(tmp, 'raw', 'manipal.json'))).toBe(true);
-    expect(summary.tiles).toHaveLength(1);
+    expect(summary.tiles.length).toBeGreaterThanOrEqual(1);
     expect(summary.index.osm).toBe('2026-12-16T00:00:00.000Z');
 
     await expect(
@@ -437,6 +470,27 @@ describe('tiles-builder compiler and CLI', () => {
         },
       ),
     ).rejects.toThrow(/non-JSON/);
+  });
+
+  it('FR-CTX-01 documented boxes include the 8 neighbour cells a phone loads at the edge', () => {
+    const manipal = {
+      name: 'Manipal',
+      minLat: 13.32,
+      maxLat: 13.358,
+      minLon: 74.74,
+      maxLon: 74.794,
+    };
+    const core = new Set(areaBboxGeohashes(manipal));
+    const coverage = areaCoverageGeohashes(manipal);
+    expect(coverage.length).toBeGreaterThan(core.size);
+    const campus = ngeohash.encode(13.353, 74.79, 5);
+    expect(core.has(Gh5.parse(campus))).toBe(true);
+    for (const neighbour of ngeohash.neighbors(campus)) {
+      expect(coverage).toContain(neighbour);
+    }
+    const padded = padBboxForNeighbours(manipal);
+    expect(padded.minLat).toBeLessThan(manipal.minLat);
+    expect(padded.maxLon).toBeGreaterThan(manipal.maxLon);
   });
 
   it('FR-CTX-01 splits a city box into Overpass chunks and merges duplicate ways', async () => {
@@ -526,7 +580,7 @@ describe('tiles-builder compiler and CLI', () => {
     const areas = AreasFileSchema.parse(
       JSON.parse(readFileSync(join(dataDir, 'areas.json'), 'utf8')),
     );
-    expect(Object.keys(areas).sort()).toEqual(['manipal', 'noida', 'pune']);
+    expect(Object.keys(areas).sort()).toEqual(['manipal', 'noida', 'nuh', 'pune', 'yamuna']);
 
     const testAreas = TestAreasFileSchema.parse(
       JSON.parse(readFileSync(join(dataDir, 'test-areas.json'), 'utf8')),
@@ -560,4 +614,137 @@ describe('tiles-builder compiler and CLI', () => {
     }
     expect(hasOverrideStop).toBe(true);
   }, 30_000);
+
+  it('FR-CTX-01 checked-in tiles include every coverage cell the cached extracts can compile', () => {
+    const repoRoot = resolve(fileURLToPath(import.meta.url), '..', '..', '..', '..');
+    const dataDir = join(repoRoot, 'data');
+    const areas = AreasFileSchema.parse(
+      JSON.parse(readFileSync(join(dataDir, 'areas.json'), 'utf8')),
+    );
+    const overrides = StopOverridesFileSchema.parse(
+      JSON.parse(readFileSync(join(dataDir, 'stop-overrides.json'), 'utf8')),
+    );
+    const tilesDir = join(dataDir, 'tiles', 'v1');
+    const manifest = TileIndexSchema.parse(
+      JSON.parse(readFileSync(join(tilesDir, 'index.json'), 'utf8')),
+    );
+    const listed = new Set(manifest.tiles.map((entry) => entry.gh5));
+
+    for (const [id, bbox] of Object.entries(areas)) {
+      const raw = OverpassResponseSchema.parse(
+        JSON.parse(readFileSync(join(dataDir, 'raw', `${id}.json`), 'utf8')),
+      );
+      const allowed = new Set(areaCoverageGeohashes(bbox));
+      const compiled = compileOsmToTiles([raw], { overrides, allowedTiles: allowed });
+      for (const gh5 of compiled.tiles.keys()) {
+        expect(existsSync(join(tilesDir, `${gh5}.json`)), `${id} ${gh5} tile file`).toBe(true);
+        expect(listed.has(gh5), `${id} ${gh5} listed in index`).toBe(true);
+      }
+    }
+  }, 60_000);
+
+  it('FR-CTX-01 parses OSM map XML into the compiler Overpass shape', () => {
+    const parsed = parseOsmMapXml(`<?xml version="1.0"?>
+<osm>
+  <node id="1" lat="19.07" lon="72.87"/>
+  <node id="2" lat="19.071" lon="72.871">
+    <tag k="highway" v="traffic_signals"/>
+  </node>
+  <way id="10">
+    <nd ref="1"/>
+    <nd ref="2"/>
+    <tag k="highway" v="residential"/>
+  </way>
+</osm>`);
+    expect(parsed.elements).toHaveLength(3);
+    expect(parsed.elements[2]).toMatchObject({
+      type: 'way',
+      id: 10,
+      nodes: [1, 2],
+      tags: { highway: 'residential' },
+    });
+  });
+
+  it('FR-CTX-01 treats Mumbai as India and London as outside India', () => {
+    expect(tileIntersectsIndia('te7ud')).toBe(true);
+    expect(tileIntersectsIndia('w41fq')).toBe(true);
+    expect(tileIntersectsIndia('gcpvj')).toBe(false);
+  });
+
+  it('FR-CTX-01 refuses to compile a tile outside India', async () => {
+    await expect(compileGh5Tile('gcpvj')).rejects.toBeInstanceOf(TileOutsideIndiaError);
+  });
+
+  it('FR-CTX-01 splits a padded India cell into Overpass quarters for on-demand compile', () => {
+    const [minLat, minLon, maxLat, maxLon] = ngeohash.decode_bbox('tdr1v');
+    const chunks = splitBboxForOverpass(
+      padBboxForNeighbours({ name: 'tdr1v', minLat, maxLat, minLon, maxLon }, 0.006),
+      ON_DEMAND_OVERPASS_SPAN_DEG,
+    );
+    expect(chunks.length).toBe(4);
+  });
+
+  it('FR-CTX-01 compiles a missing India cell, including an empty road tile', async () => {
+    const empty = await compileGh5Tile('te7ud', {
+      postImpl: () =>
+        Promise.resolve({
+          status: 200,
+          body: JSON.stringify({
+            osm3s: { timestamp_osm_base: '2026-12-19T00:00:00Z' },
+            elements: [],
+          }),
+        }),
+    });
+    expect(RoadTile.parse(empty).gh5).toBe('te7ud');
+    expect(empty.ways).toEqual([]);
+
+    const [minLat, minLon, maxLat, maxLon] = ngeohash.decode_bbox('te7ud');
+    const lat = (minLat + maxLat) / 2;
+    const lon = (minLon + maxLon) / 2;
+    const withRoad = await compileGh5Tile('te7ud', {
+      postImpl: () =>
+        Promise.resolve({
+          status: 200,
+          body: JSON.stringify({
+            osm3s: { timestamp_osm_base: '2026-12-19T00:00:00Z' },
+            elements: [
+              { type: 'node', id: 1, lat, lon },
+              { type: 'node', id: 2, lat: lat + 0.0004, lon: lon + 0.0004 },
+              {
+                type: 'way',
+                id: 10,
+                nodes: [1, 2],
+                tags: { highway: 'residential' },
+              },
+            ],
+          }),
+        }),
+    });
+    expect(withRoad.ways.length).toBeGreaterThan(0);
+  });
+
+  it('FR-CTX-01 applies stop-overrides when compiling a missing India cell', async () => {
+    const gh5 = ngeohash.encode(13.35, 74.7885, 5);
+    const tile = await compileGh5Tile(gh5, {
+      overrides: [{ k: 'sig', lat: 13.35, lon: 74.7885, note: 'Missing signal' }],
+      postImpl: () =>
+        Promise.resolve({
+          status: 200,
+          body: JSON.stringify({
+            osm3s: { timestamp_osm_base: '2026-12-19T00:00:00Z' },
+            elements: [
+              { type: 'node', id: 1, lat: 13.3498, lon: 74.7883 },
+              { type: 'node', id: 2, lat: 13.3504, lon: 74.7889 },
+              {
+                type: 'way',
+                id: 10,
+                nodes: [1, 2],
+                tags: { highway: 'secondary' },
+              },
+            ],
+          }),
+        }),
+    });
+    expect(tile.stops.some((stop) => stop.src === 'override')).toBe(true);
+  });
 });

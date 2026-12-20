@@ -1,7 +1,15 @@
 import { MQTT_MAX_FILTERS_PER_SUBSCRIBE, config, type StageConfig } from '@kohra/core/contracts';
 import { connect as mqttConnect, type IClientOptions, type MqttClient } from 'mqtt';
-import { awsTarget, createAwsSession, type AwsDeps, type AwsSession } from './aws';
-import { defaultIdentityStore, type IdentityStore } from './identity-store';
+import {
+  awsTarget,
+  createAwsSession,
+  createIamSession,
+  userPoolLogins,
+  type AwsDeps,
+  type AwsSession,
+} from './aws';
+import type { TemporaryCredentials } from './cognito';
+import { defaultIdentityStore, memoryIdentityStore, type IdentityStore } from './identity-store';
 
 export type ConnectionStatus = 'connecting' | 'connected' | 'reconnecting' | 'disconnected';
 
@@ -9,9 +17,19 @@ export type ConnectionStatus = 'connecting' | 'connected' | 'reconnecting' | 'di
 export type MessageHandler = (topic: string, payload: Uint8Array) => void;
 export type StatusHandler = (status: ConnectionStatus) => void;
 
+export type IotAuth =
+  | { readonly kind: 'userPool'; readonly idToken: string }
+  | {
+      readonly kind: 'iam';
+      readonly clientId: string;
+      readonly credentials: TemporaryCredentials;
+    };
+
 export interface ConnectOptions {
   /** Local mode only. The AWS mode always uses the Cognito identity id and rejects this option. */
   clientId?: string;
+  /** AWS mode: console user-pool token, or simulator IAM credentials. Drivers omit this. */
+  auth?: IotAuth;
 }
 
 /** Apps call `createIotClient()` with nothing. Tests and the dev tools in `dev/` pass these. */
@@ -68,6 +86,7 @@ export function createIotClient(deps: IotClientDeps = {}): KohraIotClient {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let identityStore: IdentityStore | undefined;
   let session: AwsSession | undefined;
+  let sessionKey: string | undefined;
   /** AWS mode: refresh credentials and presign before every socket open. Local mode: none. */
   let beforeOpen: (() => Promise<unknown>) | undefined;
   const filters = new Set<string>();
@@ -147,6 +166,19 @@ export function createIotClient(deps: IotClientDeps = {}): KohraIotClient {
           `@kohra/iot-client: clientId is local mode only; on stage "${stage.stage}" the client id is the Cognito identity id (TD 12.4)`,
         );
       }
+      if (mode.kind === 'local' && options?.auth !== undefined) {
+        throw new Error('@kohra/iot-client: auth is AWS mode only');
+      }
+      if (mode.kind === 'aws' && options?.auth?.kind === 'iam') {
+        if (!/^sim-[A-Za-z0-9_-]{1,64}$/.test(options.auth.clientId)) {
+          throw new Error('@kohra/iot-client: simulator client id must match sim-* (TD 16.3)');
+        }
+      }
+      if (mode.kind === 'aws' && options?.auth?.kind === 'userPool' && !stage.userPoolId) {
+        throw new Error(
+          `@kohra/iot-client: stage "${stage.stage}" has no userPoolId for console sign-in`,
+        );
+      }
       await close();
       const gen = generation;
       const common: IClientOptions = {
@@ -171,14 +203,30 @@ export function createIotClient(deps: IotClientDeps = {}): KohraIotClient {
         };
       } else {
         const { target } = mode;
-        if (
-          session?.target.identityPoolId !== target.identityPoolId ||
-          session.target.iotEndpoint !== target.iotEndpoint
-        ) {
-          identityStore ??= deps.identityStore ?? defaultIdentityStore();
-          session = createAwsSession(target, identityStore, deps);
+        const auth = options?.auth;
+        const nextKey =
+          auth?.kind === 'iam'
+            ? `iam:${auth.clientId}`
+            : auth?.kind === 'userPool'
+              ? `user:${auth.idToken}`
+              : `unauth:${target.identityPoolId}:${target.iotEndpoint}`;
+        if (sessionKey !== nextKey || session === undefined) {
+          if (auth?.kind === 'iam') {
+            session = createIamSession(target, auth.clientId, auth.credentials, deps.now);
+          } else {
+            const logins =
+              auth?.kind === 'userPool' && stage.userPoolId
+                ? userPoolLogins(stage.region, stage.userPoolId, auth.idToken)
+                : undefined;
+            identityStore =
+              deps.identityStore ??
+              (logins === undefined ? defaultIdentityStore() : memoryIdentityStore());
+            session = createAwsSession(target, identityStore, { ...deps, logins });
+          }
+          sessionKey = nextKey;
         }
         const aws = session;
+        if (!aws) throw new Error('@kohra/iot-client: AWS session was not created');
         let identityId: string;
         try {
           identityId = await aws.prepare();
@@ -236,14 +284,18 @@ export function createIotClient(deps: IotClientDeps = {}): KohraIotClient {
 
     async subscribe(list) {
       const added = [...new Set(list)].filter((f) => !filters.has(f));
+      if (added.length === 0) return;
+      if (client?.connected) {
+        await sendSubscribe(client, added);
+      }
       for (const f of added) filters.add(f);
-      if (client?.connected && added.length > 0) await sendSubscribe(client, added);
     },
 
     async unsubscribe(list) {
       const removed = [...new Set(list)].filter((f) => filters.has(f));
+      if (removed.length === 0) return;
+      if (client?.connected) await sendUnsubscribe(client, removed);
       for (const f of removed) filters.delete(f);
-      if (client?.connected && removed.length > 0) await sendUnsubscribe(client, removed);
     },
 
     async publish(topic, payload) {

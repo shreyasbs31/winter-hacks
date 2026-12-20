@@ -145,10 +145,13 @@ export function createBindings(names: TableNames): HazardBindings {
       });
     },
 
-    async putDevice(did, state, ttlEpochS): Promise<void> {
-      await doc.send(
-        new PutCommand({ TableName: names.devices, Item: deviceItem(did, state, ttlEpochS) }),
-      );
+    async putDevice(did, state, ttlEpochS, oldVer): Promise<void> {
+      await put(doc, {
+        TableName: names.devices,
+        Item: deviceItem(did, state, ttlEpochS),
+        ConditionExpression: oldVer === 0 ? 'attribute_not_exists(ver)' : 'ver = :old',
+        ...(oldVer === 0 ? {} : { ExpressionAttributeValues: { ':old': oldVer } }),
+      });
     },
 
     async putMeta(home, meta: TileMeta, previous: TileMeta): Promise<void> {

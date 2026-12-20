@@ -594,15 +594,21 @@ button:disabled {
 
 /* ---------- Start ---------- */
 
+.screen.start {
+  overflow: hidden;
+}
+
 .start-body {
   flex: 1;
   min-height: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: safe center;
   gap: 1.6rem;
   text-align: center;
+  overflow-x: hidden;
+  overflow-y: auto;
 }
 
 .start-title {
@@ -707,6 +713,38 @@ button:disabled {
   align-items: flex-start;
 }
 
+@media (max-height: 700px) {
+  .start-body {
+    justify-content: flex-start;
+    gap: 1rem;
+    padding-top: 0.4rem;
+  }
+
+  .start-title {
+    font-size: 1.35rem;
+  }
+
+  .ignition-button {
+    width: min(46vw, 10.5rem);
+    height: min(46vw, 10.5rem);
+  }
+}
+
+@media (max-height: 560px) {
+  .start-body {
+    gap: 0.7rem;
+  }
+
+  .ignition-button {
+    width: min(38vw, 8.5rem);
+    height: min(38vw, 8.5rem);
+  }
+
+  .hints {
+    font-size: 0.8rem;
+  }
+}
+
 .hints svg {
   margin-top: 0.05rem;
   color: var(--accent);
@@ -764,6 +802,7 @@ button:disabled {
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
+  overflow-y: auto;
   container-type: inline-size;
   animation: screen-in 0.55s var(--ease-out) both;
 }
@@ -1467,6 +1506,12 @@ button:disabled {
   font-weight: 800;
   line-height: 1;
   letter-spacing: 0.02em;
+}
+
+.alert .status-line {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
 }
 
 .distance {

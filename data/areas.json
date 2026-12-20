@@ -19,5 +19,19 @@
     "maxLat": 18.62087,
     "minLon": 73.749847,
     "maxLon": 74.020214
+  },
+  "nuh": {
+    "name": "Delhi-Mumbai Expressway near Nuh",
+    "minLat": 28.0,
+    "maxLat": 28.16,
+    "minLon": 76.94,
+    "maxLon": 77.16
+  },
+  "yamuna": {
+    "name": "Yamuna Expressway near Mathura",
+    "minLat": 27.35,
+    "maxLat": 27.75,
+    "minLon": 77.55,
+    "maxLon": 77.9
   }
 }

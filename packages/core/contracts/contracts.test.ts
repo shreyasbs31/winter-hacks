@@ -22,6 +22,9 @@ import {
   SimCommand,
   SimFrame,
   TileState,
+  ClustersResponse,
+  IncidentsResponse,
+  MetricsResponse,
   TimeResponse,
   VisibilityResponse,
   config,
@@ -234,10 +237,13 @@ describe('topics', () => {
   it('NFR-11 topic builders carry protocol v1 and the stage (Q44)', () => {
     expect(topics.evt('dev', 'ttnfv')).toBe('kohra/v1/dev/evt/ttnfv');
     expect(topics.hz('sbx-muhir', 'tdr1v')).toBe('kohra/v1/sbx-muhir/hz/tdr1v');
+    expect(topics.hzFilter('dev')).toBe('kohra/v1/dev/hz/+');
     expect(topics.state('demo', 'tdr1v')).toBe('kohra/v1/demo/state/tdr1v');
+    expect(topics.stateFilter('dev')).toBe('kohra/v1/dev/state/+');
     expect(topics.opsClusters('dev')).toBe('kohra/v1/dev/ops/clusters');
     expect(topics.opsIncidents('dev')).toBe('kohra/v1/dev/ops/incidents');
     expect(topics.sim('dev', 'run-1')).toBe('kohra/v1/dev/sim/run-1');
+    expect(topics.simFilter('dev')).toBe('kohra/v1/dev/sim/+');
     expect(topics.simctl('dev')).toBe('kohra/v1/dev/simctl');
     expect(topics.ruleEvtState('sbx-muhir')).toBe('$aws/rules/kohra_evt_state_sbx_muhir');
     expect(topics.ruleAck('dev')).toBe('$aws/rules/kohra_ack_dev');
@@ -263,10 +269,25 @@ describe('topics', () => {
 });
 
 describe('other payloads', () => {
-  it('FR-DET-08 Ack parses and the stream form adds did and sts', () => {
+  it('FR-DET-08 FR-SPD-06 Ack parses with visibility and the stream form adds did and sts', () => {
     expect(Ack.parse(ack).src).toBe('fast');
+    expect(Ack.parse(ack).vis).toBe(150);
     expect(AckWithDid.parse({ ...ack, did: 'd', sts: 2 }).did).toBe('d');
     expect(() => Ack.parse({ ...ack, hz: td5EventStopped.hz })).toThrow();
+    const withoutVis = {
+      v: ack.v,
+      ref: ack.ref,
+      home: ack.home,
+      et: ack.et,
+      rx: ack.rx,
+      play: ack.play,
+      src: ack.src,
+      dist: ack.dist,
+      spd: ack.spd,
+      lvl: ack.lvl,
+      gh5: ack.gh5,
+    };
+    expect(() => Ack.parse(withoutVis)).toThrow();
   });
 
   it('FR-CON-04 a ResponderEvent parses; its note is at most 140 characters (Q36)', () => {
@@ -327,6 +348,21 @@ describe('other payloads', () => {
       source: 'open-meteo',
     });
     expect(TimeResponse.parse({ now: 1766030400123 }).now).toBe(1766030400123);
+  });
+
+  it('FR-CON-02 FR-CON-03 FR-CON-05 console REST envelopes parse (TD 6)', () => {
+    expect(ClustersResponse.parse({ clusters: [] }).clusters).toEqual([]);
+    expect(IncidentsResponse.parse({ incidents: [], next: null }).next).toBeNull();
+    expect(
+      MetricsResponse.parse({
+        window: '15m',
+        latencyP50: 800,
+        latencyP95: 1800,
+        acks: 0,
+        clusters: 0,
+        incidents: { UNCONFIRMED: 0, CONFIRMED: 0, CANCELLED: 0, RESOLVED: 0 },
+      }).window,
+    ).toBe('15m');
   });
 });
 

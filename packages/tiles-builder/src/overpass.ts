@@ -1,5 +1,7 @@
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { request as httpRequest } from 'node:http';
 import { request as httpsRequest } from 'node:https';
+import { join } from 'node:path';
 import { DRIVABLE_HIGHWAY_REGEX } from './osm-tags';
 import {
   AreaBboxSchema,
@@ -10,11 +12,32 @@ import {
 
 export const DEFAULT_OVERPASS_ENDPOINT = 'https://overpass-api.de/api/interpreter';
 
+/** Tried in order when the caller does not pin `--endpoint`. */
+export const OVERPASS_FALLBACK_ENDPOINTS: readonly string[] = [
+  DEFAULT_OVERPASS_ENDPOINT,
+  'https://lz4.overpass-api.de/api/interpreter',
+  'https://overpass.private.coffee/api/interpreter',
+];
+
+/**
+ * On-demand India compiles cannot wait on a timed-out public gateway.
+ * Mail.ru currently answers a quarter-cell query; the others stay as backups.
+ */
+export const ON_DEMAND_OVERPASS_ENDPOINTS: readonly string[] = [
+  'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
+  DEFAULT_OVERPASS_ENDPOINT,
+  'https://lz4.overpass-api.de/api/interpreter',
+  'https://overpass.private.coffee/api/interpreter',
+];
+
+/** Dense India cells 504 on a full padded gh5, so on-demand Overpass uses quarters. */
+export const ON_DEMAND_OVERPASS_SPAN_DEG = 0.03;
+
 /** Public Overpass gateways time out on a whole-city box, so larger areas are fetched in chunks. */
 export const MAX_OVERPASS_SPAN_DEG = 0.06;
 
 const RETRYABLE_HTTP_STATUSES = new Set([429, 502, 503, 504]);
-const CHUNK_PAUSE_MS = 2_000;
+const CHUNK_PAUSE_MS = 3_000;
 
 export interface HttpResponse {
   readonly status: number;
@@ -30,11 +53,16 @@ export type HttpPostFn = (
 
 export interface FetchOverpassOptions {
   readonly endpoint?: string;
+  readonly endpoints?: readonly string[];
   readonly timeoutMs?: number;
   readonly maxRetries?: number;
   readonly baseDelayMs?: number;
   readonly postImpl?: HttpPostFn;
   readonly sleepImpl?: (ms: number) => Promise<void>;
+  readonly cacheDir?: string;
+  readonly maxSpanDeg?: number;
+  readonly chunkPauseMs?: number;
+  readonly parallelChunks?: boolean;
 }
 
 /** Builds a single Overpass QL query covering drivable ways and expected-stop features in `bbox`. */
@@ -175,7 +203,7 @@ async function fetchOverpassBbox(
   areaId: string,
   bbox: AreaBbox,
   options: {
-    readonly endpoint: string;
+    readonly endpoints: readonly string[];
     readonly timeoutMs: number;
     readonly maxRetries: number;
     readonly baseDelayMs: number;
@@ -186,62 +214,73 @@ async function fetchOverpassBbox(
   const query = buildOverpassQuery(bbox);
   let lastError: Error = new Error(`Overpass request failed for area "${areaId}"`);
 
-  for (let attempt = 0; attempt <= options.maxRetries; attempt += 1) {
-    if (attempt > 0) {
-      await options.sleepImpl(options.baseDelayMs * 2 ** (attempt - 1));
-    }
-
-    try {
-      const response = await options.postImpl(
-        options.endpoint,
-        `data=${encodeURIComponent(query)}`,
-        {
-          'Content-Type': 'application/x-www-form-urlencoded',
-          Accept: 'application/json',
-          'User-Agent': 'kohra-tiles-builder/1.0',
-        },
-        options.timeoutMs,
-      );
-
-      if (response.status < 200 || response.status >= 300) {
-        const err = new Error(
-          `Overpass HTTP ${response.status} for area "${areaId}": ${response.body.slice(0, 200)}`,
-        );
-        if (RETRYABLE_HTTP_STATUSES.has(response.status) && attempt < options.maxRetries) {
-          lastError = err;
-          continue;
-        }
-        throw err;
+  for (const endpoint of options.endpoints) {
+    for (let attempt = 0; attempt <= options.maxRetries; attempt += 1) {
+      if (attempt > 0) {
+        await options.sleepImpl(options.baseDelayMs * 2 ** (attempt - 1));
       }
 
-      let rawJson: unknown;
       try {
-        rawJson = JSON.parse(response.body);
-      } catch {
-        throw new Error(
-          `Overpass returned non-JSON for area "${areaId}": ${response.body.slice(0, 200)}`,
+        const response = await options.postImpl(
+          endpoint,
+          `data=${encodeURIComponent(query)}`,
+          {
+            'Content-Type': 'application/x-www-form-urlencoded',
+            Accept: 'application/json',
+            'User-Agent': 'kohra-tiles-builder/1.0',
+          },
+          options.timeoutMs,
         );
-      }
 
-      const parsed = OverpassResponseSchema.parse(rawJson);
-      if (parsed.remark && parsed.elements.length === 0) {
-        throw new Error(`Overpass remark for area "${areaId}": ${parsed.remark}`);
-      }
-      return parsed;
-    } catch (err: unknown) {
-      const errorObj = err instanceof Error ? err : new Error(String(err));
-      lastError = errorObj;
-      const isSchemaOrParseError =
-        errorObj.message.includes('non-JSON') ||
-        errorObj.message.includes('Overpass remark') ||
-        errorObj.name === 'ZodError';
-      if (isSchemaOrParseError || attempt >= options.maxRetries) {
-        throw errorObj;
+        if (response.status < 200 || response.status >= 300) {
+          const err = new Error(
+            `Overpass HTTP ${response.status} for area "${areaId}": ${response.body.slice(0, 200)}`,
+          );
+          if (RETRYABLE_HTTP_STATUSES.has(response.status) && attempt < options.maxRetries) {
+            lastError = err;
+            continue;
+          }
+          throw err;
+        }
+
+        let rawJson: unknown;
+        try {
+          rawJson = JSON.parse(response.body);
+        } catch {
+          throw new Error(
+            `Overpass returned non-JSON for area "${areaId}": ${response.body.slice(0, 200)}`,
+          );
+        }
+
+        const parsed = OverpassResponseSchema.parse(rawJson);
+        if (parsed.remark && parsed.elements.length === 0) {
+          throw new Error(`Overpass remark for area "${areaId}": ${parsed.remark}`);
+        }
+        return parsed;
+      } catch (err: unknown) {
+        const errorObj = err instanceof Error ? err : new Error(String(err));
+        lastError = errorObj;
+        const isSchemaOrParseError =
+          errorObj.message.includes('non-JSON') ||
+          errorObj.message.includes('Overpass remark') ||
+          errorObj.name === 'ZodError';
+        if (isSchemaOrParseError) {
+          // HTML error pages are common on public Overpass mirrors; try the next endpoint.
+          break;
+        }
+        if (attempt >= options.maxRetries) {
+          break;
+        }
       }
     }
   }
 
   throw lastError;
+}
+
+function chunkCachePath(cacheDir: string, areaId: string, index: number, total: number): string {
+  const safe = `${areaId}-${String(index + 1)}-of-${String(total)}.json`;
+  return join(cacheDir, safe);
 }
 
 /** Fetches and validates Overpass data for `areaId`, splitting large boxes and merging chunks. */
@@ -250,32 +289,53 @@ export async function fetchOverpassArea(
   bbox: AreaBbox,
   options: FetchOverpassOptions = {},
 ): Promise<OverpassResponse> {
-  const endpoint = options.endpoint ?? DEFAULT_OVERPASS_ENDPOINT;
+  const endpoints = options.endpoint
+    ? [options.endpoint]
+    : (options.endpoints ?? OVERPASS_FALLBACK_ENDPOINTS);
   const timeoutMs = options.timeoutMs ?? 190_000;
-  const maxRetries = options.maxRetries ?? 3;
-  const baseDelayMs = options.baseDelayMs ?? 1_500;
+  const maxRetries = options.maxRetries ?? 5;
+  const baseDelayMs = options.baseDelayMs ?? 4_000;
   const postImpl = options.postImpl ?? defaultHttpPost;
   const sleepImpl = options.sleepImpl ?? defaultSleep;
-  const chunks = splitBboxForOverpass(bbox);
-  const parts: OverpassResponse[] = [];
+  const chunks = splitBboxForOverpass(bbox, options.maxSpanDeg ?? MAX_OVERPASS_SPAN_DEG);
+  const chunkPauseMs = options.chunkPauseMs ?? CHUNK_PAUSE_MS;
+  if (options.cacheDir) mkdirSync(options.cacheDir, { recursive: true });
 
-  for (let i = 0; i < chunks.length; i += 1) {
-    const chunk = chunks[i];
-    if (!chunk) continue;
-    if (i > 0) {
-      await sleepImpl(CHUNK_PAUSE_MS);
+  const fetchChunk = async (index: number): Promise<OverpassResponse> => {
+    const chunk = chunks[index];
+    if (!chunk) {
+      throw new Error(`Overpass chunk ${String(index)} is missing for area "${areaId}"`);
     }
-    const chunkId = chunks.length === 1 ? areaId : `${areaId}#${i + 1}/${chunks.length}`;
-    parts.push(
-      await fetchOverpassBbox(chunkId, chunk, {
-        endpoint,
-        timeoutMs,
-        maxRetries,
-        baseDelayMs,
-        postImpl,
-        sleepImpl,
-      }),
-    );
+    const chunkId =
+      chunks.length === 1 ? areaId : `${areaId}#${String(index + 1)}/${String(chunks.length)}`;
+    const cachePath = options.cacheDir
+      ? chunkCachePath(options.cacheDir, areaId, index, chunks.length)
+      : null;
+    if (cachePath && existsSync(cachePath)) {
+      return OverpassResponseSchema.parse(JSON.parse(readFileSync(cachePath, 'utf8')));
+    }
+    const fetched = await fetchOverpassBbox(chunkId, chunk, {
+      endpoints,
+      timeoutMs,
+      maxRetries,
+      baseDelayMs,
+      postImpl,
+      sleepImpl,
+    });
+    if (cachePath) writeFileSync(cachePath, `${JSON.stringify(fetched)}\n`, 'utf8');
+    return fetched;
+  };
+
+  if (options.parallelChunks && chunks.length > 1 && !options.cacheDir) {
+    return mergeOverpassResponses(await Promise.all(chunks.map((_, index) => fetchChunk(index))));
+  }
+
+  const parts: OverpassResponse[] = [];
+  for (let i = 0; i < chunks.length; i += 1) {
+    if (i > 0 && chunkPauseMs > 0) {
+      await sleepImpl(chunkPauseMs);
+    }
+    parts.push(await fetchChunk(i));
   }
 
   return mergeOverpassResponses(parts);

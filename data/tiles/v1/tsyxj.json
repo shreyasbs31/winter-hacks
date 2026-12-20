@@ -1,0 +1,51 @@
+{
+  "v": 1,
+  "gh5": "tsyxj",
+  "built": "2026-12-19T22:38:19.444Z",
+  "osm": "2026-12-19T22:36:30.000Z",
+  "ways": [
+    {
+      "id": 177266357,
+      "c": 5,
+      "lnk": 0,
+      "o": 0,
+      "l": 0,
+      "b": 0,
+      "t": 0,
+      "ms": null,
+      "n": null,
+      "g": "ciqkt@as`qqCEsDbAmeA~CizAzBecAfCc^~Aqe@pDiR|Wwx@`Ykp@t`@i_AfGiJ`NcKhEqFxIoZzGqWvSep@n[ecAxQ{j@lR}s@vXo}@fXy~@xVw{@nQmo@|T_{@jTcz@tTk_ApPmo@hRso@tOyo@fB}NkN{[kRec@gKmVgLgj@yXgfB}UsxAuM{x@gLwp@uRykAgNqv@oIch@s@eHD}DfIya@xFiZhO{u@rNso@tM{k@xE}TrRiq@xVsjAfIo_@hDki@sEw^y@g]p@ww@bB_tAcFo`@}E{n@sCazARsp@x@{hAxFem@vDqh@nI_\\~LmV`m@i^jLyK",
+      "nx": [],
+      "pv": []
+    },
+    {
+      "id": 177337081,
+      "c": 5,
+      "lnk": 0,
+      "o": 0,
+      "l": 0,
+      "b": 0,
+      "t": 0,
+      "ms": null,
+      "n": null,
+      "g": "}p~it@ic`sqCrLys@lEwa@nAk[g@mUeDsEkDsH~AgHpLe^hPij@nAsJk@wa@O_YYyJ{F{DeGyCqKoIdAkIbCq\\rAyWnHwf@|Pq`AtFg^|BqWbCyWuAoAyDwBiB}CEaEtAyRlKss@dJ{r@nJkk@jIsM|VgZfQwYbFuKbBqOfCqQ`DiIfFgClDqBxD}FbVej@pSug@fC_Kb@cNJuV]aSyDwZo[sYsU{Agn@l@",
+      "nx": [],
+      "pv": []
+    },
+    {
+      "id": 1872663520001,
+      "c": 5,
+      "lnk": 0,
+      "o": 0,
+      "l": 0,
+      "b": 0,
+      "t": 0,
+      "ms": null,
+      "n": null,
+      "g": "utylt@qkdtqCjSlAbR`BtSrDdUfIfl@bO`^zL|c@~L|[lIrUv@lJv@bJxCrRjKbc@lVxRn@`QbAjJ|AxSlFxUpFxOj@pJjAhGJvW?jZxA|ZhD`]bEtg@|Dlr@|DnQfBjc@vHva@tFna@|Ddf@tFfTtG|W`ItZlHpJZ`IsBlIkBbEa@jIlFxUhPxQdH~[xI`S`F|KpDj\\|PxRxGxNtH``@xUxPzHlg@dVj^vPtZpMrRxG`PjGtJfD~C`EnDtIvPrg@z@fGk@zIuE|OCbEhEvCnRhJ|EfEj@|DU~BqBbI`@bEvB|A`HlDpC~DvApIPhH[pDiE|MmFvMw@nCqLlb@yM~k@gGvRgQ|`@}Pz]gLj[cS|p@cVrp@}Odc@s_@reAcNb_@sQnh@uIdXcRbh@mQti@{Vt~@_M~k@gMfj@mJrl@gGv]kBzXEhWd@~ZjCls@zB|YbAzLFvH_BpJoE~KkEvHqHoD}LmFkMuFob@sYeg@_\\gQsNkb@ue@o_@}b@wf@cg@kN{MqQaKs[wNkb@oIed@}Ggb@mEea@}Ga[qHam@oJuRiDaIKqYxCgNBgH{@yJuB{O}HySmRuKeFoRqI_Hj@aMdD_R_@{d@BiJz@kJ?kLqDch@iUoXqHyQqDuM_ByGN_TtD{]fD{MgCyWyCee@iJuPkHgJ}HqHeGgQyBoP}FmQmEcJp@eMjA_Q`D_y@~Om_@xHwLdC{z@fRc_@zJgOjLo`@lVgSxIgRpCsM^yYqE{OuI_i@qW{ZiOqi@uX}]kIabAqVibAmZak@kLcr@{M{cAgVoMtb@_UhaAcH`UwIrR_OvTsPz`@yHvTfAjDzFJjItI`C|HyA`^sEnVuC|QsKjO_JxK_VnG",
+      "nx": [],
+      "pv": [177266352, 1292075310]
+    }
+  ],
+  "stops": []
+}

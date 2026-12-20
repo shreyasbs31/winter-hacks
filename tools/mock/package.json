@@ -9,12 +9,12 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@kohra/core": "workspace:*",
     "@kohra/fake-hazards": "workspace:*",
     "aedes": "^1.3.0",
     "ws": "^8.23.3"
   },
   "devDependencies": {
-    "@kohra/core": "workspace:*",
     "@types/ngeohash": "^0.6.8",
     "@types/ws": "^8.5.13",
     "mqtt": "^5.18.0",

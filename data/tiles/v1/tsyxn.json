@@ -1,0 +1,51 @@
+{
+  "v": 1,
+  "gh5": "tsyxn",
+  "built": "2026-12-19T22:38:19.444Z",
+  "osm": "2026-12-19T22:36:30.000Z",
+  "ways": [
+    {
+      "id": 172993039,
+      "c": 4,
+      "lnk": 0,
+      "o": 0,
+      "l": 0,
+      "b": 0,
+      "t": 0,
+      "ms": null,
+      "n": null,
+      "g": "orcht@}urqqClGa]p@kJOkK{CcNoDeL?iXt@y^`Dus@xDme@~@gLdC}VzKuQvVwUvPgTbKmGzH}VjDkIpHoQtHoKdPwGdCwOgAg\\iBuQqI_V}EiLEmJ|EyTlIgPhHqLlAyI?_KUsTgF_`@gA_Jm@sF`@yH~BuRvAyTnFqa@vIqk@tPaqAdL}t@lQwcBrWorA~X{qAxg@awAzjAitCvb@udAjPmk@|o@wfDdYsuAzGa_ArNuhB|IohArNkl@vb@kcBxG}e@PiWoBoQyH{UmCiIaVwl@uEmHkRiZoT{QiXmRaYmIeP}AqQ_KsF_HwDcEmF{DqDoEiBqIyOen@uGoZoJ}x@cGen@qMa{@iSos@_T}n@_GmPoOyJab@e`@c\\i\\cAyFaAgHmAgFsFuFgf@mTaVa[mNc[kHgPoFgIqf@iZqn@{e@m[yJaf@gRct@wa@mx@ce@id@aRmc@{Oc_@kUi\\yS{]sKoWgF{XiD{YwK_v@m_@cl@g]kUqKy[sHic@oQoTwKwgAod@{w@i\\sMuMmNeKy`@kWgQ{D}Z?}^tCaMj@iKDaI}AsKiBoSiCgN_@}USqYuCag@{EsSuEuOsIoSaGqMuBmNwA",
+      "nx": [789832780, 1829930390001],
+      "pv": []
+    },
+    {
+      "id": 789832780,
+      "c": 5,
+      "lnk": 0,
+      "o": 0,
+      "l": 0,
+      "b": 0,
+      "t": 0,
+      "ms": null,
+      "n": null,
+      "g": "atgit@euduqC|Xmd@~F{b@[e\\dEwMfBe]dCe_@pG}s@cCo[lHmL}AwNcCo`@nEeYjf@wjAjQ}o@|Lgh@~CwQjA{b@hDit@dSkz@|I{b@sYaM`Igc@fOqo@pJqb@`I{^",
+      "nx": [],
+      "pv": [172993039, 1829930390001]
+    },
+    {
+      "id": 1829930390001,
+      "c": 4,
+      "lnk": 0,
+      "o": 0,
+      "l": 0,
+      "b": 0,
+      "t": 0,
+      "ms": null,
+      "n": null,
+      "g": "atgit@euduqCsJ`MsGpJmIP}AuDiBkIyFkKiCcFyByGcWoNmb@cd@ii@c|@i[ip@gk@ql@gRyUm[qUkTyVuKiNgh@od@yJoOmIiOy[eWc`@a[gJuQoJ_IiTqLuLmFmEcOkDsSsF}OsNwV{KmGuDgI}@_Gv@sUwEuPkHcNaY}MoQsFm_A{[qg@qa@or@wRgRkBwh@n]ccBd]eM?kVkHqZmL{dB_x@}n@e_@yz@wUaAkDhD_XiCuDmLgJeLwQiPoY{JkD_\\uCuVtEep@jDk[~Bcs@j@{WtEcS?cSwMaiAcUqO_C_LmJmNkLyJ~BiTbWuYvCqOwCqo@c]q_@oYaQmNwSkH_a@kD_JtA{WlNkFtIcNjCyb@kJ}IaE_OcQkF_Agw@`K}d@xNkk@Uan@aFsLIiGkD{\\}h@gMkGyRuCkVuGun@aBc[uEkQI}IuDyMmGid@_Ekc@wJyj@JcSaFwCmK|Aee@yEuCgl@wEm[`@gZkBeP~BaNkDiTkLqJ_AoU`HyEuByRe\\_OkFmPk@aDlKyBtIuI`HqO?yHuIee@il@cHs@cf@tD}^`IgJaBs\\_Ii\\k@cSjFgWlJ_G`J_GhBsYjCcNjKqGvI",
+      "nx": [],
+      "pv": [172993039, 789832780]
+    }
+  ],
+  "stops": [{ "k": "junc", "lat": 27.955537, "lon": 76.9094112, "w": 172993039, "src": "osm" }]
+}

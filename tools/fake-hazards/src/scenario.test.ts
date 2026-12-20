@@ -28,6 +28,8 @@ describe('fake-hazards', () => {
     }
     expect(steps[3]?.state.clusters).toEqual([]);
     expect(steps[3]?.state.cleared).toEqual([`C-${hz}`]);
+    expect(DEFAULT_PLACE.road.cls).toBe('trunk');
+    expect(steps[1]?.hz).toMatchObject({ road: { cls: 'trunk' } });
   });
 
   it('FR-DET-08 ulid gives 26 Crockford characters, time first', () => {

@@ -29,12 +29,21 @@ export interface IncidentQueryResult {
   readonly next: string | null;
 }
 
+export interface ClusterEndedMarker {
+  readonly clusterId: ClusterId;
+  readonly home: Gh5;
+  readonly at: number;
+  readonly reason: 'CLEARED' | 'EXPIRED';
+}
+
 export interface IncidentRepository {
   createIfAbsent(record: IncidentRecord): Promise<PutIfAbsentResult>;
   getById(id: IncidentId): Promise<IncidentRecord | null>;
   updateConditional(record: IncidentRecord, expected: IncidentCondition): Promise<boolean>;
   markPublished(id: IncidentId, version: IncidentCondition): Promise<void>;
   listByCluster(clusterId: ClusterId): Promise<readonly IncidentRecord[]>;
+  markClusterEnded(marker: ClusterEndedMarker): Promise<void>;
+  getClusterEnded(clusterId: ClusterId): Promise<ClusterEndedMarker | null>;
   queryIncidents(query: {
     readonly status?: IncidentStatus;
     readonly bbox?: BBox;
@@ -232,10 +241,54 @@ export interface ProcessDomainEventResult {
   readonly published: readonly IncidentChange[];
 }
 
+export interface ClusterSize {
+  readonly members: number;
+  readonly qlen: number;
+}
+
+export interface ClusterSizeReader {
+  readSize(home: Gh5, clusterId: ClusterId): Promise<ClusterSize | null>;
+}
+
 interface PublishDeps {
   readonly stage: StageName;
   readonly repo: IncidentRepository;
   readonly publisher: IncidentPublisher;
+  readonly clusters?: ClusterSizeReader;
+}
+
+async function withClusterSize(record: IncidentRecord, deps: PublishDeps): Promise<IncidentRecord> {
+  if (deps.clusters === undefined) return record;
+  const size = await deps.clusters.readSize(record.home, record.clusterId);
+  if (size === null) return record;
+  return { ...record, members: size.members, qlen: size.qlen };
+}
+
+async function refreshClusterSize(
+  id: IncidentId,
+  home: Gh5,
+  clusterId: ClusterId,
+  at: number,
+  deps: PublishDeps,
+): Promise<IncidentChange | null> {
+  if (deps.clusters === undefined) return null;
+  const size = await deps.clusters.readSize(home, clusterId);
+  if (size === null) return null;
+  return updateIncidentWithRetry(
+    id,
+    (current) => {
+      if (current.members === size.members && current.qlen === size.qlen) return null;
+      const nextUpdated = Math.max(current.updated, at);
+      return {
+        ...current,
+        members: size.members,
+        qlen: size.qlen,
+        updated: nextUpdated,
+        ttl: computeIncidentTtlSeconds(nextUpdated),
+      };
+    },
+    deps,
+  );
 }
 
 async function publishPending(record: IncidentRecord, deps: PublishDeps): Promise<IncidentChange> {
@@ -252,7 +305,22 @@ async function createIncidentAndPublish(
   const pending: IncidentRecord = { ...record, publishPending: true };
   const outcome = await deps.repo.createIfAbsent(pending);
   const current = outcome === 'created' ? pending : await deps.repo.getById(record.id);
-  return current?.publishPending ? [await publishPending(current, deps)] : [];
+  const published = current?.publishPending ? [await publishPending(current, deps)] : [];
+  const ended = await deps.repo.getClusterEnded(record.clusterId);
+  if (ended === null) return published;
+  const resolved = await updateIncidentWithRetry(
+    record.id,
+    (existing) =>
+      applyClusterEnded(existing, {
+        v: 1,
+        clusterId: ended.clusterId,
+        home: ended.home,
+        at: ended.at,
+        reason: ended.reason,
+      }),
+    deps,
+  );
+  return resolved ? [...published, resolved] : published;
 }
 
 async function updateIncidentWithRetry(
@@ -277,7 +345,7 @@ async function updateIncidentWithRetry(
       return publishPending(pending, deps);
     }
   }
-  return null;
+  throw new Error(`incident ${id} lost a concurrent update`);
 }
 
 export async function processDomainEvent(
@@ -293,7 +361,7 @@ export async function processDomainEvent(
 
     case 'CrashReported': {
       const published = await createIncidentAndPublish(
-        buildCrashReportedIncident(event.detail),
+        await withClusterSize(buildCrashReportedIncident(event.detail), deps),
         deps,
       );
       return { eventType: 'CrashReported', clusterId, home, published };
@@ -314,11 +382,18 @@ export async function processDomainEvent(
         (current) => applyCrashConfirmed(current, detail),
         deps,
       );
+      const sized = await refreshClusterSize(
+        crashIncidentId(detail.hz),
+        home,
+        clusterId,
+        detail.at,
+        deps,
+      );
       return {
         eventType: 'CrashConfirmed',
         clusterId,
         home,
-        published: change ? [change] : [],
+        published: [change, sized].filter((item): item is IncidentChange => item !== null),
       };
     }
 
@@ -339,6 +414,12 @@ export async function processDomainEvent(
 
     case 'ClusterEnded': {
       const detail = event.detail;
+      await deps.repo.markClusterEnded({
+        clusterId: detail.clusterId,
+        home: detail.home,
+        at: detail.at,
+        reason: detail.reason,
+      });
       const linked = await deps.repo.listByCluster(detail.clusterId);
       const published: IncidentChange[] = [];
       for (const item of linked) {

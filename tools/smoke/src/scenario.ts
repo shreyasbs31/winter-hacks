@@ -6,6 +6,7 @@ import {
   td5EventStopped,
   type Event as PhoneEvent,
 } from '@kohra/core/contracts';
+import { encodeGh5 } from '@kohra/core/match';
 
 type Stopped = Extract<PhoneEvent, { type: 'STOPPED' }>;
 type Resumed = Extract<PhoneEvent, { type: 'RESUMED' }>;
@@ -17,45 +18,9 @@ type Resumed = Extract<PhoneEvent, { type: 'RESUMED' }>;
 export const SMOKE_LAT = 16.5;
 export const SMOKE_LON = 68.2;
 
-const BASE = '0123456789bcdefghjkmnpqrstuvwxyz';
-
 /** Geohash precision 5, the tile id (TD 5). */
 export function geohash5(lat: number, lon: number): string {
-  let latRange: [number, number] = [-90, 90];
-  let lonRange: [number, number] = [-180, 180];
-  let hash = '';
-  let bits = 0;
-  let value = 0;
-  let even = true;
-  while (hash.length < 5) {
-    if (even) {
-      const mid = (lonRange[0] + lonRange[1]) / 2;
-      if (lon >= mid) {
-        value = (value << 1) | 1;
-        lonRange = [mid, lonRange[1]];
-      } else {
-        value <<= 1;
-        lonRange = [lonRange[0], mid];
-      }
-    } else {
-      const mid = (latRange[0] + latRange[1]) / 2;
-      if (lat >= mid) {
-        value = (value << 1) | 1;
-        latRange = [mid, latRange[1]];
-      } else {
-        value <<= 1;
-        latRange = [latRange[0], mid];
-      }
-    }
-    even = !even;
-    bits += 1;
-    if (bits === 5) {
-      hash += BASE[value] ?? '';
-      bits = 0;
-      value = 0;
-    }
-  }
-  return Gh5.parse(hash);
+  return Gh5.parse(encodeGh5(lat, lon));
 }
 
 export const SMOKE_TILE = geohash5(SMOKE_LAT, SMOKE_LON);

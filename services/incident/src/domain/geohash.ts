@@ -1,53 +1,12 @@
 import { Gh5 } from '@kohra/core/contracts';
+import { encodeGh5 } from '@kohra/core/match';
 import type { BBox } from './types';
 
-const BASE32 = '0123456789bcdefghjkmnpqrstuvwxyz';
 const GEOHASH5_LON_STEP = 360 / 8192;
 const GEOHASH5_LAT_STEP = 180 / 4096;
 
 export function encodeGeohash5(lat: number, lon: number): Gh5 {
-  let minLat = -90;
-  let maxLat = 90;
-  let minLon = -180;
-  let maxLon = 180;
-  let even = true;
-  let bit = 0;
-  let ch = 0;
-  let hash = '';
-
-  while (hash.length < 5) {
-    if (even) {
-      const mid = (minLon + maxLon) / 2;
-      if (lon >= mid) {
-        ch = (ch << 1) | 1;
-        minLon = mid;
-      } else {
-        ch = ch << 1;
-        maxLon = mid;
-      }
-    } else {
-      const mid = (minLat + maxLat) / 2;
-      if (lat >= mid) {
-        ch = (ch << 1) | 1;
-        minLat = mid;
-      } else {
-        ch = ch << 1;
-        maxLat = mid;
-      }
-    }
-    even = !even;
-    bit += 1;
-    if (bit === 5) {
-      const letter = BASE32[ch];
-      if (letter === undefined) {
-        throw new Error(`Invalid geohash bit index: ${ch}`);
-      }
-      hash += letter;
-      bit = 0;
-      ch = 0;
-    }
-  }
-  return Gh5.parse(hash);
+  return Gh5.parse(encodeGh5(lat, lon));
 }
 
 export function tilesForBBox(bbox: BBox, maxTiles = 64): Gh5[] | null {

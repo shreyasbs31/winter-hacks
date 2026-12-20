@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { AudioManifest, clipUrl, keysFor, mayInterrupt } from '../src/adapters/audio-plan';
+import {
+  AudioManifest,
+  clipUrl,
+  keysFor,
+  mayInterrupt,
+  preferWaiting,
+} from '../src/adapters/audio-plan';
 
 const manifest = AudioManifest.parse({
   v: 1,
@@ -17,6 +23,12 @@ describe('audio plan', () => {
     expect(mayInterrupt('red_plus', 'red')).toBe(false);
     expect(mayInterrupt('amber', 'advice')).toBe(false);
     expect(mayInterrupt('advice', 'status')).toBe(false);
+  });
+
+  it('FR-ALR-07 FR-ALR-08 a lower line waits and Clear replaces a waiting status line', () => {
+    expect(preferWaiting(null, 'clear')).toBe(true);
+    expect(preferWaiting('status', 'clear')).toBe(true);
+    expect(preferWaiting('clear', 'status')).toBe(false);
   });
 
   it('FR-ALR-02 clips load for the chosen language only, tones always', () => {

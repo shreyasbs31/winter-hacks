@@ -34,7 +34,16 @@ jobs:
           audience: sts.amazonaws.com
       - name: cdk deploy --all
         working-directory: infra
-        run: pnpm exec cdk deploy --all -c stage=${{ inputs.stage }} --require-approval never --no-notices --no-lookups
+        run: pnpm exec cdk deploy --all --exclude Kohra-${{ inputs.stage }}-Edge -c stage=${{ inputs.stage }} --require-approval never --no-notices --no-lookups
+      - name: Build web apps
+        env:
+          VITE_KOHRA_STAGE: ${{ inputs.stage }}
+        run: pnpm --filter @kohra/drive build && pnpm --filter @kohra/console build
+      - name: Upload Origin hosting
+        run: |
+          aws s3 sync apps/drive/dist "s3://kohra-origin-web-${{ inputs.stage }}/" --delete --exclude "console/*"
+          aws s3 sync apps/console/dist "s3://kohra-origin-web-${{ inputs.stage }}/console/" --delete
+          aws s3 sync data/tiles/v1 "s3://kohra-origin-tiles-${{ inputs.stage }}/tiles/v1/"
       - name: Smoke test
         if: hashFiles('tools/smoke/package.json') != ''
         run: pnpm --filter @kohra/smoke run smoke --stage ${{ inputs.stage }}

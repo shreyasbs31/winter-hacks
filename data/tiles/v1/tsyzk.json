@@ -1,0 +1,65 @@
+{
+  "v": 1,
+  "gh5": "tsyzk",
+  "built": "2026-12-19T22:38:19.444Z",
+  "osm": "2026-12-19T22:36:30.000Z",
+  "ways": [
+    {
+      "id": 152220237,
+      "c": 4,
+      "lnk": 0,
+      "o": 0,
+      "l": 0,
+      "b": 0,
+      "t": 0,
+      "ms": null,
+      "n": null,
+      "g": "ajlnt@qg{hrCnBrJrAbuBk@`|ETjfCzCfT~HfYf]|f@dKbOlDzFtk@`~@|kBfuDjdAtkBzx@x_CbZbw@tmA|tCdFjS|Qj`Avh@~rCbv@j_Dlo@xkCtJbf@pLhz@l_@bqBfXfnA|ArnBVdO|DxKdLjKp[j_@pDbIbb@pgDh\\xjClpA~zKfiAruJ~Hvb@",
+      "nx": [],
+      "pv": []
+    },
+    {
+      "id": 314242251,
+      "c": 3,
+      "lnk": 0,
+      "o": 0,
+      "l": 0,
+      "b": 0,
+      "t": 0,
+      "ms": null,
+      "n": null,
+      "g": "ocgkt@i~}erCaLsMsGeImNeZu`AeuBu|@unBy}EihKsw@acBaFsFkDsBeF}@qt@DcgAZyJsAeFeDoDcGeL{a@gTat@cGaIcI}FqxAwaA}uAmaA_wBuyAukBasAenBixAil@ce@wl@gp@kkBwtByh@wl@e\\}VeuAocAcGeHeHcJgVoa@y]sd@aeAgsAmzAmhBucBisB}hBg~B}~AovBaLwIiS{L{iB}aAs`@cSsN{IaOcN{iA{eAs`By|Ae|BmyBobBc}AykBofBohAgeA",
+      "nx": [],
+      "pv": [3242422420002, 3242422420003]
+    },
+    {
+      "id": 1190791510,
+      "c": 6,
+      "lnk": 0,
+      "o": 0,
+      "l": 0,
+      "b": 0,
+      "t": 0,
+      "ms": null,
+      "n": null,
+      "g": "g}pnt@}|gerCbp@kFjN~AhL`E~c@lSp~Ars@rYbRhOpe@xBtC~A`K|FxSpEjLlMxVtNbUhLvLbh@k@tQsAxJwDfZkKzGaFtNuE`I_Aha@h@xg@xSjc@xT",
+      "nx": [],
+      "pv": [1190791210, 1190791507]
+    },
+    {
+      "id": 1795958220002,
+      "c": 3,
+      "lnk": 0,
+      "o": 0,
+      "l": 0,
+      "b": 0,
+      "t": 0,
+      "ms": null,
+      "n": null,
+      "g": "w}elt@anrdrCtQcYnlBiyC|jB_vC|vB}gDziByuCnhB_rC`jBovCtiBevCv}BcpD~aAa}ArI_N",
+      "nx": [3242422420001, 3242422420002],
+      "pv": [1795958220001, 5569829460001]
+    }
+  ],
+  "stops": []
+}

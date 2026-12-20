@@ -16,8 +16,10 @@ const { connectAsync } = requireMock('mqtt');
 const tile = RoadTile.parse(
   JSON.parse(await readFile(new URL('../../../data/tiles/v1/tszk9.json', import.meta.url), 'utf8')),
 );
-const way = tile.ways.find(({ id }) => id === 323456781);
+const way = tile.ways.find(({ id }) => id === 193932122);
 assert(way);
+assert(way.n === 'Yamuna Expressway');
+assert(way.o === 1);
 const points = decodePolyline6(way.g);
 const start = points[0];
 assert(start);
@@ -127,6 +129,7 @@ try {
   await page.getByRole('combobox', { name: 'Matched road' }).selectOption(String(way.id));
   await page.getByRole('spinbutton', { name: 'Speed (km/h)' }).fill(String(replayKmh));
   await page.getByRole('button', { name: 'Start route replay' }).click();
+  await page.getByText(`Matched road ${way.id} / 1`).waitFor();
   const red = page
     .getByRole('alert')
     .filter({ has: page.getByRole('heading', { name: 'STOPPED', exact: true }) });

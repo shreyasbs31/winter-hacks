@@ -215,12 +215,14 @@ export function deviceItem(
   state: DeviceState,
   ttlEpochS: number,
 ): Record<string, unknown> {
-  return { PK: devicePk(did), recentHz: state.recentHz, ttl: ttlEpochS };
+  return { PK: devicePk(did), recentHz: state.recentHz, ver: state.ver, ttl: ttlEpochS };
 }
 
 export function readDevice(item: Record<string, unknown>): DeviceState {
   const parsed = z.array(RecentItem).safeParse(item.recentHz ?? []);
   if (!parsed.success) fail('device item');
   const recentHz: RecentHz[] = parsed.data;
-  return { recentHz };
+  const ver =
+    typeof item.ver === 'number' && Number.isInteger(item.ver) && item.ver >= 0 ? item.ver : 0;
+  return { recentHz, ver };
 }

@@ -4,6 +4,8 @@ import { z } from 'zod';
 import demoStageRaw from '../../../../stages/demo.json';
 import devStageRaw from '../../../../stages/dev.json';
 import localStageRaw from '../../../../stages/local.json';
+import sbxMuhirStageRaw from '../../../../stages/sbx-muhir.json';
+import sbxShreyasStageRaw from '../../../../stages/sbx-shreyas.json';
 import testAreasRaw from '../../../../data/test-areas.json';
 
 const TestAreasSchema = z.array(
@@ -26,6 +28,8 @@ const RAW_STAGES: Readonly<Record<string, unknown>> = {
   local: localStageRaw,
   dev: devStageRaw,
   demo: demoStageRaw,
+  'sbx-muhir': sbxMuhirStageRaw,
+  'sbx-shreyas': sbxShreyasStageRaw,
 };
 
 export function resolveStageConfig(rawStage: unknown, loc?: LocationLike | null): StageConfigType {

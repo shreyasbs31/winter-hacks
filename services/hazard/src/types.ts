@@ -15,6 +15,7 @@ export interface RecentHz {
 /** `kohra-devices` row: hazard ids this device started inside `rate.windowS`. */
 export interface DeviceState {
   readonly recentHz: readonly RecentHz[];
+  readonly ver: number;
 }
 
 /**

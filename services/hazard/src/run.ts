@@ -26,7 +26,7 @@ export interface HazardPorts {
   loadTile(home: string): Promise<TileStore>;
   loadDevices(dids: readonly string[]): Promise<Readonly<Record<string, DeviceState>>>;
   putCluster(home: string, stored: StoredCluster, oldVer: number): Promise<void>;
-  putDevice(did: string, state: DeviceState, ttlEpochS: number): Promise<void>;
+  putDevice(did: string, state: DeviceState, ttlEpochS: number, oldVer: number): Promise<void>;
   putMeta(home: string, meta: TileMeta, previous: TileMeta): Promise<void>;
   publish(message: PlannedPublish): Promise<void>;
   putDomain(entries: readonly DomainPutEventsEntry[]): Promise<void>;
@@ -46,7 +46,7 @@ async function execute(
     if (tile.domain.length > 0) await ports.putDomain(tile.domain);
     for (const put of tile.clusterPuts) await ports.putCluster(tile.home, put.stored, put.oldVer);
     for (const put of tile.devicePuts) {
-      await ports.putDevice(put.did, put.state, deviceTtlEpochS(started));
+      await ports.putDevice(put.did, put.state, deviceTtlEpochS(started), put.state.ver - 1);
     }
     if (tile.state !== null && tile.meta !== null) {
       if (tile.delayMs > 0) await ports.sleep(tile.delayMs);

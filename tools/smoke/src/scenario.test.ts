@@ -13,6 +13,7 @@ describe('smoke scenario', () => {
   it('FR-RLY-03 the smoke tile is a geohash off the test corridors and the event is a simulated STOPPED', () => {
     expect(SMOKE_TILE).toBe(geohash5(16.5, 68.2));
     expect(Gh5.parse(SMOKE_TILE)).toBe('tdbmz');
+    expect(geohash5(28.125, 77.16796875)).toBe('tsyzg');
     expect(['ttnfv', 'tsyz8', 'tdm5v', 'tszhr']).not.toContain(SMOKE_TILE);
     const now = 1_766_030_400_123;
     const stopped = smokeStopped(now);

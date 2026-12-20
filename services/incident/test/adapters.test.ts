@@ -63,9 +63,16 @@ describe('incident AWS adapters', () => {
     expect(await repo.createIfAbsent(record)).toBe('already_exists');
     expect(sent[0]).toBeInstanceOf(PutCommand);
     expect((sent[0] as PutCommand).input.ConditionExpression).toBe('attribute_not_exists(PK)');
+    expect(sent[1]).toBeInstanceOf(UpdateCommand);
+    expect((sent[1] as UpdateCommand).input.Key).toEqual({
+      PK: 'CLINK#C-01JFXA0000CRASH0000000000A',
+    });
 
     await repo.listByCluster('C-01JFXA0000CRASH0000000000A');
-    expect((sent[2] as QueryCommand).input.IndexName).toBe('byCluster');
+    expect(sent.some((cmd) => cmd instanceof GetCommand)).toBe(true);
+    expect(
+      sent.some((cmd) => cmd instanceof QueryCommand && cmd.input.IndexName === 'byCluster'),
+    ).toBe(true);
 
     const counts = await repo.countByStatus();
     expect(counts.CONFIRMED).toBe(2);
@@ -79,7 +86,7 @@ describe('incident AWS adapters', () => {
       lvl: 'RED_PLUS',
       kind: 'CRASH',
       state: 'ACTIVE',
-      road: { way: 1, dir: 1, layer: 0, cls: 'motorway' },
+      road: { way: 1, dir: 1, layer: 0, cls: 'motorway', name: 'NH48' },
       head: { lat: 28.07121, lon: 77.03452, way: 1, dir: 1, layer: 0, s: 100 },
       tail: { lat: 28.07433, lon: 77.03401, way: 1, dir: 1, layer: 0, s: 50 },
       qlen: 50,
@@ -111,6 +118,7 @@ describe('incident AWS adapters', () => {
     expect(smallClusters).toHaveLength(1);
     expect(smallClusters[0]?.members).toBe(2);
     expect(smallClusters[0]?.warned).toBe(3);
+    expect(smallClusters[0]?.road).toEqual({ way: 1, dir: 1, layer: 0, cls: 'motorway' });
     expect(JSON.stringify(smallClusters)).not.toContain('did-secret');
     expect(JSON.stringify(smallClusters)).not.toContain('hash1');
 

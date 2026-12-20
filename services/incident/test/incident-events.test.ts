@@ -4,7 +4,12 @@ import { buildSamples, toLambdaEvents } from '../../../tools/sample-domain-event
 import { IncidentNotFoundForTransitionError } from '../src/domain/incidents';
 import { INCIDENT_TTL_SECONDS } from '../src/domain/types';
 import { createEventBridgeHandler } from '../src/handlers/eventbridge';
-import { createLogCapture, InMemoryIncidentRepository, RecordingIncidentPublisher } from './fakes';
+import {
+  createLogCapture,
+  InMemoryClusterReader,
+  InMemoryIncidentRepository,
+  RecordingIncidentPublisher,
+} from './fakes';
 
 describe('incident EventBridge consumer', () => {
   const now = 1_766_030_400_000;
@@ -52,6 +57,47 @@ describe('incident EventBridge consumer', () => {
     expect(resolvedPileup?.qlen).toBe(320);
     expect(cancelledCrash?.status).toBe('CANCELLED');
     expect(cancelledCrash?.roadName).toBeNull();
+  });
+
+  it('FR-SOS-06 ClusterEnded that arrives before CrashReported still resolves the later incident', async () => {
+    const repo = new InMemoryIncidentRepository();
+    const publisher = new RecordingIncidentPublisher();
+    const handle = createEventBridgeHandler({ stage: 'dev', repo, publisher });
+    const hz = '01JFXB0000REORD0000000000D';
+    const clusterId = `C-${hz}`;
+
+    await handle({
+      source: 'kohra.hazard',
+      'detail-type': 'ClusterEnded',
+      detail: {
+        v: 1,
+        clusterId,
+        home: 'tsyz8',
+        at: now + 2_000,
+        reason: 'CLEARED',
+      },
+    });
+    await handle({
+      source: 'kohra.hazard',
+      'detail-type': 'CrashReported',
+      detail: {
+        v: 1,
+        clusterId,
+        home: 'tsyz8',
+        at: now + 1_000,
+        hz,
+        pos: { lat: 28.07121, lon: 77.03452 },
+        roadName: 'NH 48',
+        hdg: 92,
+      },
+    });
+
+    const incident = await repo.getById(IncidentId.parse(`I-${hz}`));
+    expect(incident?.status).toBe('RESOLVED');
+    expect(incident?.timeline.map((entry) => entry.event)).toEqual([
+      'CrashReported',
+      'ClusterEnded',
+    ]);
   });
 
   it('FR-SOS-06 ClusterEnded resolves active incidents for clusterId and leaves CANCELLED untouched', async () => {
@@ -110,6 +156,54 @@ describe('incident EventBridge consumer', () => {
       CANCELLED: 1,
       RESOLVED: 2,
     });
+  });
+
+  it('FR-SOS-06 CrashReported copies members and qlen from the live cluster', async () => {
+    const repo = new InMemoryIncidentRepository();
+    const publisher = new RecordingIncidentPublisher();
+    const handle = createEventBridgeHandler({
+      stage: 'dev',
+      repo,
+      publisher,
+      clusters: new InMemoryClusterReader([
+        {
+          id: crashClusterId,
+          lvl: 'RED_PLUS',
+          kind: 'CRASH',
+          state: 'ACTIVE',
+          road: { way: 1, dir: 1, layer: 0, cls: 'motorway' },
+          head: { lat: 28.07121, lon: 77.03452, way: 1, dir: 1, layer: 0, s: 100 },
+          tail: { lat: 28.07433, lon: 77.03401, way: 1, dir: 1, layer: 0, s: 50 },
+          qlen: 345,
+          members: 3,
+          warned: 2,
+          hzs: ['01JFXA0000CRASH0000000000A'],
+          since: now,
+          updated: now,
+          expires: now + 1_800_000,
+          gh5: 'tsyz8',
+        },
+      ]),
+    });
+
+    await handle({
+      source: 'kohra.hazard',
+      'detail-type': 'CrashReported',
+      detail: {
+        v: 1,
+        clusterId: crashClusterId,
+        home: 'tsyz8',
+        at: now,
+        hz: '01JFXA0000CRASH0000000000A',
+        pos: { lat: 28.07121, lon: 77.03452 },
+        roadName: 'NH 48',
+        hdg: 92,
+      },
+    });
+
+    const incident = await repo.getById(crashIncidentKey);
+    expect(incident?.members).toBe(3);
+    expect(incident?.qlen).toBe(345);
   });
 
   it('FR-SOS-06 retries publication after the incident write succeeds and MQTT fails', async () => {

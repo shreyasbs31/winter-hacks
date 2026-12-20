@@ -31,6 +31,7 @@ export interface AttachLogger {
 
 export interface IotAttachHandlerDeps {
   readonly policyName: string;
+  readonly adminPolicyName?: string;
   readonly attacher: IotPolicyAttacher;
   readonly identities: CognitoIdentityResolver;
   readonly logger?: AttachLogger;
@@ -116,10 +117,11 @@ export function createIotAttachHandler(
 
     try {
       const claims = extractJwtClaims(event);
-      requireResponderGroup(claims, path);
+      const { groups } = requireResponderGroup(claims, path);
       if (deps.policyName.trim().length === 0) {
         throw new Error('CONSOLE_IOT_POLICY_NAME is not configured');
       }
+      const admin = groups.includes('admins');
       const { identityId } = parseAttachRequestBody(decodeBody(event), path);
       const idToken = claims && readIdToken(event.headers['authorization'], claims);
       const callerIdentityId = idToken ? await deps.identities.resolve(idToken) : null;
@@ -137,8 +139,15 @@ export function createIotAttachHandler(
           instance: path,
         });
       }
+      if (admin && (!deps.adminPolicyName || deps.adminPolicyName.trim().length === 0)) {
+        throw new Error('ADMIN_IOT_POLICY_NAME is not configured');
+      }
+      const policyName =
+        admin && deps.adminPolicyName && deps.adminPolicyName.trim().length > 0
+          ? deps.adminPolicyName
+          : deps.policyName;
       await deps.attacher.attachPolicy({
-        policyName: deps.policyName,
+        policyName,
         target: callerIdentityId,
       });
       logger.info({ msg: 'iot.attach.ok', statusCode: 204, requestId });
@@ -189,8 +198,10 @@ export async function handler(
   if (!cachedHandler) {
     const policyName =
       process.env['CONSOLE_IOT_POLICY_NAME'] ?? process.env['IOT_POLICY_NAME'] ?? '';
+    const adminPolicyName = process.env['ADMIN_IOT_POLICY_NAME'] ?? '';
     cachedHandler = createIotAttachHandler({
       policyName,
+      adminPolicyName,
       attacher: createIotPolicyAttacher(),
       identities: createCognitoIdentityResolver({
         identityPoolId: process.env['COGNITO_IDENTITY_POOL_ID'] ?? '',

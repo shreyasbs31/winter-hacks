@@ -1,0 +1,251 @@
+{
+  "label": "simulation estimate",
+  "scenario": "replay-nuh",
+  "seeds": 3,
+  "parameters": {
+    "carDesiredMs": 25,
+    "heavyDesiredMs": 20,
+    "headwayS": 1.2,
+    "accelMs2": 1.5,
+    "comfortBrakeMs2": 3,
+    "minGapM": 2,
+    "carMaxBrakeMs2": 6,
+    "heavyMaxBrakeMs2": 4.5,
+    "kohraBrakeMs2": 3,
+    "triggerS": 10,
+    "triggerBrakeMs2": 7,
+    "vehicles": 30,
+    "heavyShare": 0.3,
+    "startSpeedMinKmh": 70,
+    "startSpeedMaxKmh": 90,
+    "headwayMinS": 1,
+    "headwayMaxS": 1.5,
+    "gpsNoiseM": 3,
+    "frameHz": 2,
+    "replayVisM": 15,
+    "adoptionLevels": [
+      0,
+      10,
+      30,
+      60,
+      100
+    ],
+    "batchSeeds": 20,
+    "latencyP50Ms": 800,
+    "latencyP95Ms": 1800
+  },
+  "rows": [
+    {
+      "scenario": "replay-nuh",
+      "adoption": 0,
+      "seed": 1,
+      "collisions": 23,
+      "meanImpactMs": 12.03614164784923,
+      "stoppedSafely": 0,
+      "meanLeadTimeS": 0,
+      "meanAlertLatencyMs": 0,
+      "clusters": 0
+    },
+    {
+      "scenario": "replay-nuh",
+      "adoption": 0,
+      "seed": 2,
+      "collisions": 25,
+      "meanImpactMs": 15.475320516914996,
+      "stoppedSafely": 0,
+      "meanLeadTimeS": 0,
+      "meanAlertLatencyMs": 0,
+      "clusters": 0
+    },
+    {
+      "scenario": "replay-nuh",
+      "adoption": 0,
+      "seed": 3,
+      "collisions": 23,
+      "meanImpactMs": 12.916825686122909,
+      "stoppedSafely": 0,
+      "meanLeadTimeS": 0,
+      "meanAlertLatencyMs": 0,
+      "clusters": 0
+    },
+    {
+      "scenario": "replay-nuh",
+      "adoption": 10,
+      "seed": 1,
+      "collisions": 22,
+      "meanImpactMs": 11.708639044990228,
+      "stoppedSafely": 0,
+      "meanLeadTimeS": 37,
+      "meanAlertLatencyMs": 2000,
+      "clusters": 1
+    },
+    {
+      "scenario": "replay-nuh",
+      "adoption": 10,
+      "seed": 2,
+      "collisions": 21,
+      "meanImpactMs": 16.5345401660964,
+      "stoppedSafely": 3,
+      "meanLeadTimeS": 34.5,
+      "meanAlertLatencyMs": 3090.909090909091,
+      "clusters": 2
+    },
+    {
+      "scenario": "replay-nuh",
+      "adoption": 10,
+      "seed": 3,
+      "collisions": 18,
+      "meanImpactMs": 12.371812313310834,
+      "stoppedSafely": 1,
+      "meanLeadTimeS": 34.5,
+      "meanAlertLatencyMs": 4000,
+      "clusters": 1
+    },
+    {
+      "scenario": "replay-nuh",
+      "adoption": 30,
+      "seed": 1,
+      "collisions": 11,
+      "meanImpactMs": 10.495800392807155,
+      "stoppedSafely": 4,
+      "meanLeadTimeS": 42.9,
+      "meanAlertLatencyMs": 3125,
+      "clusters": 2
+    },
+    {
+      "scenario": "replay-nuh",
+      "adoption": 30,
+      "seed": 2,
+      "collisions": 17,
+      "meanImpactMs": 14.98903167506585,
+      "stoppedSafely": 5,
+      "meanLeadTimeS": 36.142857142857146,
+      "meanAlertLatencyMs": 4736.8421052631575,
+      "clusters": 2
+    },
+    {
+      "scenario": "replay-nuh",
+      "adoption": 30,
+      "seed": 3,
+      "collisions": 17,
+      "meanImpactMs": 15.601524200681725,
+      "stoppedSafely": 1,
+      "meanLeadTimeS": 36.75,
+      "meanAlertLatencyMs": 5363.636363636364,
+      "clusters": 2
+    },
+    {
+      "scenario": "replay-nuh",
+      "adoption": 60,
+      "seed": 1,
+      "collisions": 7,
+      "meanImpactMs": 13.042190929056149,
+      "stoppedSafely": 6,
+      "meanLeadTimeS": 42.8235294117647,
+      "meanAlertLatencyMs": 3739.1304347826085,
+      "clusters": 2
+    },
+    {
+      "scenario": "replay-nuh",
+      "adoption": 60,
+      "seed": 2,
+      "collisions": 8,
+      "meanImpactMs": 14.415141359407633,
+      "stoppedSafely": 8,
+      "meanLeadTimeS": 38.285714285714285,
+      "meanAlertLatencyMs": 2755.5555555555557,
+      "clusters": 2
+    },
+    {
+      "scenario": "replay-nuh",
+      "adoption": 60,
+      "seed": 3,
+      "collisions": 11,
+      "meanImpactMs": 12.08255376213753,
+      "stoppedSafely": 9,
+      "meanLeadTimeS": 40,
+      "meanAlertLatencyMs": 2657.8947368421054,
+      "clusters": 3
+    },
+    {
+      "scenario": "replay-nuh",
+      "adoption": 100,
+      "seed": 1,
+      "collisions": 5,
+      "meanImpactMs": 15.141103676027276,
+      "stoppedSafely": 6,
+      "meanLeadTimeS": 41.857142857142854,
+      "meanAlertLatencyMs": 2116.6666666666665,
+      "clusters": 3
+    },
+    {
+      "scenario": "replay-nuh",
+      "adoption": 100,
+      "seed": 2,
+      "collisions": 0,
+      "meanImpactMs": 0,
+      "stoppedSafely": 4,
+      "meanLeadTimeS": 41.75,
+      "meanAlertLatencyMs": 3065.7894736842104,
+      "clusters": 2
+    },
+    {
+      "scenario": "replay-nuh",
+      "adoption": 100,
+      "seed": 3,
+      "collisions": 4,
+      "meanImpactMs": 14.44083388220534,
+      "stoppedSafely": 5,
+      "meanLeadTimeS": 41.925925925925924,
+      "meanAlertLatencyMs": 2785.714285714286,
+      "clusters": 3
+    }
+  ],
+  "byAdoption": [
+    {
+      "adoption": 0,
+      "runs": 3,
+      "meanCollisions": 23.666666666666668,
+      "meanImpactMs": 13.47609595029571,
+      "meanStoppedSafely": 0,
+      "meanLeadTimeS": 0,
+      "meanAlertLatencyMs": 0
+    },
+    {
+      "adoption": 10,
+      "runs": 3,
+      "meanCollisions": 20.333333333333332,
+      "meanImpactMs": 13.538330508132487,
+      "meanStoppedSafely": 1.3333333333333333,
+      "meanLeadTimeS": 35.333333333333336,
+      "meanAlertLatencyMs": 3030.3030303030305
+    },
+    {
+      "adoption": 30,
+      "runs": 3,
+      "meanCollisions": 15,
+      "meanImpactMs": 13.695452089518243,
+      "meanStoppedSafely": 3.3333333333333335,
+      "meanLeadTimeS": 38.59761904761905,
+      "meanAlertLatencyMs": 4408.4928229665065
+    },
+    {
+      "adoption": 60,
+      "runs": 3,
+      "meanCollisions": 8.666666666666666,
+      "meanImpactMs": 13.179962016867103,
+      "meanStoppedSafely": 7.666666666666667,
+      "meanLeadTimeS": 40.36974789915966,
+      "meanAlertLatencyMs": 3050.860242393423
+    },
+    {
+      "adoption": 100,
+      "runs": 3,
+      "meanCollisions": 3,
+      "meanImpactMs": 9.860645852744206,
+      "meanStoppedSafely": 5,
+      "meanLeadTimeS": 41.84435626102293,
+      "meanAlertLatencyMs": 2656.0568086883873
+    }
+  ]
+}

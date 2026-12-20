@@ -7,8 +7,12 @@ import type {
   LatLon,
   RoadTile,
   StageConfig,
+  TileCluster,
   TileState,
   VehicleProfile,
+  Hz,
+  RoadClass,
+  RoadDir,
 } from '@kohra/core/contracts';
 import type { DetectorOptions, HazardDetector } from '@kohra/core/detect';
 import type { SpeedEstimator } from '@kohra/core/estimate';
@@ -144,11 +148,11 @@ export interface OutboxEntry {
   readonly queuedAtMs: number;
 }
 
-export interface TraceSample {
-  readonly kind: 'gps' | 'motion';
-  readonly tMs: number;
-  readonly data: RawGpsFix | RawMotionSample;
-}
+export type TraceSample =
+  | { readonly kind: 'gps'; readonly tMs: number; readonly data: RawGpsFix }
+  | { readonly kind: 'motion'; readonly tMs: number; readonly data: RawMotionSample }
+  | { readonly kind: 'hz'; readonly tMs: number; readonly data: HzPayload }
+  | { readonly kind: 'state'; readonly tMs: number; readonly data: TileState };
 
 export interface DriveSessionRecord {
   readonly startedAtMs: number;
@@ -167,6 +171,34 @@ export interface PersistedDriveData {
   readonly driveSession: DriveSessionRecord | null;
   readonly debugEnabled: boolean;
   readonly traces: readonly TraceSample[];
+  readonly hazardCache: HazardCache;
+}
+
+export interface HazardCache {
+  readonly clusters: readonly {
+    readonly cluster: TileCluster;
+    readonly home: Gh5;
+    readonly receivedAtMs: number;
+  }[];
+  readonly fast: readonly {
+    readonly id: Hz;
+    readonly home: Gh5;
+    readonly gh5: Gh5;
+    readonly type: 'HARD_BRAKE' | 'STOPPED' | 'CRASH' | 'TEAM';
+    readonly gradual: boolean;
+    readonly lat: number;
+    readonly lon: number;
+    readonly way: number | null;
+    readonly dir: RoadDir | null;
+    readonly layer: number | null;
+    readonly cls: RoadClass | null;
+    readonly s: number | null;
+    readonly hdg: number | null;
+    readonly eventTMs: number;
+    readonly receivedAtMs: number;
+    readonly updatedAtMs: number;
+    readonly expiresAtMs: number;
+  }[];
 }
 
 export interface StoragePort {
@@ -182,6 +214,7 @@ export interface StoragePort {
   saveDriveSession(session: DriveSessionRecord | null): Promise<void>;
   saveDebugEnabled(enabled: boolean): Promise<void>;
   saveTraces(traces: readonly TraceSample[]): Promise<void>;
+  saveHazardCache(cache: HazardCache): Promise<void>;
   wipeAll(): Promise<void>;
 }
 
@@ -212,6 +245,7 @@ export interface ClockPort {
   nowMs(): number;
   toServerMs(deviceMs: number): number;
   offsetMs(): number;
+  restoreOffset(offsetMs: number): void;
   refreshOffset(): Promise<number>;
   nudgeFromServerTs(serverTsMs: number): void;
 }
@@ -232,6 +266,7 @@ export interface DebugConsolePort {
   onReducedMotionChange(handler: (reduced: boolean) => void): () => void;
   geohash5(lat: number, lon: number): Gh5;
   neighbors9(gh5: Gh5): readonly Gh5[];
+  downloadJson(filename: string, value: unknown): void;
 }
 
 export interface CoreFactories {

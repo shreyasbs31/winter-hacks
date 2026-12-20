@@ -428,7 +428,7 @@ export default defineConfig(
     },
   },
   {
-    files: ['services/{incident,iot-attach}/src/**/*.ts'],
+    files: ['services/{incident,iot-attach,visibility}/src/**/*.ts'],
     ignores: ['**/*.test.*'],
     rules: {
       ...STRICT_TS_RULES,
@@ -443,7 +443,7 @@ export default defineConfig(
     },
   },
   {
-    files: ['services/{incident,iot-attach}/src/domain/**/*.ts'],
+    files: ['services/{incident,iot-attach,visibility}/src/domain/**/*.ts'],
     ignores: ['**/*.test.*'],
     rules: {
       ...STRICT_TS_RULES,

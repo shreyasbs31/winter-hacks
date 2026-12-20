@@ -82,7 +82,8 @@
       "forecast": "Forecast",
       "user": "Set by you",
       "default": "Default"
-    }
+    },
+    "visAgeMin": "{min} min old"
   },
   "map": {
     "back": "Drive",
@@ -180,6 +181,8 @@
     "stageLabel": "Stage",
     "matchLabel": "Matched road",
     "unmatched": "Unmatched",
+    "stopLabel": "Stop context",
+    "stopUnexpected": "unexpected",
     "pathLabel": "Look-ahead path",
     "testAreaLabel": "Test area",
     "outboxLabel": "Outbox queued",
@@ -189,6 +192,7 @@
     "startTrace": "Record trace",
     "stopTrace": "Stop trace",
     "traceCount": "Recorded samples",
+    "downloadTrace": "Download trace",
     "replayTitle": "Route replay (SIMULATED)",
     "replaySpeed": "Speed (km/h)",
     "startReplay": "Start route replay",

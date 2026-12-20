@@ -25,7 +25,7 @@ import {
   shouldMergeIntoPlace,
   type MergePoint,
 } from '@kohra/core/relevance';
-import { levelOf } from '@kohra/core/severity';
+import { levelOf, type PlaceBeacon } from '@kohra/core/severity';
 import type { ClipId } from '../i18n';
 import type { DebugHazardRow } from './state';
 
@@ -175,6 +175,45 @@ function clusterPointsForPlace(
   return [placePoint(place)];
 }
 
+function beaconFromFast(hazard: HeldFastHazard): PlaceBeacon {
+  return {
+    kind: hazard.type,
+    gradual: hazard.gradual,
+    device: hazard.id,
+    expires: hazard.expiresAtMs,
+  };
+}
+
+/** Merge a fast hazard into a place, extend `hzs`, and recompute the place with `levelOf`. */
+function mergeHazardIntoPlace(
+  existing: RelayPlace,
+  hz: Hz,
+  hazard: HeldFastHazard,
+  fastHazards: ReadonlyMap<Hz, HeldFastHazard>,
+  nowMs: number,
+): RelayPlace {
+  const hzs = existing.hzs.includes(hz) ? existing.hzs : [...existing.hzs, hz];
+  if (existing.isOldOffline) return { ...existing, hzs };
+
+  const beacons: PlaceBeacon[] = [];
+  for (const id of hzs) {
+    const held = fastHazards.get(id);
+    if (held !== undefined && !isPlaceExpired(nowMs, held.expiresAtMs)) {
+      beacons.push(beaconFromFast(held));
+    }
+  }
+  if (beacons.length === hzs.length && beacons.length > 0) {
+    const place = levelOf({ beacons, queue: [] }, nowMs);
+    if (place !== null) return { ...existing, hzs, lvl: place.lvl, kind: place.kind };
+  }
+
+  const incoming = levelOf({ kind: hazard.type, gradual: hazard.gradual });
+  if (LEVEL_RANK[incoming] > LEVEL_RANK[existing.lvl]) {
+    return { ...existing, hzs, lvl: incoming, kind: hazard.type };
+  }
+  return { ...existing, hzs };
+}
+
 export function mergeRelayPlaces(opts: {
   readonly clusters: ReadonlyMap<ClusterId, HeldCluster>;
   readonly fastHazards: ReadonlyMap<Hz, HeldFastHazard>;
@@ -196,6 +235,7 @@ export function mergeRelayPlaces(opts: {
     let kind: ClusterKind | 'OLD' = c.kind;
     let isOldOffline = false;
 
+    if (isPlaceExpired(opts.nowMs, c.expires)) continue;
     if (!opts.isOnline && opts.offlineSinceMs !== null) {
       const refTime = Math.max(c.updated, opts.offlineSinceMs);
       const ageS = (opts.nowMs - refTime) / 1000;
@@ -205,8 +245,6 @@ export function mergeRelayPlaces(opts: {
         kind = 'OLD';
         isOldOffline = true;
       }
-    } else if (isPlaceExpired(opts.nowMs, c.expires)) {
-      continue;
     }
 
     places.push({
@@ -238,6 +276,7 @@ export function mergeRelayPlaces(opts: {
     let kind: ClusterKind | 'OLD' = fh.type;
     let isOldOffline = false;
 
+    if (isPlaceExpired(opts.nowMs, fh.expiresAtMs)) continue;
     if (!opts.isOnline && opts.offlineSinceMs !== null) {
       const refTime = Math.max(fh.updatedAtMs, opts.offlineSinceMs);
       const ageS = (opts.nowMs - refTime) / 1000;
@@ -247,8 +286,6 @@ export function mergeRelayPlaces(opts: {
         kind = 'OLD';
         isOldOffline = true;
       }
-    } else if (isPlaceExpired(opts.nowMs, fh.expiresAtMs)) {
-      continue;
     }
 
     const hazardPoint: MergePoint = {
@@ -271,8 +308,8 @@ export function mergeRelayPlaces(opts: {
 
     if (mergedIndex >= 0) {
       const existing = places[mergedIndex];
-      if (existing && LEVEL_RANK[lvl] > LEVEL_RANK[existing.lvl]) {
-        places[mergedIndex] = { ...existing, lvl, kind };
+      if (existing) {
+        places[mergedIndex] = mergeHazardIntoPlace(existing, hz, fh, opts.fastHazards, opts.nowMs);
       }
       continue;
     }

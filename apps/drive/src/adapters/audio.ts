@@ -8,6 +8,7 @@ import {
   clipUrl,
   keysFor,
   mayInterrupt,
+  preferWaiting,
   toneKey,
   type ToneName,
 } from './audio-plan';
@@ -39,6 +40,7 @@ export function createAudioAdapter(): AudioPort {
   const available = new Set<string>();
   let locale: LocaleCode = 'en-IN';
   let playing: AudioPriority | null = null;
+  let waiting: AudioRequest | null = null;
   let token = 0;
   let beep: ReturnType<typeof setInterval> | undefined;
   let beepMs: number | null = null;
@@ -155,19 +157,21 @@ export function createAudioAdapter(): AudioPort {
         for (const key of keys) available.add(key);
         return;
       }
-      await Promise.all(
-        keys
-          .filter((key) => !buffers.has(key))
-          .map(async (key) => {
-            try {
-              const response = await fetch(clipUrl(base, key));
-              if (!response.ok || !context) return;
-              buffers.set(key, await context.decodeAudioData(await response.arrayBuffer()));
-            } catch {
-              // A clip that fails to decode falls back to speech when it is needed.
-            }
-          }),
-      );
+      const pendingKeys = keys.filter((key) => !buffers.has(key));
+      const workers = [0, 1].map(async () => {
+        while (pendingKeys.length > 0) {
+          const key = pendingKeys.shift();
+          if (key === undefined) return;
+          try {
+            const response = await fetch(clipUrl(base, key));
+            if (!response.ok || !context) continue;
+            buffers.set(key, await context.decodeAudioData(await response.arrayBuffer()));
+          } catch {
+            // A clip that fails to decode falls back to speech when it is needed.
+          }
+        }
+      });
+      await Promise.all(workers);
     })();
     localeLoads.set(target, pending);
     return pending;
@@ -197,6 +201,16 @@ export function createAudioAdapter(): AudioPort {
     playing = null;
   };
 
+  const setBeepInterval = (ms: number | null) => {
+    if (ms === beepMs) return;
+    clearInterval(beep);
+    beepMs = ms;
+    if (ms === null) return;
+    beep = setInterval(() => {
+      if (playing === null) void beepChannel?.play(toneKey('beep' satisfies ToneName), () => {});
+    }, ms);
+  };
+
   const run = async (request: AudioRequest, mine: number) => {
     let started = false;
     const markStart = () => {
@@ -216,17 +230,24 @@ export function createAudioAdapter(): AudioPort {
       channel !== null && (await channel.play(clipKey(locale, request.clipId), markStart));
     if (mine !== token) return;
     if (!played) await speak(resolveClipText(locale, request.clipId), markStart, mine);
-    if (mine === token) playing = null;
+    if (mine === token) {
+      playing = null;
+      const next = waiting;
+      waiting = null;
+      if (next) play(next);
+    }
   };
 
-  const setBeepInterval = (ms: number | null) => {
-    if (ms === beepMs) return;
-    clearInterval(beep);
-    beepMs = ms;
-    if (ms === null) return;
-    beep = setInterval(() => {
-      if (playing === null) void beepChannel?.play(toneKey('beep' satisfies ToneName), () => {});
-    }, ms);
+  const play = (request: AudioRequest) => {
+    if (request.beepIntervalMs !== undefined) setBeepInterval(request.beepIntervalMs);
+    if (!mayInterrupt(playing, request.priority)) {
+      if (preferWaiting(waiting?.priority ?? null, request.priority)) waiting = request;
+      return;
+    }
+    waiting = null;
+    stopVoice();
+    playing = request.priority;
+    void run(request, token);
   };
 
   return {
@@ -267,15 +288,10 @@ export function createAudioAdapter(): AudioPort {
       locale = next;
       if (context) void loadLocale(next);
     },
-    play(request) {
-      if (request.beepIntervalMs !== undefined) setBeepInterval(request.beepIntervalMs);
-      if (!mayInterrupt(playing, request.priority)) return;
-      stopVoice();
-      playing = request.priority;
-      void run(request, token);
-    },
+    play,
     setBeepInterval,
     stopAll() {
+      waiting = null;
       setBeepInterval(null);
       beepChannel?.stop();
       stopVoice();

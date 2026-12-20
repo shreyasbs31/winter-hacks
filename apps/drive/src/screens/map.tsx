@@ -24,8 +24,11 @@ export function MapScreen({
     const el = box.current;
     if (!el) return;
     let alive = true;
+    let created: MapViewHandle | null = null;
+    el.replaceChildren();
     maps(el, { reduceMotion })
       .then((h) => {
+        created = h;
         if (!alive) {
           h.destroy();
           return;
@@ -39,8 +42,10 @@ export function MapScreen({
       });
     return () => {
       alive = false;
+      created?.destroy();
       handle.current?.destroy();
       handle.current = null;
+      el.replaceChildren();
     };
   }, [maps, reduceMotion]);
 

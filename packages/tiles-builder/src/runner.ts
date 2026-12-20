@@ -10,7 +10,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { RoadTile, type Gh5 } from '@kohra/core/contracts';
 import { compileOsmToTiles, type CompiledTileArtifact } from './compiler';
-import { areaBboxGeohashes } from './geo';
+import { areaCoverageGeohashes, padBboxForNeighbours } from './geo';
 import { formatPrettierJson } from './json-format';
 import { fetchOverpassArea, type HttpPostFn } from './overpass';
 import {
@@ -129,7 +129,7 @@ export async function runBuild(options: BuildRunOptions = {}): Promise<BuildRunS
   const areaInputs = new Map<string, OverpassResponse>();
 
   for (const { id, bbox } of areaConfigs) {
-    const gh5List = areaBboxGeohashes(bbox);
+    const gh5List = areaCoverageGeohashes(bbox);
     const areaSet = new Set<Gh5>(gh5List);
     areaAllowedTiles.set(id, areaSet);
     for (const gh5 of gh5List) {
@@ -138,10 +138,11 @@ export async function runBuild(options: BuildRunOptions = {}): Promise<BuildRunS
 
     const rawPath = join(rawDir, `${id}.json`);
     if (options.fetch) {
-      const fetched = await fetchOverpassArea(id, bbox, {
+      const fetched = await fetchOverpassArea(id, padBboxForNeighbours(bbox), {
         endpoint: options.endpoint,
         postImpl: options.postImpl,
         sleepImpl: options.sleepImpl,
+        cacheDir: join(rawDir, 'chunks'),
       });
       writeFileSync(rawPath, `${JSON.stringify(fetched)}\n`, 'utf8');
       areaInputs.set(id, fetched);

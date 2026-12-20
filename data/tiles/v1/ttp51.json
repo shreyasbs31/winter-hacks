@@ -1,0 +1,51 @@
+{
+  "v": 1,
+  "gh5": "ttp51",
+  "built": "2026-12-19T20:37:01.472Z",
+  "osm": "2026-12-19T09:27:06.000Z",
+  "ways": [
+    {
+      "id": 71965461,
+      "c": 4,
+      "lnk": 0,
+      "o": 0,
+      "l": 0,
+      "b": 0,
+      "t": 0,
+      "ms": null,
+      "n": null,
+      "g": "mfptu@qe~rrCzAnLfAjHvAlGhFxQzGfTlZ``Azz@lmC~Rnn@rAbDzCrCbCvAf`Bfm@fuEzdB~PpElL`BfQZjDD`HF|I_@zh@sBpDMdj@eDpDUbCOfBAnB?|@B`ENnI~@tHjBnFdClChAlZ`UvPnMzd@f_@bo@`f@bBvArC`BxDdAlFbAh_AvMfDd@`BTbFr@jY`EfJxAlb@xGhg@`IxXlEn[nFj_@rFnHfArXrEfUpDlu@pLvLdBx\\|EdIfAnGb@~FMbJkBvw@uWfDoA~NkFfvD{pA|QmGfg@_QjgAqg@`fAqe@zhAqg@",
+      "nx": [953002113, 819654610001],
+      "pv": []
+    },
+    {
+      "id": 505077251,
+      "c": 0,
+      "lnk": 0,
+      "o": 1,
+      "l": 2,
+      "b": 1,
+      "t": 0,
+      "ms": null,
+      "n": "Hindon Elevated Road",
+      "g": "mirru@eqforCyAuJaEiOiGiRqGkPaHePaIoOiIsNoJuNwJqMyKmLcLcLmVySszBslB_nCk{BmbDohCakCkwBwp@iy@u\\wg@_Xek@kkBo{F_bFc`PivFwmQyaAexCin@_pBwUww@uVu~@aOoe@_~Cq|Js{CuxJuvAqpEml@iwAm_A{rBo^wi@wc@kg@}d@{[",
+      "nx": [],
+      "pv": [505077246]
+    },
+    {
+      "id": 623763322,
+      "c": 0,
+      "lnk": 0,
+      "o": 1,
+      "l": 2,
+      "b": 1,
+      "t": 0,
+      "ms": 120,
+      "n": "Hindon Elevated Road",
+      "g": "syvtu@asasrClLxExd@xY~a@jb@j[ve@z`@t}@`e@n`A|w@~nBlf@z|Apf@v_Bf{ChvJ`}AxbFjt@f`CheA~pDzsDhhL|~Cf|JlX~x@laFn|OlkBh}FtUhg@|Zvh@`Vd[dZ~\\ze@h`@tzBlhB|uC||B|~F|_FlWzTdLzKdLhLrKtL~J|MfKrM",
+      "nx": [754130317],
+      "pv": []
+    }
+  ],
+  "stops": []
+}

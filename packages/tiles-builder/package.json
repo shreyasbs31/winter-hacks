@@ -13,6 +13,7 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1192.0",
     "@kohra/core": "workspace:*",
     "@mapbox/polyline": "^1.2.1",
     "ngeohash": "^0.6.4",

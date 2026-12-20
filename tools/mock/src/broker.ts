@@ -1,6 +1,7 @@
 import { Aedes } from 'aedes';
 import { createServer, type AddressInfo, type Server } from 'node:net';
 import { WebSocketServer, createWebSocketStream } from 'ws';
+import { attachLocalRules } from './rules';
 
 export interface MockBroker {
   wsPort: number;
@@ -37,6 +38,7 @@ export async function startBroker(opts: BrokerOptions): Promise<MockBroker> {
   broker.on('subscribe', (subs, client) =>
     log(`[mock] ${client.id} subscribed ${subs.map((s) => s.topic).join(', ')}`),
   );
+  const rules = attachLocalRules(broker, log);
 
   const tcp = createServer((socket) => broker.handle(socket));
   const tcpPort = await listen(tcp, opts.tcpPort);
@@ -49,6 +51,7 @@ export async function startBroker(opts: BrokerOptions): Promise<MockBroker> {
     wsPort,
     tcpPort,
     async close() {
+      rules.stop();
       for (const socket of wss.clients) socket.terminate();
       await new Promise<void>((resolve) => wss.close(() => resolve()));
       await new Promise<void>((resolve) => tcp.close(() => resolve()));
