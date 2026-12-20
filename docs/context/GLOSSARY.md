@@ -52,7 +52,7 @@ Exact meanings from the docs. (PRD x.y) = `docs/PRD.md`, (TD x.y) = `docs/TECHNI
 | Closing time | `d / v` to the hazard or tail | PRD 13 |
 | Safe speed | The highest speed at which a vehicle can stop within the current visibility, with the profile's reaction time and braking, rounded down to 5 km/h, capped at the speed limit | PRD 0, FR-SPD-02, PRD 13 |
 | Visibility | Distance in metres at which a driver can see an obstacle; from the driver's setting, else the forecast, else 1,000 m | PRD 0, FR-SPD-01 |
-| Fog Mode | On when visibility is 1,000 m or less; off only after above 1,500 m for 15 minutes. Turns on safe-speed advice, the get-out advice and pileup incidents; never changes which hazards alert | PRD 0, FR-SPD-04 |
+| Fog Mode | On when visibility is 1,000 m or less. The first reading of a drive sets it at once; after it has been on, it turns off only after above 1,500 m for 15 minutes. Turns on safe-speed advice, the get-out advice and pileup incidents; never changes which hazards alert | PRD 0, FR-SPD-04 |
 | Drive Mode | The driving session started by the one Start tap (motion, audio, wake lock, location), ended only by a 2 s hold below 10 km/h | FR-ONB-03, FR-ONB-06 |
 | Fast path | The broker rule `kohra_evt_fast` relays a hazard event to all phones on its tile without waiting for any service | FR-RLY-03, ADR-03 |
 | State path | The stream to the Hazard Service, which publishes each tile's merged state (places, queue tails, levels, clears) retained | FR-RLY-03, ADR-03 |

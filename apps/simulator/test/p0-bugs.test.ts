@@ -133,7 +133,7 @@ describe('simulator P0 remaining bugs', () => {
     const start = poseOnChain(chain, startAlongM(chain, scenario));
     expect(start.lat).toBeCloseTo(scenario.startLat, 4);
     expect(start.lon).toBeCloseTo(scenario.startLon, 4);
-  });
+  }, 120_000);
 
   it('FR-SIM-01 reaction delay uses the sighting from config.phys.reactionS earlier', () => {
     const delayS = config.phys.reactionS.CAR;

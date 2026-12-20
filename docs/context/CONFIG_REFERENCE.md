@@ -163,6 +163,7 @@ Decided Q3: every threshold that the doc text states but TD 22 does not list is 
 | Key | Default | Unit | Section | Used by |
 | --- | --- | --- | --- | --- |
 | `gps.timeoutMs` | 10000 | ms | TD 8.1 (watchPosition timeout) | M (location adapter) |
+| `gps.announceAfterS` | 30 | s | FR-RES-01 (spoken GPS fault only after a sustained outage) | M (engine) |
 | `cal.stillRefreshS` | 2 | s | TD 8.2 (down axis refreshed after this long still) | M (estimate) |
 | `cal.resetHoldS` | 2 | s | TD 8.2 (reset after `cal.resetDeg` held this long) | M (estimate) |
 | `ui.driveEndHoldS` | 2 | s | FR-ONB-06 (press-and-hold to end Drive Mode) | M (screens) |

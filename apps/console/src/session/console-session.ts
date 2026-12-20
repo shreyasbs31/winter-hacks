@@ -77,6 +77,7 @@ export class ConsoleSession {
   private cached: ConsoleSnapshot | null = null;
   private mqttRetryTimer: ReturnType<typeof setTimeout> | null = null;
   private ageTimer: ReturnType<typeof setInterval> | null = null;
+  private tokenTimer: ReturnType<typeof setInterval> | null = null;
   private profByHz = new Map<Hz, VehicleProfile>();
   private tileSeq = new Map<string, number>();
   private tileLive = new Map<string, Set<string>>();
@@ -153,6 +154,10 @@ export class ConsoleSession {
       clearInterval(this.ageTimer);
       this.ageTimer = null;
     }
+    if (this.tokenTimer) {
+      clearInterval(this.tokenTimer);
+      this.tokenTimer = null;
+    }
     this.unsubMessage?.();
     this.unsubStatus?.();
     this.unsubMessage = undefined;
@@ -186,6 +191,10 @@ export class ConsoleSession {
 
   private async subscribeLoadedState(): Promise<void> {
     if (this.adapters.messaging.status() !== 'connected') return;
+    const loaded = new Set(this.tiles.map((tile) => tile.gh5));
+    for (const gh5 of [...this.tileLive.keys()]) {
+      if (!loaded.has(gh5)) this.tileLive.delete(gh5);
+    }
     const result = await this.adapters.messaging.subscribeStateTiles(
       this.tiles.map((tile) => tile.gh5),
     );
@@ -295,8 +304,20 @@ export class ConsoleSession {
   }
 
   async loadIncident(id: string): Promise<IncidentDetail | null> {
-    if (!this.session || !this.adapters.http.apiConfigured() || !this.session.idToken) return null;
-    return this.adapters.http.incident(id, this.session.idToken);
+    const session = await this.freshSession();
+    if (!session || !this.adapters.http.apiConfigured() || !session.idToken) return null;
+    return this.adapters.http.incident(id, session.idToken);
+  }
+
+  private async freshSession(): Promise<AuthSession | null> {
+    if (!this.session) return null;
+    if (this.session.local) return this.session;
+    const refreshed = await this.adapters.auth.refresh();
+    if (refreshed) {
+      this.session = refreshed;
+      return refreshed;
+    }
+    return this.session;
   }
 
   async sendSim(cmd: 'start' | 'stop' | 'reset', scenario: string, adoption: number, seed: number) {
@@ -316,7 +337,7 @@ export class ConsoleSession {
       this.banner =
         'Incident API is not configured on this stage (incidentApiDomain is null). Live MQTT still runs when the broker is available.';
     } else if (session.idToken) {
-      await this.attachOnce(session);
+      await this.attachOnce((await this.freshSession()) ?? session);
       await this.paintRest();
     }
 
@@ -334,7 +355,8 @@ export class ConsoleSession {
     });
 
     try {
-      await this.adapters.messaging.connect(session.local ? null : session.idToken);
+      const live = (await this.freshSession()) ?? session;
+      await this.adapters.messaging.connect(live.local ? null : live.idToken);
       await this.adapters.messaging.subscribeLive();
       await this.subscribeLoadedState();
       this.mqtt = this.adapters.messaging.status();
@@ -347,6 +369,11 @@ export class ConsoleSession {
     if (!this.ageTimer) {
       this.ageTimer = setInterval(() => this.emit(), 1000);
     }
+    if (!this.tokenTimer) {
+      this.tokenTimer = setInterval(() => {
+        void this.freshSession().then(() => this.emit());
+      }, 60_000);
+    }
     this.emit();
   }
 
@@ -356,8 +383,13 @@ export class ConsoleSession {
       this.mqttRetryTimer = null;
       const session = this.session;
       if (!session || !this.started) return;
-      void this.adapters.messaging
-        .connect(session.local ? null : session.idToken)
+      void this.freshSession()
+        .then((live) => {
+          const current = live ?? session;
+          return this.adapters.messaging
+            .connect(current.local ? null : current.idToken)
+            .then(() => this.attachOnce(current));
+        })
         .then(() => this.adapters.messaging.subscribeLive())
         .then(() => this.subscribeLoadedState())
         .then(() => {
@@ -388,7 +420,7 @@ export class ConsoleSession {
   }
 
   private async paintClusters(): Promise<void> {
-    const session = this.session;
+    const session = await this.freshSession();
     if (!session?.idToken) return;
     try {
       const clusters = await this.adapters.http.clusters(this.bbox, session.idToken);
@@ -401,7 +433,7 @@ export class ConsoleSession {
   }
 
   private async paintIncidents(): Promise<void> {
-    const session = this.session;
+    const session = await this.freshSession();
     if (!session?.idToken) return;
     try {
       const incidents = await this.adapters.http.incidents(session.idToken);

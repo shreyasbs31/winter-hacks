@@ -16,7 +16,13 @@ const CACHING_DISABLED = '4135ea2d-6df8-44a3-9df3-4b5a84be39ad';
 const VISIBILITY_TTL_S = config.vis.cacheCfMin * 60;
 
 const devStage = loadStage('dev');
+const noApiStage: StageConfig = {
+  ...devStage,
+  visibilityApiDomain: null,
+  incidentApiDomain: null,
+};
 const { stack: devStack, template: devEdge } = edgeSynth(devStage);
+const { template: noApiEdge } = edgeSynth(noApiStage);
 
 describe('Edge stack', () => {
   it('FR-WEB-01 dev serves tiles and the apps from one PriceClass_200 distribution', () => {
@@ -30,7 +36,7 @@ describe('Edge stack', () => {
     devEdge.resourceCountIs('AWS::CloudFront::OriginAccessControl', 1);
     devEdge.resourceCountIs('AWS::CloudFront::CloudFrontOriginAccessIdentity', 0);
     devEdge.resourceCountIs('AWS::CloudFront::Function', 1);
-    devEdge.resourceCountIs('AWS::CloudFront::CachePolicy', 0);
+    devEdge.resourceCountIs('AWS::CloudFront::CachePolicy', 1);
     devEdge.resourceCountIs('AWS::CloudFront::ResponseHeadersPolicy', 0);
     devEdge.resourceCountIs('AWS::Lambda::Function', 0);
     devEdge.resourceCountIs('AWS::IAM::Role', 0);
@@ -64,11 +70,11 @@ describe('Edge stack', () => {
     devEdge.hasOutput('DistributionDomain', {});
   });
 
-  it('FR-WEB-01 tiles have no function and dev has no API behaviour', () => {
-    expect(devStage.visibilityApiDomain).toBeNull();
-    expect(devStage.incidentApiDomain).toBeNull();
+  it('FR-WEB-01 tiles have no function and a stage with no API hostnames has no API behaviour', () => {
+    expect(devStage.visibilityApiDomain).not.toBeNull();
+    expect(devStage.incidentApiDomain).not.toBeNull();
 
-    const dist = distributionConfig(devEdge);
+    const dist = distributionConfig(noApiEdge);
     const extra = cacheBehaviors(dist);
     const paths = extra.map(pathOf);
     expect(paths).toEqual(['/tiles/*', '/console/*']);
@@ -89,11 +95,22 @@ describe('Edge stack', () => {
     expect(tiles?.ViewerProtocolPolicy).toBe('redirect-to-https');
     expect(fallback?.ViewerProtocolPolicy).toBe('redirect-to-https');
 
-    const code = functionCode(devEdge);
+    const code = functionCode(noApiEdge);
     expect(code).toBe(SPA_FUNCTION_CODE);
     expect(code).not.toContain('tiles');
-    expect(JSON.stringify(devEdge.findResources('AWS::CloudFront::Function'))).toContain(
+    expect(JSON.stringify(noApiEdge.findResources('AWS::CloudFront::Function'))).toContain(
       'cloudfront-js-2.0',
+    );
+  });
+
+  it('FR-WEB-01 filled dev stage hostnames add Visibility and Incident API behaviours', () => {
+    const dist = distributionConfig(devEdge);
+    const paths = cacheBehaviors(dist).map(pathOf);
+    expect(paths).toContain('/api/v1/visibility*');
+    expect(paths).toContain('/api/v1/time');
+    expect(paths).toContain('/api/v1/*');
+    expect(customOriginDomains(dist).sort()).toEqual(
+      [devStage.incidentApiDomain, devStage.visibilityApiDomain].sort(),
     );
   });
 
@@ -101,6 +118,7 @@ describe('Edge stack', () => {
     const { template } = edgeSynth({
       ...devStage,
       visibilityApiDomain: 'visibility.example.com',
+      incidentApiDomain: null,
     });
     const dist = distributionConfig(template);
     const paths = cacheBehaviors(dist).map(pathOf);
@@ -141,7 +159,11 @@ describe('Edge stack', () => {
   });
 
   it('FR-WEB-01 an incident hostname adds the catch-all and no visibility origin', () => {
-    const { template } = edgeSynth({ ...devStage, incidentApiDomain: 'incident.example.com' });
+    const { template } = edgeSynth({
+      ...devStage,
+      visibilityApiDomain: null,
+      incidentApiDomain: 'incident.example.com',
+    });
     const dist = distributionConfig(template);
     const paths = cacheBehaviors(dist).map(pathOf);
     expect(paths).toContain('/api/v1/*');

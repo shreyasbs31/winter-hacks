@@ -63,6 +63,8 @@
     "speedLimitLabel": "Speed limit",
     "fogModeOn": "Fog Mode ON",
     "fogModeOff": "Clear weather",
+    "fogPending": "Checking weather",
+    "visPending": "Checking forecast",
     "connected": "Live",
     "reconnecting": "Reconnecting",
     "disconnected": "Offline",
@@ -97,6 +99,7 @@
   },
   "alert": {
     "unit": "m",
+    "unitKm": "km",
     "words": {
       "STOPPED": "STOPPED",
       "HARD_BRAKE": "BRAKING",
@@ -137,6 +140,7 @@
   },
   "status": {
     "noNetwork": "No network",
+    "gpsFinding": "Finding GPS",
     "gpsWeak": "GPS weak",
     "gpsLost": "No GPS",
     "earlierInfo": "Earlier information",

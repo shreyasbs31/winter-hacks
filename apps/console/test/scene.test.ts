@@ -55,6 +55,19 @@ describe('live map scene', () => {
     expect(scene.vehicles).toHaveLength(2);
   });
 
+  it('FR-CON-02 hides a cluster after its expiry time', () => {
+    const scene = buildConsoleScene({
+      clusters: [stopped, team],
+      incidents: [],
+      frames: [],
+      roads: [],
+      nowMs: stopped.expires + 1,
+    });
+    expect(scene.clusters).toHaveLength(0);
+    expect(scene.teams).toHaveLength(0);
+    expect(scene.queues).toHaveLength(0);
+  });
+
   it('FR-QUE-06 queue line runs from head to tail with length and age', () => {
     const scene = buildConsoleScene({
       clusters: [stopped],

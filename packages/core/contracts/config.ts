@@ -14,6 +14,8 @@ export const config = {
     degradedAccuracyM: 50,
     degradedGapS: 3,
     lostAfterS: 10,
+    /** prose FR-RES-01: speak gps_lost / gps_back only after this long of continuous degradation */
+    announceAfterS: 30,
     /** prose TD 8.1: watchPosition timeout */
     timeoutMs: 10_000,
   },

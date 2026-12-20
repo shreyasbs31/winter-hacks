@@ -63,6 +63,8 @@
     "speedLimitLabel": "गति सीमा",
     "fogModeOn": "कोहरा मोड चालू",
     "fogModeOff": "साफ़ मौसम",
+    "fogPending": "मौसम जाँच रहे हैं",
+    "visPending": "पूर्वानुमान जाँच रहे हैं",
     "connected": "लाइव",
     "reconnecting": "पुनः जुड़ रहा है",
     "disconnected": "ऑफ़लाइन",
@@ -97,6 +99,7 @@
   },
   "alert": {
     "unit": "मी",
+    "unitKm": "किमी",
     "words": {
       "STOPPED": "गाड़ी रुकी",
       "HARD_BRAKE": "तेज़ ब्रेक",
@@ -137,6 +140,7 @@
   },
   "status": {
     "noNetwork": "नेटवर्क नहीं",
+    "gpsFinding": "GPS ढूँढ रहे हैं",
     "gpsWeak": "GPS कमज़ोर",
     "gpsLost": "GPS नहीं",
     "earlierInfo": "पहले की जानकारी",

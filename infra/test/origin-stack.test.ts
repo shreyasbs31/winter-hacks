@@ -73,8 +73,8 @@ describe('Origin stack', () => {
       Handler: 'index.handler',
       Environment: {
         Variables: {
-          VISIBILITY_API_DOMAIN: '',
-          INCIDENT_API_DOMAIN: '',
+          VISIBILITY_API_DOMAIN: devStage.visibilityApiDomain ?? '',
+          INCIDENT_API_DOMAIN: devStage.incidentApiDomain ?? '',
           MAX_OBJECT_BYTES: String(ORIGIN_MAX_OBJECT_BYTES),
         },
       },
@@ -106,11 +106,25 @@ describe('Origin stack', () => {
     expect(json.replace(/[a-f0-9]{64}/g, '')).not.toMatch(/\d{12}/);
     expect(devStack.dependencies).toEqual([]);
     expect(json).not.toContain('visibility.example.com');
-    expect(devStage.visibilityApiDomain).toBeNull();
-    expect(devStage.incidentApiDomain).toBeNull();
+    expect(devStage.visibilityApiDomain).not.toBeNull();
+    expect(devStage.incidentApiDomain).not.toBeNull();
   });
 
   it('FR-WEB-01 API hostnames are passed to Lambda only when the stage file sets them', () => {
+    const empty = originSynth({
+      ...devStage,
+      visibilityApiDomain: null,
+      incidentApiDomain: null,
+    }).template;
+    empty.hasResourceProperties('AWS::Lambda::Function', {
+      FunctionName: originNames('dev').handler,
+      Environment: {
+        Variables: {
+          VISIBILITY_API_DOMAIN: '',
+          INCIDENT_API_DOMAIN: '',
+        },
+      },
+    });
     const both = originSynth({
       ...devStage,
       visibilityApiDomain: 'visibility.example.com',

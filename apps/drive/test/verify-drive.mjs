@@ -64,7 +64,7 @@ try {
   const report = page.getByRole('button', { name: 'Report crash', exact: true });
   await report.waitFor();
   await page.getByText('Live', { exact: true }).waitFor();
-  await page.getByText('GPS weak', { exact: true }).waitFor();
+  await page.getByText('Finding GPS', { exact: true }).waitFor();
   await page.getByText('No GPS', { exact: true }).waitFor();
   await report.click();
   await page

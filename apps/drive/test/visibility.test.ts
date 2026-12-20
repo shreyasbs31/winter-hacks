@@ -42,10 +42,11 @@ describe('visibility cell rounding', () => {
     expect(cellQueryValue(28.07121)).toBe('28.1');
   });
 
-  it('FR-SPD-01 Drive parses the contract visibility body and keeps the forecast time', async () => {
-    const fetchMock = vi.fn((input: RequestInfo | URL) => {
+  it('FR-SPD-01 Drive parses the contract visibility body and records the fetch time', async () => {
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
       expect(url).toBe('/api/v1/visibility?lat=28.1&lon=77.0');
+      expect(init?.cache).toBe('no-store');
       return Promise.resolve(
         new Response(JSON.stringify(forecastBody()), {
           status: 200,
@@ -54,11 +55,15 @@ describe('visibility cell rounding', () => {
       );
     });
     vi.stubGlobal('fetch', fetchMock);
+    const before = Date.now();
     const result = await createVisibilityAdapter(stage).fetchVisibility({
       lat: 28.07121,
       lon: 77.03452,
     });
-    expect(result).toEqual({ visM: 80, fetchedAtMs: FORECAST_AT, fromCache: false });
+    expect(result?.visM).toBe(80);
+    expect(result?.fromCache).toBe(false);
+    expect(result?.fetchedAtMs).toBeGreaterThanOrEqual(before);
+    expect(result?.fetchedAtMs).toBeLessThanOrEqual(Date.now());
   });
 
   it('FR-SPD-01 Drive rejects a visibility body that is not the contract schema', async () => {

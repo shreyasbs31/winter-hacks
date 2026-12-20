@@ -114,7 +114,9 @@ export function buildConsoleScene(input: {
   readonly nowMs: number;
   readonly kohra?: boolean;
 }): ConsoleScene {
-  const active = input.clusters.filter((cluster) => cluster.state === 'ACTIVE');
+  const active = input.clusters.filter(
+    (cluster) => cluster.state === 'ACTIVE' && cluster.expires > input.nowMs,
+  );
   const clusters: ConsoleClusterMark[] = active
     .filter((cluster) => cluster.kind !== 'TEAM')
     .map((cluster) => ({

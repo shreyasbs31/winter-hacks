@@ -3,6 +3,7 @@ import { config, type VehicleProfile } from '@kohra/core/contracts';
 import type { MapViewFactory } from '../adapters/map-view';
 import type { DriveEngine, EngineSnapshot } from '../engine';
 import { SUPPORTED_LOCALES, getStrings, isLocaleCode, type DriveStrings } from '../i18n';
+import { formatVisibilityDisplay, weatherPending } from './visibility-display';
 import {
   CarIcon,
   CheckIcon,
@@ -200,13 +201,17 @@ export function Start({ engine, state, text }: ScreenProps) {
             <span className="chip">
               <FogIcon size={18} />
               <span className="sr-only">{start.visibilityChip}: </span>
-              {state.visibilityM} {text.alert.unit}
-              <small>
-                {text.drive.visSource[state.visibilitySource]}
-                {!state.isOnline && state.visibilityFetchedAtMs !== null
-                  ? ` · ${text.drive.visAgeMin.replace('{min}', String(Math.max(0, Math.round((Date.now() - state.visibilityFetchedAtMs) / 60000))))}`
-                  : ''}
-              </small>
+              {weatherPending(state)
+                ? text.drive.visPending
+                : formatVisibilityDisplay(state.visibilityM, text.alert.unit, text.alert.unitKm)}
+              {!weatherPending(state) && (
+                <small>
+                  {text.drive.visSource[state.visibilitySource]}
+                  {!state.isOnline && state.visibilityFetchedAtMs !== null
+                    ? ` · ${text.drive.visAgeMin.replace('{min}', String(Math.max(0, Math.round((Date.now() - state.visibilityFetchedAtMs) / 60000))))}`
+                    : ''}
+                </small>
+              )}
             </span>
           </div>
         )}

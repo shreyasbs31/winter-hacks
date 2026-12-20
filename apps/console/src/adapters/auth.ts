@@ -20,6 +20,7 @@ export type SignInResult =
 export interface AuthPort {
   configured(): boolean;
   restore(): Promise<AuthSession | null>;
+  refresh(): Promise<AuthSession | null>;
   signIn(email: string, password: string): Promise<SignInResult>;
   confirmNewPassword(password: string): Promise<SignInResult>;
   signOut(): Promise<void>;
@@ -82,6 +83,12 @@ export function createAuthAdapter(stage: StageConfig): AuthPort {
   return {
     configured: () => ready,
     async restore() {
+      if (!ready) return null;
+      const session = await sessionFromAmplify();
+      if (!session || 'rejected' in session) return null;
+      return session;
+    },
+    async refresh() {
       if (!ready) return null;
       const session = await sessionFromAmplify();
       if (!session || 'rejected' in session) return null;

@@ -197,9 +197,13 @@ export default defineConfig({
         runtimeCaching: [
           {
             urlPattern: /\/tiles\/v1\/(?:index|[0-9bcdefghjkmnpqrstuvwxyz]{5})\.json$/,
-            handler: 'CacheFirst',
+            handler: 'StaleWhileRevalidate',
             options: {
               cacheName: 'kohra-tiles',
+              expiration: {
+                maxEntries: 200,
+                maxAgeSeconds: 7 * 24 * 60 * 60,
+              },
             },
           },
         ],

@@ -352,7 +352,7 @@ Detection works in two layers (ADR-16): an estimation layer turns noisy sensors 
 
 **8.1 Inputs**
 
-- GPS: `navigator.geolocation.watchPosition` with `enableHighAccuracy: true`, `maximumAge: 0`, `timeout: 10000`; iPhone Safari delivers about one fix per second while moving. Each fix gives latitude, longitude, accuracy and, when moving, speed and heading, either of which can be null. When speed or heading is missing, it is derived from consecutive fixes.
+- GPS: `navigator.geolocation.watchPosition` with `enableHighAccuracy: true`, `maximumAge: 0`, `timeout: 10000`; iPhone Safari delivers about one fix per second while moving. Each fix gives latitude, longitude, accuracy and, when moving, speed and heading, either of which can be null. When speed or heading is missing, it is derived from consecutive fixes. The adapter keeps a Unix-epoch timestamp when the browser gives one, otherwise it stamps the fix with the phone receipt time. A watch timeout restarts the watch; it is not a permission denial.
 - Motion: the `devicemotion` event (about 60 Hz on iPhone, once `DeviceMotionEvent.requestPermission()` was granted from the Start tap): acceleration including gravity (m/s²) and rotation rate (degrees per second). Resampled to a fixed 50 Hz buffer of 10 s. Axis signs differ between browsers, so nothing assumes them: the mount calibration learns the down and forward directions from the data.
 - Clock: all times are device time plus the server offset (8.8).
 
@@ -775,8 +775,8 @@ Every loss is handled on the phone first: GPS gaps by holding the last match for
 
 | Condition | Detected by | Engine behaviour |
 | --- | --- | --- |
-| GPS degraded | No fix for 3 s, or accuracy worse than 50 m | Alerts continue from the last match; distances are left out of speech |
-| GPS lost | Degraded for more than 10 s | `gps_lost` plays; hazard alerts pause; the status strip shows GPS weak; `gps_back` plays on the next good fix |
+| GPS degraded | No usable fix for 3 s, or accuracy worse than 50 m. Usable means the phone received the fix and its timestamp is no older than `gps.timeoutMs` (10 s). The gap clock uses receipt time, so a late or cached GPS timestamp cannot fake an outage and then a recovery | Alerts continue from the last match; distances are left out of speech. Until the first usable fix the strip shows Finding GPS. A stale cached fix does not move the match |
+| GPS lost | Degraded for more than 10 s | Hazard alerts pause; the status strip shows GPS lost. `gps_lost` plays only after 30 s of continuous degradation; `gps_back` plays on the next good fix only if `gps_lost` played |
 | No road map | No tile for the current position | `nomap` plays once; hazard alerts stay off; safe speed still shows |
 | Network lost | MQTT offline event plus the browser’s online and offline events | Keep alerting from the cache; the outbox keeps events; after 10 s moving, `net_lost`, repeated every 5 minutes |
 | Held hazard ageing | Hazard age from server-corrected time | Only while disconnected: age counts from the later of the hazard’s last update and the moment the connection dropped. Older than 5 minutes: announced as Amber with `amber_old`; older than 10 minutes: dropped. While connected, a hazard lasts until tile state lists it in `cleared` or its `expires` passes (so a 2-hour emergency-team marker stays live) |
@@ -1066,7 +1066,7 @@ No single cloud failure silences a warning that the fast path or the phone’s o
 
 | Part | Failure | Driver experiences | Detected by | Mitigation |
 | --- | --- | --- | --- | --- |
-| Phone GPS | No fix, poor accuracy | Distances dropped, then the GPS Fault line after 10 s | Engine (PRD FR-RES-01) | Last match held for 10 s; dead reckoning in P1 |
+| Phone GPS | No fix, poor accuracy | Distances dropped, warnings pause after 10 s, GPS Fault line after 30 s | Engine (PRD FR-RES-01) | Last match held for 10 s; dead reckoning in P1 |
 | Phone network | Offline | Held alerts continue; network line | MQTT state, browser network state | Hazard cache, outbox |
 | Phone page | Hidden (app switch, lock, call, navigation app) | Nothing until KOHRA is in front again, then the paused line | `visibilitychange` | Stay-open rule on the Start screen; wake lock; native shell in P2 |
 | Phone app | Tab closed or crashed | Nothing until reopened | `driveSession` in storage | One-tap Resume within 5 minutes |
