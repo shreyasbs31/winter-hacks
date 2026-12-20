@@ -18,3 +18,7 @@ cdk.out/
 
 # Voice audition renders (audio/src/audition.ts); the chosen voice's clips live in apps/drive/public/audio
 audio/out/
+
+# Overpass chunk cache and the uncompressed Delhi extract (123 MB; GitHub rejects files over 100 MB)
+data/raw/chunks/
+data/raw/delhi.json

@@ -51,7 +51,7 @@ function createHarness(forecast: VisibilityFetchResult | null): {
   nowMs: number;
   setForecast(next: VisibilityFetchResult | null): void;
   advance(ms: number): Promise<void>;
-  fix(): Promise<void>;
+  fix(speedMs?: number): Promise<void>;
 } {
   let nowMs = 1_700_000_000_000;
   let current = forecast;
@@ -170,12 +170,12 @@ function createHarness(forecast: VisibilityFetchResult | null): {
       nowMs += ms;
       await vi.advanceTimersByTimeAsync(ms);
     },
-    async fix() {
+    async fix(speedMs = 8) {
       const raw: RawGpsFix = {
         lat: 13.3525,
         lon: 74.7928,
         accM: 8,
-        speedMs: 8,
+        speedMs,
         headingDeg: 90,
         tMs: nowMs,
       };
@@ -250,6 +250,57 @@ describe('Fog Mode and forecast display', () => {
     expect(harness.engine.snapshot().visibilitySource).toBe('forecast');
     expect(harness.engine.snapshot().visibilityM).toBe(11_080);
     expect(harness.engine.snapshot().fogMode).toBe(false);
+    harness.engine.destroy();
+  });
+
+  it('FR-SPD-01 a driver visibility setting updates the screen and is not overwritten by Auto', async () => {
+    vi.useFakeTimers();
+    const harness = createHarness({
+      visM: 11_080,
+      fetchedAtMs: 1_700_000_000_000,
+      fromCache: false,
+    });
+    await harness.engine.init();
+    await harness.engine.setVisibilitySetting(500);
+    expect(harness.engine.snapshot().visibilitySetting).toBe(500);
+    expect(harness.engine.snapshot().visibilityM).toBe(500);
+    expect(harness.engine.snapshot().visibilitySource).toBe('user');
+    expect(harness.engine.snapshot().fogMode).toBe(true);
+
+    await harness.engine.startDrive();
+    await harness.fix();
+    await harness.advance(config.vis.refreshMin * 60_000);
+    await flush();
+    expect(harness.engine.snapshot().visibilitySetting).toBe(500);
+    expect(harness.engine.snapshot().visibilityM).toBe(500);
+    expect(harness.engine.snapshot().visibilitySource).toBe('user');
+    harness.engine.destroy();
+  });
+
+  it('FR-SPD-04 returning to Auto follows the forecast and turns Fog Mode off in clear weather', async () => {
+    vi.useFakeTimers();
+    const harness = createHarness({
+      visM: 11_080,
+      fetchedAtMs: 1_700_000_000_000,
+      fromCache: false,
+    });
+    await harness.engine.init();
+    await harness.engine.setVisibilitySetting(500);
+    expect(harness.engine.snapshot().fogMode).toBe(true);
+
+    await harness.engine.setVisibilitySetting('auto');
+    expect(harness.engine.snapshot().visibilitySetting).toBe('auto');
+    expect(harness.engine.snapshot().visibilityPending).toBe(true);
+
+    await harness.engine.startDrive();
+    await harness.fix();
+    await flush();
+    const snap = harness.engine.snapshot();
+    expect(snap.visibilitySetting).toBe('auto');
+    expect(snap.visibilityPending).toBe(false);
+    expect(snap.visibilityM).toBe(11_080);
+    expect(snap.visibilitySource).toBe('forecast');
+    expect(snap.fogMode).toBe(false);
     harness.engine.destroy();
   });
 

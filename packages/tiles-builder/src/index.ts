@@ -69,6 +69,7 @@ export {
 export { decodePolyline6, encodePolyline6 } from './polyline';
 export {
   runBuild,
+  readCachedOverpass,
   resolveDefaultDataDir,
   type BuildRunOptions,
   type BuildRunSummary,

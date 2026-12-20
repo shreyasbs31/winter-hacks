@@ -428,12 +428,23 @@ export class DriveEngine {
     if (this.snap.inputLocked) return;
     await this.adapters.storage.saveVisibilitySetting(setting);
     if (setting === 'auto') {
-      this.update({ visibilitySetting: setting });
+      // Auto is a new source choice: the next forecast sets Fog Mode at once (FR-SPD-01, FR-SPD-04).
+      this.fogFromReading = false;
+      this.fogState = { fogMode: false, clearSinceMs: null };
+      this.pendingFogClip = null;
+      this.update({
+        visibilitySetting: setting,
+        visibilityPending: true,
+        visibilityFetchedAtMs: null,
+        fogMode: false,
+      });
+      if (!this.lastPos) return;
       await this.refreshVisibility(true);
-    } else {
-      const nowMs = this.adapters.clock.nowMs();
-      this.applyVisibility(setting, 'user', nowMs, nowMs);
+      return;
     }
+    const nowMs = this.adapters.clock.nowMs();
+    this.update({ visibilitySetting: setting });
+    this.applyVisibility(setting, 'user', nowMs, nowMs);
   }
 
   async setContacts(contacts: readonly string[]): Promise<void> {

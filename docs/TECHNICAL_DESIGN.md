@@ -337,7 +337,7 @@ Notes:
 - Ways are split at every junction during the build, so `nx` (ways that continue from the end) and `pv` (ways that lead into the start) form the road graph used for matching and look-ahead paths.
 - `stops.k`: `sig` signal, `stop` stop sign, `give` give way, `junc` junction of 3 or more ways, `rnd` roundabout, `toll` toll booth, `xing` level crossing, `bus` bus stop, `fuel` fuel station, `park` parking. `w` is the nearest way; `src` is `osm` or `override`.
 - A way that crosses a tile edge is included in every tile it touches (same ID), so matching never breaks at an edge.
-- Size: about 60 KB compressed for a dense urban tile (estimate; measured during the build).
+- Size: at most 512 KB compressed (FR-CTX-01). Dense cells simplify geometry first. If a cell is still over that budget, junction markers on residential, service, living street and track roads are omitted; FR-CTX-04 already treats a stop on those roads as expected.
 
 **On the phone**
 

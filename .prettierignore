@@ -8,6 +8,8 @@ docs/
 AGENTS.md
 CLAUDE.md
 data/raw/
+data/tiles/v1/*.json
+!data/tiles/v1/index.json
 apps/drive/public/audio/
 audio/out/
 apps/simulator/out/

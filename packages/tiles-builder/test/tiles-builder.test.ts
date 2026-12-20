@@ -10,7 +10,6 @@ import {
   AreasFileSchema,
   MAX_TILE_GZIP_BYTES,
   OSM_ATTRIBUTION,
-  OverpassResponseSchema,
   StopOverridesFileSchema,
   TestAreasFileSchema,
   TileIndexSchema,
@@ -27,6 +26,7 @@ import {
   TileOutsideIndiaError,
   padBboxForNeighbours,
   runBuild,
+  readCachedOverpass,
   splitBboxForOverpass,
   ON_DEMAND_OVERPASS_SPAN_DEG,
   type OverpassResponse,
@@ -254,6 +254,73 @@ describe('tiles-builder compiler and CLI', () => {
         maxGzipBytes: 10,
       }),
     ).toThrow(/gzip budget/);
+
+    const gridNodes: OverpassResponse['elements'] = [];
+    const gridWays: OverpassResponse['elements'] = [];
+    const originLat = 13.35;
+    const originLon = 74.785;
+    const grid = 8;
+    for (let r = 0; r < grid; r += 1) {
+      for (let c = 0; c < grid; c += 1) {
+        gridNodes.push({
+          type: 'node',
+          id: 1_000 + r * grid + c,
+          lat: originLat + r * 0.0004,
+          lon: originLon + c * 0.0004,
+        });
+      }
+    }
+    let wayId = 2_000;
+    for (let r = 0; r < grid; r += 1) {
+      const nodes: number[] = [];
+      for (let c = 0; c < grid; c += 1) nodes.push(1_000 + r * grid + c);
+      gridWays.push({
+        type: 'way',
+        id: wayId,
+        nodes,
+        tags: { highway: r === 0 ? 'primary' : 'residential', name: `Grid ${wayId}` },
+      });
+      wayId += 1;
+    }
+    for (let c = 0; c < grid; c += 1) {
+      const nodes: number[] = [];
+      for (let r = 0; r < grid; r += 1) nodes.push(1_000 + r * grid + c);
+      gridWays.push({
+        type: 'way',
+        id: wayId,
+        nodes,
+        tags: { highway: 'residential', name: `Grid ${wayId}` },
+      });
+      wayId += 1;
+    }
+    const denseOsm: OverpassResponse = {
+      osm3s: { timestamp_osm_base: '2026-12-15T00:00:00Z' },
+      elements: [...gridNodes, ...gridWays],
+    };
+    const fullDense = compileOsmToTiles([denseOsm], {
+      builtIso: '2026-12-18T12:00:00.000Z',
+      maxGzipBytes: 2_000_000,
+    });
+    const fullTile = [...fullDense.tiles.values()][0];
+    expect(fullTile).toBeDefined();
+    if (!fullTile) return;
+    expect(fullTile.tile.stops.some((s) => s.k === 'junc')).toBe(true);
+    const compactFullGzip = gzipSync(Buffer.from(`${JSON.stringify(fullTile.tile)}\n`, 'utf8'), {
+      level: 9,
+    }).byteLength;
+    const reducedDense = compileOsmToTiles([denseOsm], {
+      builtIso: '2026-12-18T12:00:00.000Z',
+      maxGzipBytes: compactFullGzip - 1,
+    });
+    const reducedTile = [...reducedDense.tiles.values()][0];
+    expect(reducedTile).toBeDefined();
+    if (!reducedTile) return;
+    expect(reducedTile.gzipBytes).toBeLessThan(compactFullGzip);
+    expect(reducedTile.tile.stops.filter((s) => s.k === 'junc').length).toBeLessThan(
+      fullTile.tile.stops.filter((s) => s.k === 'junc').length,
+    );
+    const primaryWayIds = new Set(reducedTile.tile.ways.filter((w) => w.c === 2).map((w) => w.id));
+    expect(reducedTile.tile.stops.some((s) => s.k === 'junc' && primaryWayIds.has(s.w))).toBe(true);
 
     const simplified = simplifyPolyline(
       [
@@ -580,7 +647,15 @@ describe('tiles-builder compiler and CLI', () => {
     const areas = AreasFileSchema.parse(
       JSON.parse(readFileSync(join(dataDir, 'areas.json'), 'utf8')),
     );
-    expect(Object.keys(areas).sort()).toEqual(['manipal', 'noida', 'nuh', 'pune', 'yamuna']);
+    expect(Object.keys(areas).sort()).toEqual([
+      'delhi',
+      'greater-noida',
+      'manipal',
+      'noida',
+      'nuh',
+      'pune',
+      'yamuna',
+    ]);
 
     const testAreas = TestAreasFileSchema.parse(
       JSON.parse(readFileSync(join(dataDir, 'test-areas.json'), 'utf8')),
@@ -631,9 +706,7 @@ describe('tiles-builder compiler and CLI', () => {
     const listed = new Set(manifest.tiles.map((entry) => entry.gh5));
 
     for (const [id, bbox] of Object.entries(areas)) {
-      const raw = OverpassResponseSchema.parse(
-        JSON.parse(readFileSync(join(dataDir, 'raw', `${id}.json`), 'utf8')),
-      );
+      const raw = readCachedOverpass(join(dataDir, 'raw'), id);
       const allowed = new Set(areaCoverageGeohashes(bbox));
       const compiled = compileOsmToTiles([raw], { overrides, allowedTiles: allowed });
       for (const gh5 of compiled.tiles.keys()) {
@@ -641,7 +714,7 @@ describe('tiles-builder compiler and CLI', () => {
         expect(listed.has(gh5), `${id} ${gh5} listed in index`).toBe(true);
       }
     }
-  }, 180_000);
+  }, 360_000);
 
   it('FR-CTX-01 parses OSM map XML into the compiler Overpass shape', () => {
     const parsed = parseOsmMapXml(`<?xml version="1.0"?>

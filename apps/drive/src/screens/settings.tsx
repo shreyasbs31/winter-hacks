@@ -10,6 +10,7 @@ import {
   TruckIcon,
 } from './icons';
 import type { ScreenProps } from './onboarding';
+import { formatVisibilityDisplay, weatherPending } from './visibility-display';
 
 const visibilityChoices: readonly VisibilitySetting[] = ['auto', 500, 200, 100, 50, 25];
 
@@ -139,6 +140,13 @@ export function Settings({ engine, state, text }: ScreenProps) {
               </SegmentButton>
             ))}
           </Segment>
+          <p className="footnote">
+            {weatherPending(state)
+              ? text.drive.visPending
+              : `${formatVisibilityDisplay(state.visibilityM, text.alert.unit, text.alert.unitKm)} · ${text.drive.visSource[state.visibilitySource]} · ${
+                  state.fogMode ? text.drive.fogModeOn : text.drive.fogModeOff
+                }`}
+          </p>
 
           <p className="group-label">{copy.contactsTitle}</p>
           <div className="group">

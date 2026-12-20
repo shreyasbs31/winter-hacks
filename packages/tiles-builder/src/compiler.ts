@@ -1,6 +1,7 @@
 import { gzipSync } from 'node:zlib';
 import {
   Gh5,
+  ROAD_CLASSES,
   RoadTile,
   type TileStop,
   type TileStopKind,
@@ -39,6 +40,13 @@ import type {
 export const MAX_TILE_GZIP_BYTES = 512 * 1024;
 export const OSM_ATTRIBUTION = '© OpenStreetMap contributors (ODbL)';
 const SIMPLIFY_TOLERANCES_M: readonly number[] = [0, 1.5, 3, 6, 10, 16, 24];
+/** FR-CTX-04 already treats a stop on these roads as expected, so their junction markers are redundant. */
+const EXPECTED_STOP_CLASS_NAMES: ReadonlySet<string> = new Set([
+  'residential',
+  'service',
+  'living_street',
+  'track',
+]);
 
 const SPLIT_ID_BASE = 100_000_000_000;
 const SPLIT_ID_STRIDE = 10_000;
@@ -639,14 +647,35 @@ function waysWithSimplifiedGeometry(ways: readonly TileWay[], toleranceM: number
   });
 }
 
-function encodeTileWithinBudget(input: {
+function isExpectedStopRoadClass(cls: number): boolean {
+  const name = ROAD_CLASSES[cls];
+  return name !== undefined && EXPECTED_STOP_CLASS_NAMES.has(name);
+}
+
+/** Drop junction markers on roads FR-CTX-04 already treats as expected-stop roads. */
+function stopsWithoutRedundantJunctions(
+  ways: readonly TileWay[],
+  stops: readonly TileStop[],
+): TileStop[] {
+  const classByWay = new Map<number, number>();
+  for (const way of ways) {
+    classByWay.set(way.id, way.c);
+  }
+  return stops.filter((stop) => {
+    if (stop.k !== 'junc') return true;
+    const cls = classByWay.get(stop.w);
+    return cls === undefined || !isExpectedStopRoadClass(cls);
+  });
+}
+
+function tryEncodeTile(input: {
   readonly gh5: Gh5;
   readonly builtIso: string;
   readonly osmIso: string;
   readonly ways: readonly TileWay[];
   readonly stops: readonly TileStop[];
   readonly maxGzipBytes: number;
-}): CompiledTileArtifact {
+}): { readonly artifact: CompiledTileArtifact | null; readonly lastGzip: number } {
   let lastGzip = 0;
   for (const toleranceM of SIMPLIFY_TOLERANCES_M) {
     const tile = RoadTile.parse({
@@ -663,17 +692,43 @@ function encodeTileWithinBudget(input: {
       lastGzip = gzipBytes;
       if (gzipBytes <= input.maxGzipBytes && buf.byteLength <= MAX_TILE_RAW_BYTES) {
         return {
-          gh5: input.gh5,
-          tile,
-          json,
-          bytes: buf.byteLength,
-          gzipBytes,
+          artifact: {
+            gh5: input.gh5,
+            tile,
+            json,
+            bytes: buf.byteLength,
+            gzipBytes,
+          },
+          lastGzip,
         };
       }
     }
   }
+  return { artifact: null, lastGzip };
+}
+
+function encodeTileWithinBudget(input: {
+  readonly gh5: Gh5;
+  readonly builtIso: string;
+  readonly osmIso: string;
+  readonly ways: readonly TileWay[];
+  readonly stops: readonly TileStop[];
+  readonly maxGzipBytes: number;
+}): CompiledTileArtifact {
+  const full = tryEncodeTile(input);
+  if (full.artifact) return full.artifact;
+
+  const reducedStops = stopsWithoutRedundantJunctions(input.ways, input.stops);
+  if (reducedStops.length < input.stops.length) {
+    const reduced = tryEncodeTile({ ...input, stops: reducedStops });
+    if (reduced.artifact) return reduced.artifact;
+    throw new Error(
+      `Tile ${input.gh5} exceeds ${input.maxGzipBytes} byte gzip budget (${reduced.lastGzip} bytes)`,
+    );
+  }
+
   throw new Error(
-    `Tile ${input.gh5} exceeds ${input.maxGzipBytes} byte gzip budget (${lastGzip} bytes)`,
+    `Tile ${input.gh5} exceeds ${input.maxGzipBytes} byte gzip budget (${full.lastGzip} bytes)`,
   );
 }
 
