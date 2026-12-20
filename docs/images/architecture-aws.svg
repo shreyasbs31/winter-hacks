@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="980" viewBox="0 0 1500 980" role="img" aria-labelledby="title desc">
+  <title id="title">KOHRA on AWS</title>
+  <desc id="desc">AWS architecture for KOHRA in ap-south-1: IoT Core, Kinesis, Lambda, DynamoDB, EventBridge, Cognito, API Gateway, S3, and the designated CloudFront edge.</desc>
+  <rect width="1500" height="980" fill="#0b1020"/>
+  <text x="48" y="52" fill="#f4f7ff" font-family="Helvetica, Arial, sans-serif" font-size="28" font-weight="700">KOHRA on AWS</text>
+  <text x="48" y="80" fill="#9aa6c3" font-family="Helvetica, Arial, sans-serif" font-size="16">Region ap-south-1. Serverless. Cost grows with hazards, not with every GPS fix.</text>
+  <line x1="48" y1="98" x2="1452" y2="98" stroke="#ff9900" stroke-width="3"/>
+
+  <rect x="48" y="124" width="1404" height="808" rx="20" fill="#101628" stroke="#3d4d73"/>
+  <text x="72" y="156" fill="#9aa6c3" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="700">AWS CLOUD  ·  MUMBAI</text>
+
+  <rect x="72" y="180" width="200" height="120" rx="14" fill="#151b31" stroke="#6f86c9"/>
+  <text x="92" y="214" fill="#8fb4ff" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="700">CLIENTS</text>
+  <text x="92" y="244" fill="#f4f7ff" font-family="Helvetica, Arial, sans-serif" font-size="16" font-weight="700">Drive PWA</text>
+  <text x="92" y="268" fill="#c5cde0" font-family="Helvetica, Arial, sans-serif" font-size="14">Responder Console</text>
+  <text x="92" y="288" fill="#c5cde0" font-family="Helvetica, Arial, sans-serif" font-size="14">Simulator</text>
+
+  <rect x="312" y="180" width="220" height="120" rx="14" fill="#10241a" stroke="#1a9c37"/>
+  <text x="332" y="214" fill="#7ddea0" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="700">IDENTITY</text>
+  <text x="332" y="244" fill="#f4f7ff" font-family="Helvetica, Arial, sans-serif" font-size="16" font-weight="700">Amazon Cognito</text>
+  <text x="332" y="268" fill="#c5cde0" font-family="Helvetica, Arial, sans-serif" font-size="14">Anonymous drivers</text>
+  <text x="332" y="288" fill="#c5cde0" font-family="Helvetica, Arial, sans-serif" font-size="14">Console user pool</text>
+
+  <rect x="572" y="180" width="240" height="120" rx="14" fill="#10241a" stroke="#1a9c37"/>
+  <text x="592" y="214" fill="#7ddea0" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="700">MESSAGING</text>
+  <text x="592" y="244" fill="#f4f7ff" font-family="Helvetica, Arial, sans-serif" font-size="16" font-weight="700">AWS IoT Core</text>
+  <text x="592" y="268" fill="#c5cde0" font-family="Helvetica, Arial, sans-serif" font-size="14">MQTT over WebSockets</text>
+  <text x="592" y="288" fill="#c5cde0" font-family="Helvetica, Arial, sans-serif" font-size="14">Five topic rules</text>
+
+  <rect x="852" y="180" width="240" height="120" rx="14" fill="#1b1730" stroke="#8c4fff"/>
+  <text x="872" y="214" fill="#c4b5fd" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="700">ORDERED STREAM</text>
+  <text x="872" y="244" fill="#f4f7ff" font-family="Helvetica, Arial, sans-serif" font-size="16" font-weight="700">Amazon Kinesis</text>
+  <text x="872" y="268" fill="#c5cde0" font-family="Helvetica, Arial, sans-serif" font-size="14">Partitioned by home tile</text>
+  <text x="872" y="288" fill="#c5cde0" font-family="Helvetica, Arial, sans-serif" font-size="14">24 hour retention</text>
+
+  <rect x="1132" y="180" width="280" height="120" rx="14" fill="#2a1c10" stroke="#ed7100"/>
+  <text x="1152" y="214" fill="#ffb020" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="700">HAZARD SERVICE</text>
+  <text x="1152" y="244" fill="#f4f7ff" font-family="Helvetica, Arial, sans-serif" font-size="16" font-weight="700">AWS Lambda</text>
+  <text x="1152" y="268" fill="#c5cde0" font-family="Helvetica, Arial, sans-serif" font-size="14">Cluster fold, retained state</text>
+  <text x="1152" y="288" fill="#c5cde0" font-family="Helvetica, Arial, sans-serif" font-size="14">Sweeper every minute</text>
+
+  <path d="M272 240 H312" stroke="#8fb4ff" stroke-width="3"/>
+  <path d="M532 240 H572" stroke="#8fb4ff" stroke-width="3"/>
+  <path d="M812 240 H852" stroke="#8fb4ff" stroke-width="3"/>
+  <path d="M1092 240 H1132" stroke="#8fb4ff" stroke-width="3"/>
+
+  <rect x="72" y="360" width="250" height="150" rx="14" fill="#241428" stroke="#c925d1"/>
+  <text x="92" y="394" fill="#e9a8f0" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="700">STATE</text>
+  <text x="92" y="424" fill="#f4f7ff" font-family="Helvetica, Arial, sans-serif" font-size="16" font-weight="700">Amazon DynamoDB</text>
+  <text x="92" y="450" fill="#c5cde0" font-family="Helvetica, Arial, sans-serif" font-size="14">Hazards, devices, incidents,</text>
+  <text x="92" y="470" fill="#c5cde0" font-family="Helvetica, Arial, sans-serif" font-size="14">visibility cells. TTL expiry.</text>
+  <text x="92" y="490" fill="#c5cde0" font-family="Helvetica, Arial, sans-serif" font-size="14">Idempotent upserts.</text>
+
+  <rect x="352" y="360" width="250" height="150" rx="14" fill="#2a1420" stroke="#e7157b"/>
+  <text x="372" y="394" fill="#f9a8d4" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="700">INCIDENTS</text>
+  <text x="372" y="424" fill="#f4f7ff" font-family="Helvetica, Arial, sans-serif" font-size="16" font-weight="700">Amazon EventBridge</text>
+  <text x="372" y="450" fill="#c5cde0" font-family="Helvetica, Arial, sans-serif" font-size="14">Crash and pileup events</text>
+  <text x="372" y="470" fill="#c5cde0" font-family="Helvetica, Arial, sans-serif" font-size="14">Incident Service Lambda</text>
+  <text x="372" y="490" fill="#c5cde0" font-family="Helvetica, Arial, sans-serif" font-size="14">Console HTTP API</text>
+
+  <rect x="632" y="360" width="250" height="150" rx="14" fill="#2a1c10" stroke="#ed7100"/>
+  <text x="652" y="394" fill="#ffb020" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="700">VISIBILITY</text>
+  <text x="652" y="424" fill="#f4f7ff" font-family="Helvetica, Arial, sans-serif" font-size="16" font-weight="700">API Gateway + Lambda</text>
+  <text x="652" y="450" fill="#c5cde0" font-family="Helvetica, Arial, sans-serif" font-size="14">Open-Meteo behind our API</text>
+  <text x="652" y="470" fill="#c5cde0" font-family="Helvetica, Arial, sans-serif" font-size="14">0.1° cells, 15 min refresh</text>
+  <text x="652" y="490" fill="#c5cde0" font-family="Helvetica, Arial, sans-serif" font-size="14">Server time for the phones</text>
+
+  <rect x="912" y="360" width="250" height="150" rx="14" fill="#142418" stroke="#3f8624"/>
+  <text x="932" y="394" fill="#86efac" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="700">HOSTING</text>
+  <text x="932" y="424" fill="#f4f7ff" font-family="Helvetica, Arial, sans-serif" font-size="16" font-weight="700">Amazon S3</text>
+  <text x="932" y="450" fill="#c5cde0" font-family="Helvetica, Arial, sans-serif" font-size="14">Drive, console, road tiles</text>
+  <text x="932" y="470" fill="#c5cde0" font-family="Helvetica, Arial, sans-serif" font-size="14">Origin API Gateway + Lambda</text>
+  <text x="932" y="490" fill="#c5cde0" font-family="Helvetica, Arial, sans-serif" font-size="14">CloudFront is the designated edge</text>
+
+  <rect x="1192" y="360" width="220" height="150" rx="14" fill="#1a1f2e" stroke="#8b93a7"/>
+  <text x="1212" y="394" fill="#d1d5db" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="700">OPERATIONS</text>
+  <text x="1212" y="424" fill="#f4f7ff" font-family="Helvetica, Arial, sans-serif" font-size="16" font-weight="700">CloudWatch</text>
+  <text x="1212" y="450" fill="#c5cde0" font-family="Helvetica, Arial, sans-serif" font-size="14">Logs, metrics, alarms</text>
+  <text x="1212" y="470" fill="#c5cde0" font-family="Helvetica, Arial, sans-serif" font-size="14">Amazon SNS</text>
+  <text x="1212" y="490" fill="#c5cde0" font-family="Helvetica, Arial, sans-serif" font-size="14">AWS Budgets</text>
+
+  <rect x="72" y="546" width="1340" height="350" rx="16" fill="#151b31"/>
+  <text x="96" y="584" fill="#f4f7ff" font-family="Helvetica, Arial, sans-serif" font-size="20" font-weight="700">Numbered path a judge can follow</text>
+
+  <text x="96" y="628" fill="#ffb020" font-family="Helvetica, Arial, sans-serif" font-size="16" font-weight="700">1</text>
+  <text x="124" y="628" fill="#c5cde0" font-family="Helvetica, Arial, sans-serif" font-size="16">The driver opens the live Drive app. Cognito gives a short-lived anonymous identity. No password.</text>
+  <text x="96" y="664" fill="#ffb020" font-family="Helvetica, Arial, sans-serif" font-size="16" font-weight="700">2</text>
+  <text x="124" y="664" fill="#c5cde0" font-family="Helvetica, Arial, sans-serif" font-size="16">The phone loads OpenStreetMap tiles and the visibility forecast, then connects to IoT Core over MQTT.</text>
+  <text x="96" y="700" fill="#ffb020" font-family="Helvetica, Arial, sans-serif" font-size="16" font-weight="700">3</text>
+  <text x="124" y="700" fill="#c5cde0" font-family="Helvetica, Arial, sans-serif" font-size="16">A hard brake or unexpected stop is published once. The fast IoT rule republishes it to every phone on that tile.</text>
+  <text x="96" y="736" fill="#ffb020" font-family="Helvetica, Arial, sans-serif" font-size="16" font-weight="700">4</text>
+  <text x="124" y="736" fill="#c5cde0" font-family="Helvetica, Arial, sans-serif" font-size="16">The stream rule writes the same event to Kinesis. The Hazard Lambda updates DynamoDB and retained tile state.</text>
+  <text x="96" y="772" fill="#ffb020" font-family="Helvetica, Arial, sans-serif" font-size="16" font-weight="700">5</text>
+  <text x="124" y="772" fill="#c5cde0" font-family="Helvetica, Arial, sans-serif" font-size="16">A follower phone decides relevance locally. If the hazard is ahead on the same road, it speaks and shows the distance.</text>
+  <text x="96" y="808" fill="#ffb020" font-family="Helvetica, Arial, sans-serif" font-size="16" font-weight="700">6</text>
+  <text x="124" y="808" fill="#c5cde0" font-family="Helvetica, Arial, sans-serif" font-size="16">A reported crash opens an incident on EventBridge. Responders sign in to the console with Cognito and watch the map.</text>
+  <text x="96" y="852" fill="#9aa6c3" font-family="Helvetica, Arial, sans-serif" font-size="14">CloudFront is the designated host for the apps, tiles and cached forecast. Account verification for CloudFront did not complete in time, so the live site is served from the Origin stack: API Gateway, Lambda and S3.</text>
+</svg>

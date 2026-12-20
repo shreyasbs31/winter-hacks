@@ -515,7 +515,8 @@ export function createMapViewFactory(stage: StageConfig): MapViewFactory {
             { padding: 24, duration: 0, maxZoom: 12 },
           );
         };
-        if (map.loaded()) apply();
+        // map.loaded() goes false while GeoJSON roads are updating, and 'load' does not fire again.
+        if (loaded) apply();
         else map.once('load', apply);
       },
       resize() {

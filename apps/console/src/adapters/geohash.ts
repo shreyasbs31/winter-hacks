@@ -84,6 +84,16 @@ export const CONSOLE_AREAS: readonly {
     bbox: { minLat: 28.400667, maxLat: 28.63547, minLon: 77.292886, maxLon: 77.506517 },
   },
   {
+    id: 'greater-noida',
+    name: 'Greater Noida',
+    bbox: { minLat: 28.38, maxLat: 28.63, minLon: 77.42, maxLon: 77.58 },
+  },
+  {
+    id: 'delhi',
+    name: 'Delhi',
+    bbox: { minLat: 28.4046285, maxLat: 28.8834464, minLon: 76.8388351, maxLon: 77.3453379 },
+  },
+  {
     id: 'pune',
     name: 'Pune',
     bbox: { minLat: 18.429497, maxLat: 18.62087, minLon: 73.749847, maxLon: 74.020214 },

@@ -93,7 +93,7 @@ Test methods: **unit** (Vitest), **property** (fast-check, TD 21 invariant numbe
 | FR-SPD-01 | Visibility: driver setting, else forecast (15 min or 10 km), else 1,000 m; source labelled | S | S-14, S-09 | unit + desk (10 km triggers refresh; offline keeps last value with age) |
 | FR-SPD-02 | Safe speed from physics, rounded down to 5, capped at limit | S | S-06 | unit (15 m Car gives 20 km/h; each profile) |
 | FR-SPD-03 | Speed dominant, safe speed beneath; amber when over by more than 5 km/h | M (S: values) | M-06 | device |
-| FR-SPD-04 | Fog Mode on at 1,000 m or less; first reading sets it at once; off after above 1,500 m for 15 min; announced; never gates alerts | S | S-14 | unit (first clear forecast; hysteresis on a fog-edge replay) + desk (alerts same in and out of Fog Mode) |
+| FR-SPD-04 | Fog Mode on at 1,000 m or less; first reading sets it at once; choosing Auto again sets it from the next forecast at once; off after above 1,500 m for 15 min; announced; never gates alerts | S | S-14 | unit (first clear forecast; return to Auto; hysteresis on a fog-edge replay) + desk (alerts same in and out of Fog Mode) |
 | FR-SPD-05 | Advice line when over safe speed by more than 10 km/h for 10 s; at most every 3 min; never during an alert | S | S-14 | desk (at most one per 3 minutes) |
 | FR-SPD-06 | Visibility in every ack | S | S-02, S-14 | contract (field present) |
 

@@ -8,6 +8,7 @@ import {
 } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { gunzipSync } from 'node:zlib';
 import { RoadTile, type Gh5 } from '@kohra/core/contracts';
 import { compileOsmToTiles, type CompiledTileArtifact } from './compiler';
 import { areaCoverageGeohashes, padBboxForNeighbours } from './geo';
@@ -57,6 +58,22 @@ export function resolveDefaultDataDir(): string {
 function readJsonFile(filePath: string): unknown {
   const raw = readFileSync(filePath, 'utf8');
   return JSON.parse(raw);
+}
+
+/** Prefer a plain extract; fall back to `.json.gz` when the uncompressed file exceeds GitHub's 100 MB limit. */
+export function readCachedOverpass(rawDir: string, areaId: string): OverpassResponse {
+  const jsonPath = join(rawDir, `${areaId}.json`);
+  const gzipPath = join(rawDir, `${areaId}.json.gz`);
+  if (existsSync(jsonPath)) {
+    return OverpassResponseSchema.parse(readJsonFile(jsonPath));
+  }
+  if (existsSync(gzipPath)) {
+    const text = gunzipSync(readFileSync(gzipPath)).toString('utf8');
+    return OverpassResponseSchema.parse(JSON.parse(text));
+  }
+  throw new Error(
+    `Missing cached Overpass file ${jsonPath} or ${gzipPath}. Run with --fetch to download OSM data.`,
+  );
 }
 
 function sameTileContent(a: RoadTile, b: RoadTile): boolean {
@@ -147,13 +164,7 @@ export async function runBuild(options: BuildRunOptions = {}): Promise<BuildRunS
       writeFileSync(rawPath, `${JSON.stringify(fetched)}\n`, 'utf8');
       areaInputs.set(id, fetched);
     } else {
-      if (!existsSync(rawPath)) {
-        throw new Error(
-          `Missing cached Overpass file ${rawPath}. Run with --fetch to download OSM data.`,
-        );
-      }
-      const cached = OverpassResponseSchema.parse(readJsonFile(rawPath));
-      areaInputs.set(id, cached);
+      areaInputs.set(id, readCachedOverpass(rawDir, id));
     }
   }
 

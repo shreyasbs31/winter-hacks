@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="780" viewBox="0 0 1400 780" role="img" aria-labelledby="title desc">
+  <title id="title">KOHRA warning path</title>
+  <desc id="desc">A phone detects a hazard, AWS IoT Core fans it out on the fast path, and the Hazard Service remembers the place on the state path.</desc>
+  <rect width="1400" height="780" fill="#0b1020"/>
+  <text x="48" y="52" fill="#f4f7ff" font-family="Helvetica, Arial, sans-serif" font-size="28" font-weight="700">How a warning travels</text>
+  <text x="48" y="80" fill="#9aa6c3" font-family="Helvetica, Arial, sans-serif" font-size="16">Phones detect and warn. AWS relays the event and remembers the place.</text>
+  <line x1="48" y1="98" x2="1352" y2="98" stroke="#ff9900" stroke-width="3"/>
+
+  <rect x="48" y="130" width="250" height="150" rx="16" fill="#151b31" stroke="#6f86c9"/>
+  <text x="68" y="164" fill="#8fb4ff" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="700">1  BEACON PHONE</text>
+  <text x="68" y="196" fill="#f4f7ff" font-family="Helvetica, Arial, sans-serif" font-size="18" font-weight="700">Detect on the device</text>
+  <text x="68" y="224" fill="#c5cde0" font-family="Helvetica, Arial, sans-serif" font-size="14">Hard brake, unexpected stop,</text>
+  <text x="68" y="244" fill="#c5cde0" font-family="Helvetica, Arial, sans-serif" font-size="14">queue, resume, or a reported crash.</text>
+  <text x="68" y="264" fill="#c5cde0" font-family="Helvetica, Arial, sans-serif" font-size="14">No trip history is stored.</text>
+
+  <path d="M298 205 H348" stroke="#8fb4ff" stroke-width="3" marker-end="url(#arrow)"/>
+
+  <rect x="348" y="130" width="250" height="150" rx="16" fill="#151b31" stroke="#1a9c37"/>
+  <text x="368" y="164" fill="#7ddea0" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="700">2  AWS IOT CORE</text>
+  <text x="368" y="196" fill="#f4f7ff" font-family="Helvetica, Arial, sans-serif" font-size="18" font-weight="700">One event, two rules</text>
+  <text x="368" y="224" fill="#c5cde0" font-family="Helvetica, Arial, sans-serif" font-size="14">Fast rule republishes to the tile</text>
+  <text x="368" y="244" fill="#c5cde0" font-family="Helvetica, Arial, sans-serif" font-size="14">and drops the device ID.</text>
+  <text x="368" y="264" fill="#c5cde0" font-family="Helvetica, Arial, sans-serif" font-size="14">Stream rule keeps order in Kinesis.</text>
+
+  <path d="M598 175 H648" stroke="#ffb020" stroke-width="3"/>
+  <path d="M598 235 H648" stroke="#7ddea0" stroke-width="3"/>
+
+  <rect x="648" y="118" width="280" height="110" rx="16" fill="#2a2110" stroke="#ffb020"/>
+  <text x="668" y="150" fill="#ffb020" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="700">3A  FAST PATH</text>
+  <text x="668" y="180" fill="#f4f7ff" font-family="Helvetica, Arial, sans-serif" font-size="18" font-weight="700">Tile fan-out, no Lambda</text>
+  <text x="668" y="206" fill="#c5cde0" font-family="Helvetica, Arial, sans-serif" font-size="14">Followers on the same tile hear it first.</text>
+
+  <rect x="648" y="246" width="280" height="110" rx="16" fill="#10241a" stroke="#7ddea0"/>
+  <text x="668" y="278" fill="#7ddea0" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="700">3B  STATE PATH</text>
+  <text x="668" y="308" fill="#f4f7ff" font-family="Helvetica, Arial, sans-serif" font-size="18" font-weight="700">Hazard Service remembers</text>
+  <text x="668" y="334" fill="#c5cde0" font-family="Helvetica, Arial, sans-serif" font-size="14">Clusters, queue tail, retained tile state.</text>
+
+  <path d="M928 173 H978" stroke="#ffb020" stroke-width="3"/>
+  <path d="M928 301 H978" stroke="#7ddea0" stroke-width="3"/>
+
+  <rect x="978" y="130" width="374" height="226" rx="16" fill="#151b31" stroke="#6f86c9"/>
+  <text x="998" y="164" fill="#8fb4ff" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="700">4  FOLLOWER PHONE</text>
+  <text x="998" y="196" fill="#f4f7ff" font-family="Helvetica, Arial, sans-serif" font-size="18" font-weight="700">Warn only if it can hit you</text>
+  <text x="998" y="228" fill="#c5cde0" font-family="Helvetica, Arial, sans-serif" font-size="14">Same road, same direction, ahead,</text>
+  <text x="998" y="248" fill="#c5cde0" font-family="Helvetica, Arial, sans-serif" font-size="14">and inside the warning distance.</text>
+  <text x="998" y="276" fill="#c5cde0" font-family="Helvetica, Arial, sans-serif" font-size="14">Amber: braking. Red: stopped.</text>
+  <text x="998" y="296" fill="#c5cde0" font-family="Helvetica, Arial, sans-serif" font-size="14">Red+: crash or emergency team.</text>
+  <text x="998" y="324" fill="#c5cde0" font-family="Helvetica, Arial, sans-serif" font-size="14">Voice, tone, and a full-screen distance.</text>
+
+  <rect x="48" y="400" width="1304" height="330" rx="18" fill="#101628" stroke="#2a3558"/>
+  <text x="72" y="438" fill="#f4f7ff" font-family="Helvetica, Arial, sans-serif" font-size="20" font-weight="700">What the phone decides, and what AWS keeps</text>
+
+  <rect x="72" y="462" width="300" height="236" rx="14" fill="#151b31"/>
+  <text x="92" y="494" fill="#8fb4ff" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="700">ON THE PHONE</text>
+  <text x="92" y="526" fill="#c5cde0" font-family="Helvetica, Arial, sans-serif" font-size="14">Match GPS to an OpenStreetMap road.</text>
+  <text x="92" y="550" fill="#c5cde0" font-family="Helvetica, Arial, sans-serif" font-size="14">Ignore expected stops at signals,</text>
+  <text x="92" y="570" fill="#c5cde0" font-family="Helvetica, Arial, sans-serif" font-size="14">tolls, junctions and bus stops.</text>
+  <text x="92" y="598" fill="#c5cde0" font-family="Helvetica, Arial, sans-serif" font-size="14">Project a 3 km look-ahead path.</text>
+  <text x="92" y="626" fill="#c5cde0" font-family="Helvetica, Arial, sans-serif" font-size="14">Play the alert. Stay silent otherwise.</text>
+  <text x="92" y="654" fill="#c5cde0" font-family="Helvetica, Arial, sans-serif" font-size="14">Fog Mode adds safe-speed advice.</text>
+
+  <rect x="396" y="462" width="300" height="236" rx="14" fill="#151b31"/>
+  <text x="416" y="494" fill="#7ddea0" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="700">IN THE HAZARD SERVICE</text>
+  <text x="416" y="526" fill="#c5cde0" font-family="Helvetica, Arial, sans-serif" font-size="14">Merge nearby beacons into a place.</text>
+  <text x="416" y="550" fill="#c5cde0" font-family="Helvetica, Arial, sans-serif" font-size="14">Keep the head and the queue tail.</text>
+  <text x="416" y="574" fill="#c5cde0" font-family="Helvetica, Arial, sans-serif" font-size="14">Use the same levelOf rule as the phone.</text>
+  <text x="416" y="602" fill="#c5cde0" font-family="Helvetica, Arial, sans-serif" font-size="14">Publish retained state for late joiners.</text>
+  <text x="416" y="626" fill="#c5cde0" font-family="Helvetica, Arial, sans-serif" font-size="14">Expire stale clusters every minute.</text>
+  <text x="416" y="654" fill="#c5cde0" font-family="Helvetica, Arial, sans-serif" font-size="14">Open an incident on crash or pileup.</text>
+
+  <rect x="720" y="462" width="300" height="236" rx="14" fill="#151b31"/>
+  <text x="740" y="494" fill="#ffb020" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="700">PRIVACY RULES</text>
+  <text x="740" y="526" fill="#c5cde0" font-family="Helvetica, Arial, sans-serif" font-size="14">Drivers need no account.</text>
+  <text x="740" y="550" fill="#c5cde0" font-family="Helvetica, Arial, sans-serif" font-size="14">Phones send events, not tracks.</text>
+  <text x="740" y="574" fill="#c5cde0" font-family="Helvetica, Arial, sans-serif" font-size="14">Followers never receive a device ID.</text>
+  <text x="740" y="602" fill="#c5cde0" font-family="Helvetica, Arial, sans-serif" font-size="14">Only the stream rule adds it, from</text>
+  <text x="740" y="622" fill="#c5cde0" font-family="Helvetica, Arial, sans-serif" font-size="14">the MQTT client id, for the cloud.</text>
+  <text x="740" y="650" fill="#c5cde0" font-family="Helvetica, Arial, sans-serif" font-size="14">Every cloud write is an upsert.</text>
+
+  <rect x="1044" y="462" width="284" height="236" rx="14" fill="#151b31"/>
+  <text x="1064" y="494" fill="#f4f7ff" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="700">ALSO ON AWS</text>
+  <text x="1064" y="526" fill="#c5cde0" font-family="Helvetica, Arial, sans-serif" font-size="14">Visibility forecast by 0.1° cell.</text>
+  <text x="1064" y="550" fill="#c5cde0" font-family="Helvetica, Arial, sans-serif" font-size="14">Road tiles for India.</text>
+  <text x="1064" y="574" fill="#c5cde0" font-family="Helvetica, Arial, sans-serif" font-size="14">Responder Console with Cognito.</text>
+  <text x="1064" y="602" fill="#c5cde0" font-family="Helvetica, Arial, sans-serif" font-size="14">Polly voice clips, cached offline.</text>
+  <text x="1064" y="626" fill="#c5cde0" font-family="Helvetica, Arial, sans-serif" font-size="14">CDK stacks in ap-south-1.</text>
+  <text x="1064" y="654" fill="#c5cde0" font-family="Helvetica, Arial, sans-serif" font-size="14">No machine-learned model in the path.</text>
+
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L10 5 L0 10 Z" fill="#8fb4ff"/>
+    </marker>
+  </defs>
+</svg>

@@ -13,6 +13,20 @@
     "minLon": 77.292886,
     "maxLon": 77.506517
   },
+  "greater-noida": {
+    "name": "Greater Noida",
+    "minLat": 28.38,
+    "maxLat": 28.63,
+    "minLon": 77.42,
+    "maxLon": 77.58
+  },
+  "delhi": {
+    "name": "Delhi",
+    "minLat": 28.4046285,
+    "maxLat": 28.8834464,
+    "minLon": 76.8388351,
+    "maxLon": 77.3453379
+  },
   "pune": {
     "name": "Pune",
     "minLat": 18.429497,
