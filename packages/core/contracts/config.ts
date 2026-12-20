@@ -3,7 +3,7 @@
  * a value changes only here, with `tools/replay-report` evidence in the pull request.
  *
  * Keys without a comment are TD 22 rows. "prose" keys come from the doc text (decided Q3) and are
- * listed in docs/context/CONFIG_REFERENCE.md "Added from prose" until TD 22 includes them.
+ * listed in docs/CONFIG_REFERENCE.md "Added from prose" until TD 22 includes them.
  * Units are in the key name or the TD 22 row; km/h keys are converted at the point of use.
  * Per-profile and per-level values are keyed by the contract enums (`CAR`, `HEAVY`; `AMBER`,
  * `RED`, `RED_PLUS`) so code indexes them with `event.prof` and `lvl` directly.

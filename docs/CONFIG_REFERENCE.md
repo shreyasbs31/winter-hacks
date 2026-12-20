@@ -1,6 +1,6 @@
 # KOHRA: configuration reference
 
-Every key in TD 22 (`@kohra/core/contracts/config.ts`), one row per key. The phone, the services and the simulator import the same file; a threshold changes only in config, with `tools/replay-report` evidence (TD 22, AGENTS.md). Remote configuration is P2 (TD 22). Units inside code are metres, seconds and m/s; km/h only for people (AGENTS.md), so km/h keys are converted at the point of use.
+Every key in TD 22 (`@kohra/core/contracts/config.ts`), one row per key. The phone, the services and the simulator import the same file; a threshold changes only in config, with `tools/replay-report` evidence (TD 22). Remote configuration is P2 (TD 22). Units inside code are metres, seconds and m/s; km/h only for people, so km/h keys are converted at the point of use.
 
 ## P0 keys
 
@@ -80,7 +80,7 @@ Every key in TD 22 (`@kohra/core/contracts/config.ts`), one row per key. The pho
 | Path | `path.maxTurnDeg` | 60 | ° | FR-CTX-03, TD 9.2 |
 | Relevance | `rel.lateralM` | 30 | m | FR-RLY-06, TD 9.3 |
 | Relevance | `rel.minFollowerKmh` | 15 | km/h | FR-RLY-08, TD 9.3 |
-| Relevance | `rel.headingTwoWayDeg` | 90 | ° | FR-RLY-09 (see OPEN_QUESTIONS: TD 9.3 uses 45°) |
+| Relevance | `rel.headingTwoWayDeg` | 90 | ° | FR-RLY-09 |
 | Relevance | `rel.placeMergeM` | 150 | m | FR-RLY-05, TD 8.4, TD 9.3, TD 10.2 |
 | Relevance | `rel.maxDistM` | 3000 | m | FR-RLY-07, TD 9.3, PRD 13 |
 | Relevance | `rel.leadS` Car | Amber 12, Red 25, Red+ 35 | s | FR-RLY-07, PRD 6.13 |
@@ -158,7 +158,7 @@ Every key in TD 22 (`@kohra/core/contracts/config.ts`), one row per key. The pho
 
 ## Added from prose
 
-Decided Q3: every threshold that the doc text states but TD 22 does not list is a key in `config.ts`, with a comment citing its section. Key names were chosen in S-02 (provisional until Shreyas copies this table into TD 22). `contracts.test.ts` fails if a key below is missing from `config.ts`. Acceptance-criterion time bounds (for example "Beacon line within 2 s" in FR-SLF-01, "Are you OK within 1 s" in FR-SOS-02) are test bounds, not thresholds, so they are not config keys. The 150 m `ref` merge on beacon events (TD 5, TD 8.4) is the existing `rel.placeMergeM`.
+Every threshold that the doc text states but TD 22 does not list is a key in `config.ts`, with a comment citing its section. `contracts.test.ts` fails if a key below is missing from `config.ts`. Acceptance-criterion time bounds (for example "Beacon line within 2 s" in FR-SLF-01, "Are you OK within 1 s" in FR-SOS-02) are test bounds, not thresholds, so they are not config keys. The 150 m `ref` merge on beacon events (TD 5, TD 8.4) is the existing `rel.placeMergeM`.
 
 | Key | Default | Unit | Section | Used by |
 | --- | --- | --- | --- | --- |
@@ -173,11 +173,11 @@ Decided Q3: every threshold that the doc text states but TD 22 does not list is 
 | `match.radiusAccFactor` | 2 | times | TD 22 ("or 2 × accuracy"), TD 9.1 | M (match) |
 | `match.minSigmaM` | 5 | m | TD 9.1 (σ = max(accuracy, 5 m)) | M (match) |
 | `match.headingMinSpeedMs` | 2 | m/s | TD 9.1 (heading term above 2 m/s) | M (match) |
-| `rel.headingUnknownRoadDeg` | 45 | ° | TD 9.3 (follower road unknown; provisional Q10) | S (relevance) |
-| `alert.tailJumpMinGapS` | 2 | s | TD 9.4 (with `alert.minVoiceGapS`, Q11) | S (alert scheduler) |
+| `rel.headingUnknownRoadDeg` | 45 | ° | TD 9.3 (follower road unknown) | S (relevance) |
+| `alert.tailJumpMinGapS` | 2 | s | TD 9.4 (with `alert.minVoiceGapS`) | S (alert scheduler) |
 | `advice.stepKmh` | 5 | km/h | TD 9.5, PRD 7.3 (safe speed rounded down; one clip per step) | S (physics, audio) |
-| `advice.clipMinKmh` | 10 | km/h | PRD 7.3 (Q15) | S (audio) |
-| `advice.clipMaxKmh` | 80 | km/h | PRD 7.3 (Q15) | S (audio) |
+| `advice.clipMinKmh` | 10 | km/h | PRD 7.3 | S (audio) |
+| `advice.clipMaxKmh` | 80 | km/h | PRD 7.3 | S (audio) |
 | `audio.unlockSilenceMs` | 50 | ms | TD 12.3 (silent buffer in the Start handler) | S (audio), M (Start handler) |
 | `vis.cacheCfMin` | 15 | min | TD 4 S5, TD 6 | S (visibility) |
 | `vis.cacheDdbMin` | 30 | min | TD 4 S5, TD 7 | S (visibility) |
@@ -186,12 +186,12 @@ Decided Q3: every threshold that the doc text states but TD 22 does not list is 
 | `vis.outlookHours` | 12 | h | TD 6 | S (visibility) |
 | `vis.throttleRps` | 100 | requests/s | TD 6 | S (visibility) |
 | `vis.throttleBurst` | 200 | requests | TD 6 | S (visibility) |
-| `late.routineMaxS` | 600 | s | Q22 (SOS_OK, SOS_HELP, TEAM_ON, TEAM_OFF) | S (hazard) |
-| `late.ackMaxS` | 60 | s | Q22 | S (hazard) |
-| `reconnect.jitter` | 0.2 | share | Q16 (not in the docs; ± per backoff step) | S (iot-client) |
+| `late.routineMaxS` | 600 | s | SOS_OK, SOS_HELP, TEAM_ON, TEAM_OFF | S (hazard) |
+| `late.ackMaxS` | 60 | s | late acknowledgement window | S (hazard) |
+| `reconnect.jitter` | 0.2 | share | ± per backoff step | S (iot-client) |
 | `reconnect.keepAliveS` | 30 | s | TD 12.4 | S (iot-client) |
 | `reconnect.credRefreshBeforeExpiryMin` | 5 | min | TD 12.4 | S (iot-client) |
-| `reconnect.jitterSpreadMaxS` | 60 | s | TD 18.2 (launch setting, unused in P0, Q16) | none in P0 |
+| `reconnect.jitterSpreadMaxS` | 60 | s | TD 18.2 (launch setting, unused in P0) | none in P0 |
 | `clock.offsetCalls` | 5 | count | TD 8.8 | S (messaging) |
 | `clock.offsetRefreshMin` | 10 | min | TD 8.8 | S (messaging) |
 | `clock.offsetNudgeMs` | 500 | ms | TD 8.8 | S (messaging) |
@@ -200,13 +200,13 @@ Decided Q3: every threshold that the doc text states but TD 22 does not list is 
 | `hazard.queueClusterSearchM` | 1500 | m | TD 10.2 | S (cluster) |
 | `hazard.retainedPerTilePerS` | 1 | count/s | TD 4 S2, TD 18.2 (an AWS IoT limit) | S (hazard, sweeper) |
 | `hazard.warnedByCap` | 10000 | count | TD 10.2 | S (cluster) |
-| `hazard.warnedByHashHexLen` | 24 | hex characters | Q35 | S (hazard) |
+| `hazard.warnedByHashHexLen` | 24 | hex characters | TD 10.2 | S (hazard) |
 | `hazard.sweeperLoops` | 4 | count | TD 10.7 | S (sweeper) |
 | `hazard.sweeperLoopGapS` | 15 | s | TD 10.7 | S (sweeper) |
 | `hazard.latencySampleMaxReceiptMs` | 1000 | ms | TD 17.1 | S (hazard metrics) |
-| `smoke.deadlineS` | 3 | s | TD 15.3, BP 7 | S (tools/smoke) |
-| `ops.logRetentionDays` | 14 | days | TD 16.1, TD 17.2, Q17 | S (infra) |
-| `ops.dlqRetentionDays` | 1 | days | TD 4 S2, Q17 | S (infra) |
+| `smoke.deadlineS` | 3 | s | TD 15.3 | S (tools/smoke) |
+| `ops.logRetentionDays` | 14 | days | TD 16.1, TD 17.2 | S (infra) |
+| `ops.dlqRetentionDays` | 1 | days | TD 4 S2 | S (infra) |
 | `kinesis.batchSize` | 100 | records | TD 4 S2 | S (infra) |
 | `kinesis.batchWindowS` | 0 | s | TD 4 S2 | S (infra) |
 | `kinesis.parallelisation` | 1 | factor | TD 4 S2 | S (infra) |
@@ -216,7 +216,7 @@ Decided Q3: every threshold that the doc text states but TD 22 does not list is 
 | `alarm.errorPct` | 1 | % | TD 17.3 | S (observability) |
 | `alarm.iteratorAgeMs` | 5000 | ms | TD 17.3 | S (observability) |
 | `alarm.budgetUsd` | 10, 25 | US$ | TD 17.3 | S (observability) |
-| `console.routeThrottleRps` | 20 | requests/s | TD 6 (route throttling, Q30) | M (incident API) |
+| `console.routeThrottleRps` | 20 | requests/s | TD 6 (route throttling) | M (incident API) |
 | `crash.stillKmh` | 5 | km/h | TD 8.6 (P1 automatic crash: speed after impact) | M (P1) |
 
 Key layout differences from the TD 22 text (same values): `rel.leadS` is `{ CAR: { AMBER, RED, RED_PLUS }, HEAVY: {...} }`, `rel.minDistM` is `{ AMBER, RED, RED_PLUS }`, and `phys.reactionS` / `phys.brakeMs2` are `{ CAR, HEAVY, TWO_WHEELER }`, keyed by the contract enums so code indexes them with `event.prof` and the level.

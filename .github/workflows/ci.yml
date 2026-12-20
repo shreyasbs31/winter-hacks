@@ -26,7 +26,6 @@ jobs:
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
-      # From Gate 4 add --enforce-p0 (BP 4 S-01).
       - run: pnpm traceability
       - run: pnpm synth
       - run: pnpm build

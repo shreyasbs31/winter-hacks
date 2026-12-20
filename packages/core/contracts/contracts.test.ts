@@ -42,7 +42,7 @@ import {
 
 const docPath = (rel: string): string => fileURLToPath(new URL(`../../../${rel}`, import.meta.url));
 const td = readFileSync(docPath('docs/TECHNICAL_DESIGN.md'), 'utf8');
-const configReference = readFileSync(docPath('docs/context/CONFIG_REFERENCE.md'), 'utf8');
+const configReference = readFileSync(docPath('docs/CONFIG_REFERENCE.md'), 'utf8');
 
 function section(doc: string, start: string, end: string): string {
   const from = doc.indexOf(start);

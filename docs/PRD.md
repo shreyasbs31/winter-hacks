@@ -1,36 +1,34 @@
 # KOHRA: Product Requirements Document
 
-Dec 17, 2026 · @Shreyas
+KOHRA warns drivers about stopped, braking and crashed vehicles ahead. This document states what the product does, for whom, and how we know it works.
 
 ## 0. Document control
 
-This document set is the single source of truth for KOHRA v1.1: what we build for WeMakeDevs x AWS Winter Hacks (submission due Dec 20, 2026, 23:59 IST) and the product design that continues after it.
-
 | Field | Value |
 | --- | --- |
-| Product | KOHRA (Hindi for fog): phones that stop fog pileups |
+| Product | KOHRA (Hindi for fog): phones that warn drivers of stopped vehicles ahead |
 | Version | 1.1 |
-| Status | Baseline for build |
-| Team | 2 engineers, fully remote in different cities. Work is split 50-50 and each owns a path from phone to cloud. Shreyas owns relay and warn: the AWS account and its credits, messaging, the Hazard and Visibility Services, the phone’s relevance, alerts and audio, and the simulator. Muhir owns sense and respond: sensing, detection, map matching, road tiles, the driver app’s shell and screens, SOS, the Incident Service and the Responder Console. |
+| Status | Winter Hacks submission, December 2026 |
+| Team | Shreyas and Muhir |
 | Platforms | Mobile web app opened from a link and hosted on AWS: iPhone Safari on iOS 17 or later first, Android Chrome also works. Web Responder Console. |
 | Cloud | AWS, region ap-south-1 (Mumbai) |
+| Related documents | [Technical Design](TECHNICAL_DESIGN.md), [Architecture](ARCHITECTURE.md), [Writeup](WRITEUP.md) |
 
-**How the set fits together**
+**How the documents fit together**
 
-| Tab | Answers | Wins on conflict about |
+| Document | Answers | Wins on conflict about |
 | --- | --- | --- |
-| PRD (this tab) | What KOHRA does, for whom, and how we know it works | Behaviour, priorities, acceptance criteria |
+| PRD (this document) | What KOHRA does, for whom, and how we know it works | Behaviour, priorities, acceptance criteria |
 | Technical Design | How it is built: architecture, contracts, data, algorithms, cost | Implementation |
-| Build and Demo Plan | Who builds what and when, tests, the video | Schedule and ownership |
 
-A requirement changes here first, then in the other tabs, and the change is logged below.
+A requirement changes here first, then in the Technical Design, and the change is logged below.
 
 **Requirement IDs and priorities**
 
 - FR-\<area>-\<nn> is a functional requirement (areas in section 6), NFR-\<nn> a non-functional one, EC-\<nn> an edge case.
-- **P0** is the core product loop. Every P0 acceptance criterion must pass by Gate 4 of the Build and Demo Plan.
-- **P1** is built only after Gate 4, in the order of section 10.
-- **P2** is designed and described in the Technical Design but not built for the hackathon.
+- **P0** is the core product loop built for this submission.
+- **P1** is the next set of product features, in the order of section 10.
+- **P2** is designed and described in the Technical Design but not built for this submission.
 - **Cut** items are out of this product.
 
 **Glossary**
@@ -60,7 +58,7 @@ A requirement changes here first, then in the other tabs, and the change is logg
 
 | Date | Version | Change |
 | --- | --- | --- |
-| 19 Dec 2026 | 1.1 (amended) | Map view (section 6.17, FR-MAP-01 to 07): a street map of the hazards the phone holds, queue lines and braking zones, opened from the Drive screen at any speed and replaced by every alert; maps removed from the non-goals and the cut list (Shreyas and Muhir) |
+| 19 Dec 2026 | 1.1 (amended) | Map view (section 6.17, FR-MAP-01 to 07): a street map of the hazards the phone holds, queue lines and braking zones, opened from the Drive screen at any speed and replaced by every alert; maps removed from the non-goals and the cut list |
 | 18 Dec 2026 | 1.1 | Scope split into P0 core, P1 extras and P2 roadmap; one severity rule shared by phone and cloud; hazard alerts no longer depend on the fog forecast; clusters processed by home tile; native iPhone shell, Bluetooth mesh and in-app Responder Mode moved to P2 |
 | 17 Dec 2026 | 1.0 | Baseline |
 
@@ -142,7 +140,7 @@ KOHRA succeeds when every equipped vehicle behind a hazard hears a correct warni
 | G3 | Work on every road where traffic moves fast enough to pile up (expressways, national and state highways, main and rural roads) without hand-made corridors. Residential and service lanes get only crash and emergency-team warnings. |
 | G4 | Keep protecting under bad conditions: short GPS gaps, weak network, no network, and say so when protection is reduced. |
 | G5 | Protect the people in the stopped vehicle and show responders crashes and forming pileups as they happen. |
-| G6 | Hackathon: one loop that runs end to end on AWS with measured latency, plus an honest simulator estimate of pileups prevented. |
+| G6 | One loop that runs end to end on AWS with measured latency, plus an honest simulator estimate of pileups prevented. |
 
 **Non-goals (v1)**
 
@@ -151,19 +149,19 @@ KOHRA succeeds when every equipped vehicle behind a hazard hears a correct warni
 - Enforcement, driver scoring, insurance pricing
 - Replacing 112 or any emergency service
 - Storing trips or building movement histories
-- A native iPhone or Android app during the hackathon (designed as P2)
+- A native iPhone or Android app in this release (designed as P2)
 - Monetisation
 
 **Success metrics**
 
-| Metric | Definition | Hackathon target (measured in tests) | Product target |
+| Metric | Definition | Submission target (measured in tests) | Product target |
 | --- | --- | --- | --- |
 | Alert latency | Beacon event time to follower audio start | p50 ≤ 1.0 s, p95 ≤ 2.0 s on 4G | Same, at 100,000 concurrent drivers |
 | Warning lead time | Follower’s seconds to reach the hazard when the alert starts | ≥ 15 s at 80 km/h in route replay | ≥ 15 s at any speed above 30 km/h |
 | Relevance | Alerts whose follower was truly on the hazard’s road and direction | Zero opposite-direction or stacked-road alerts in the test scripts and simulator | ≥ 98% precision |
 | Expected-stop silence | Alerts caused by signals, tolls, junctions, bus stops, fuel stations | 0 in a 30-minute signal-heavy drive in Manipal | < 1 per 1,000 expected stops |
 | Clear time | Beacon driving away to “road clear” on the follower | ≤ 30 s | ≤ 30 s |
-| Offline protection | A cached hazard is announced after the network is cut | Works in test F8 | Works for hazards up to 3 km ahead |
+| Offline protection | A cached hazard is announced after the network is cut | A held hazard 2 km ahead is still announced on approach | Works for hazards up to 3 km ahead |
 | Pileup reduction (simulated) | Collisions in the Replay Nuh scenario with and without KOHRA, by adoption level | Table for 0, 10, 30, 60 and 100% adoption, 20 seeds each | Validated in a fleet pilot |
 | Battery | Drain with the screen on and GPS on | Measured and reported | ≤ 15% per hour without a charger |
 | Mobile data | Data used while driving | Measured and reported | ≤ 5 MB per hour |
@@ -205,25 +203,25 @@ KOHRA has one user on the road, the driver, and one user at a screen, the respon
 
 KOHRA is one mobile web app, a message broker with four small cloud services behind it, a web console and a simulator, all sharing one core library; P0 builds every component in the table below except the native iPhone shell.
 
-*Diagram: Phones sense and warn; the cloud relays and remembers (KOHRA components · phone, cloud, other clients, external data)*
+![How a warning travels](images/architecture-flow.png)
 
 Hazards go up from phones as events and come back down to other phones within about a second; road tiles and forecasts flow down on their own schedule; the console and the simulator use the same broker and message contracts as phones.
 
-| Component | Job | Built with | Owner |
-| --- | --- | --- | --- |
-| Shared core library | Contracts, estimation, detection, map matching, relevance, severity, clustering, physics | TypeScript, no platform dependencies | Muhir (estimation, detection, matching); Shreyas (contracts, severity, clustering, relevance) |
-| Driver web app | Sensing, alerts, offline cache, SOS, settings | React, Vite, service worker, the browser’s location, motion, audio and wake-lock APIs; served from S3 and CloudFront | Muhir (shell, screens, SOS, debug tools); Shreyas (messaging, cache, alerts, audio) |
-| Road tiles pipeline | OpenStreetMap extract to compact road tiles | Node script, S3, CloudFront | Muhir |
-| Message broker and identity | Relay events, hazards and state; anonymous device identities | AWS IoT Core, Amazon Cognito | Shreyas |
-| Hazard Service and Sweeper | Clusters, queue tails, levels, lifecycle, retained tile state | AWS Lambda, Kinesis Data Streams, DynamoDB, EventBridge Scheduler | Shreyas |
-| Incident Service | Incidents from crashes and forming pileups; console API | AWS Lambda, EventBridge, DynamoDB, API Gateway | Muhir |
-| Visibility Service | Visibility forecast per place and quarter hour | AWS Lambda, EventBridge Scheduler, DynamoDB, API Gateway | Shreyas |
-| Metrics | Alert latency, events, errors | Amazon CloudWatch | Shreyas |
-| Responder Console | Live map, queues, incidents, metrics, manual hazards, simulator controls | React, MapLibre, Amazon Location Service, Cognito sign-in, S3 and CloudFront | Muhir |
-| Simulator | Traffic model with virtual KOHRA devices | Node.js, shared core library | Shreyas |
-| Native iPhone shell (P2) | Alerts with the screen locked, haptics, Bluetooth mesh | Capacitor wrapping the driver web app, a Swift plugin | Not built for the hackathon |
+| Component | Job | Built with |
+| --- | --- | --- |
+| Shared core library | Contracts, estimation, detection, map matching, relevance, severity, clustering, physics | TypeScript, no platform dependencies |
+| Driver web app | Sensing, alerts, offline cache, SOS, settings | React, Vite, service worker, the browser’s location, motion, audio and wake-lock APIs; served from S3 over HTTPS |
+| Road tiles pipeline | OpenStreetMap extract to compact road tiles | Node script, S3 |
+| Message broker and identity | Relay events, hazards and state; anonymous device identities | AWS IoT Core, Amazon Cognito |
+| Hazard Service and Sweeper | Clusters, queue tails, levels, lifecycle, retained tile state | AWS Lambda, Kinesis Data Streams, DynamoDB, EventBridge Scheduler |
+| Incident Service | Incidents from crashes and forming pileups; console API | AWS Lambda, EventBridge, DynamoDB, API Gateway |
+| Visibility Service | Visibility forecast per place and quarter hour | AWS Lambda, EventBridge Scheduler, DynamoDB, API Gateway |
+| Metrics | Alert latency, events, errors | Amazon CloudWatch |
+| Responder Console | Live map, queues, incidents, metrics, manual hazards, simulator controls | React, MapLibre, Amazon Location Service, Cognito sign-in, S3 |
+| Simulator | Traffic model with virtual KOHRA devices | Node.js, shared core library |
+| Native iPhone shell (P2) | Alerts with the screen locked, haptics, Bluetooth mesh | Capacitor wrapping the driver web app, a Swift plugin. Not built for this submission. |
 
-**Phases.** P0 must pass every acceptance criterion by Gate 4 of the Build and Demo Plan. P1 starts after Gate 4. P2 is designed for now and built after the hackathon. Section 10 lists each.
+**Phases.** P0 is the core loop in this submission. P1 is the next product work, in the order of section 10. P2 is designed for now and built after this submission. Section 10 lists each.
 
 **Platform limit of the web app.** A web page runs only while it is open and visible. KOHRA therefore keeps the screen on, says so on the Start screen, and cannot run behind a navigation app or with the screen locked on the same phone. The recommended setup is a mounted phone on a charger with KOHRA open; navigation, if needed, runs on another device. The native shell (P2) removes this limit.
 
@@ -252,13 +250,13 @@ KOHRA works on any mapped road because each phone knows which road it is on, whi
 
 | ID | Requirement | Pri | Acceptance criteria |
 | --- | --- | --- | --- |
-| FR-CTX-01 | The app downloads road tiles (geohash-5) for its current tile and the 8 neighbours, refreshing as it moves. A tile holds road segments (OpenStreetMap way ID, geometry, road class, one-way flag, layer, bridge or tunnel flag, speed limit and name when mapped, and the links between segments) and stop-explaining features: traffic signals, stop and give-way signs, junctions, roundabouts, toll booths, level crossings, bus stops, fuel stations and parking. For the hackathon, tiles are built for four areas: Manipal and Udupi, the Delhi-Mumbai Expressway near Nuh, the Yamuna Expressway near Mathura, and Muhir’s city. A small overrides file adds signals that OpenStreetMap is missing on the test routes. | P0 | A tile is ≤ 512 KB compressed and loads in ≤ 2 s on 4G. |
+| FR-CTX-01 | The app downloads road tiles (geohash-5) for its current tile and the 8 neighbours, refreshing as it moves. A tile holds road segments (OpenStreetMap way ID, geometry, road class, one-way flag, layer, bridge or tunnel flag, speed limit and name when mapped, and the links between segments) and stop-explaining features: traffic signals, stop and give-way signs, junctions, roundabouts, toll booths, level crossings, bus stops, fuel stations and parking. Prebuilt tiles cover Manipal and Udupi, the Delhi-Mumbai Expressway near Nuh, the Yamuna Expressway near Mathura, Noida, Greater Noida, Delhi and Pune. Any other India cell is compiled on first request from OpenStreetMap and then cached. A small overrides file adds signals that OpenStreetMap is missing on the test routes. | P0 | A tile is ≤ 512 KB compressed and loads in ≤ 2 s on 4G. |
 | FR-CTX-02 | On-device map matching: each GPS fix is matched to the most likely road segment and direction of travel from its distance to the segment, the heading and the road links from the previous match, with hysteresis so the match does not flicker (TD 9.1). | P0 | ≥ 95% of fixes matched to the right segment on a recorded 20-minute drive in Manipal (labelled on the debug overlay); the correct carriageway of a divided road on every fix while moving in route replay on the Yamuna Expressway tile. |
 | FR-CTX-03 | The app keeps a look-ahead path: the roads it will most likely travel in the next 3 km, following its matched segment through junctions by the same road name, then the same or a higher road class, then the smallest turn. | P0 | The path is recomputed within 1 s of the match moving to a segment not on it. |
 | FR-CTX-04 | Each stop gets a stop context. It is expected when a signal, stop or give-way sign lies within 80 m ahead or 15 m behind, a junction or roundabout within 40 m, a toll booth within 400 m ahead, a level crossing within 200 m ahead, a bus stop within 30 m, a fuel station or parking within 50 m, when the road is residential, service, living street or track, or when no road lies within 30 m. | P0 | Unit tests for each feature type; a stop at any of them is classified expected. |
 | FR-CTX-05 | Stacked roads stay apart: the layer, bridge and tunnel values keep a flyover and the road beneath it separate in matching and relevance. | P0 | Zero alerts across stacked roads in route replay on a flyover tile. |
 | FR-CTX-06 | Map data is OpenStreetMap (ODbL); the app’s About screen and the console show the attribution. | P0 | Attribution visible in both. |
-| FR-CTX-07 | A hidden Markov model matcher (TD 9.1) behind the same interface as the greedy matcher, for complex junctions. If the greedy matcher misses FR-CTX-02 at Gate 3, this is built before Gate 4 (Build and Demo Plan, section 9). | P1 | Passes FR-CTX-02 on the same recorded drive. |
+| FR-CTX-07 | A hidden Markov model matcher (TD 9.1) behind the same interface as the greedy matcher, for complex junctions. This is built if the greedy matcher misses FR-CTX-02. | P1 | Passes FR-CTX-02 on the same recorded drive. |
 
 ### 6.3 Hazard detection (DET)
 
@@ -283,7 +281,7 @@ Each phone detects events about its own vehicle only, on the device, and publish
 | FR-DET-03 | Hard brake. With a calibrated mount: filtered deceleration of 3.5 m/s² or more for at least 0.5 s from 30 km/h or more, confirmed by a filtered speed drop of at least 12 km/h within 3 s. Without a calibrated mount or motion data: a filtered speed drop of at least 20 km/h within 3 s from 40 km/h or more. One event per 20 s at most. If a known hazard lies on the path within 300 m ahead, QUEUE\_JOIN is sent instead. | P0 | Detected in at least 9 of 10 recorded hard stops; no detection across 20 speed breakers and 10 potholes at 20 to 40 km/h. |
 | FR-DET-04 | Queue join. A vehicle sends QUEUE\_JOIN, never HARD\_BRAKE or STOPPED, when it falls below 15 km/h and either a known hazard lies on its path within 300 m ahead, or it played an alert in the last 60 s for a hazard still within 1.5 times its warning distance. While below 15 km/h it sends QUEUE\_POS after moving 25 m or every 30 s; after moving above 30 km/h for 15 s it sends a last QUEUE\_POS with its speed and leaves the queue. | P0 | In the simulator, every braking follower produces QUEUE\_JOIN and no follower opens a new cluster. |
 | FR-DET-05 | Heartbeat. A stopped beacon sends HEARTBEAT every 20 s. The heartbeat carries the stop point, not the phone’s current position, so a driver who walks away with the phone does not move the hazard. | P0 | A beacon with no heartbeat for 10 minutes expires (FR-TRU-03). |
-| FR-DET-06 | Resume. A beacon that moves above 20 km/h for 15 s sends RESUMED. | P0 | The follower hears “road clear” ≤ 30 s after the beacon drives away (field test F3). |
+| FR-DET-06 | Resume. A beacon that moves above 20 km/h for 15 s sends RESUMED. | P0 | The follower hears “road clear” ≤ 30 s after the beacon drives away. |
 | FR-DET-07 | Report crash. A large “Report crash” button shows whenever the vehicle is stopped; a tap and a confirm send CRASH and start the post-crash flow (FR-SOS-02). If the phone is already a beacon, its hazard is upgraded to CRASH. | P0 | Works in 2 taps while stopped; the button is hidden above 10 km/h. |
 | FR-DET-08 | Every event carries: hazard ID and sequence number (null on queue events, which name their hazard through the cluster reference instead), the cluster it refers to (when known), its home tile, type, time (server-corrected), position and accuracy, speed now and before, heading, matched road (way, direction, class, layer, distance along the way), vehicle profile, flags (no motion, no mount, gradual, Fog Mode, simulated, test area, and manual on a crash report) and app version. The device ID is never in the payload; the cloud adds it from the connection. | P0 | Schema validation on both ends rejects an event missing a required field. |
 | FR-DET-09 | Detection runs fully on the phone and never waits for the network; events made offline wait in the outbox (FR-RES-04). | P0 | Detection works in airplane mode in tests. |
@@ -306,7 +304,7 @@ The cloud delivers every hazard to every phone nearby; each phone then decides, 
 
 | ID | Requirement | Pri | Acceptance criteria |
 | --- | --- | --- | --- |
-| FR-RLY-01 | An event leaves the phone within 200 ms when online (MQTT, QoS 1). | P0 | Publish delay p95 ≤ 200 ms in field tests. |
+| FR-RLY-01 | An event leaves the phone within 200 ms when online (MQTT, QoS 1). | P0 | Publish delay p95 ≤ 200 ms on a phone. |
 | FR-RLY-02 | In Drive Mode the phone subscribes to the hazard and state topics of its own tile and the 8 neighbouring tiles, and re-subscribes when its tile changes, so it receives every hazard at least 4 km away in any direction. | P0 | A hazard 3 km ahead reaches a follower in every direction of travel in the simulator. |
 | FR-RLY-03 | Fast path: the broker relays a hazard event to all phones on its tile without waiting for any service. State path: the Hazard Service then publishes each tile’s merged state (places, queue tails, levels, clears), retained so a phone arriving later receives it at once. | P0 | Fast path beacon to follower p95 ≤ 1.0 s; retained state received ≤ 2 s after subscribing. |
 | FR-RLY-04 | The level of every hazard and place follows the severity rule above, on the phone and in the cloud. | P0 | One set of test cases runs against the shared function; phone and Hazard Service give the same level for the same events. |
@@ -428,7 +426,7 @@ Fog does not block GPS; what fails is GPS under flyovers and in tunnels, and the
 | ID | Requirement | Pri | Acceptance criteria |
 | --- | --- | --- | --- |
 | FR-RES-01 | GPS is degraded when no usable fix arrives for 3 s or accuracy is worse than 50 m. A usable fix is one the phone has just received whose GPS timestamp is no older than the 10 s watch timeout. The outage clock uses the time the phone received the fix, not a cached GPS timestamp. Until the first usable fix the status strip shows Finding GPS. For up to 10 s of degradation, alerts continue from the last match with the distance left out of speech. After 10 s hazard alerts pause and the status strip shows GPS lost. The Fault line “No GPS. Warnings are paused.” plays only after 30 s of continuous degradation; “GPS is back” plays only if that Fault line played. Brief accuracy flicker, a late GPS timestamp, and a cached fix stay silent and do not play GPS is back. | P0 | Replayed GPS gap: no spoken distance during the gap, warnings pause at 10 s, Fault after 30 s, recovery line only after a spoken Fault. Cached timestamps 60 s old for 12 s pause warnings without speaking. |
-| FR-RES-02 | Hazards travel with you: the phone holds the current state of its 9 tiles and the fast-path hazards it received, refreshed on every tile change, and keeps each until it is cleared or expires; without network, the ageing in FR-RES-03 applies. | P0 | Cut the network: a hazard 2 km ahead is still announced on approach (field test F8). |
+| FR-RES-02 | Hazards travel with you: the phone holds the current state of its 9 tiles and the fast-path hazards it received, refreshed on every tile change, and keeps each until it is cleared or expires; without network, the ageing in FR-RES-03 applies. | P0 | Cut the network: a hazard 2 km ahead is still announced on approach. |
 | FR-RES-03 | Offline alerts: without network, held hazards keep alerting. A hazard whose last update is older than 5 minutes is announced as Amber “earlier report”; older than 10 minutes it is dropped. | P0 | Airplane-mode test with a 6-minute-old hazard plays the Amber variant. |
 | FR-RES-04 | Outbox: every event is stored on the phone before it is published (up to 200, surviving a reload) and sent in order with its original time on reconnect. The cloud keeps a late event only while it still matters: HARD\_BRAKE, QUEUE\_JOIN and QUEUE\_POS under 60 s old; STOPPED, CRASH, HEARTBEAT and RESUMED under 10 minutes old. | P0 | Reconnect test: a 3-minute-old STOPPED is kept; a 90-second-old HARD\_BRAKE is dropped. |
 | FR-RES-05 | Reconnect with backoff (1, 2, 4, 8 s, then every 15 s, with jitter), re-subscribe, receive the retained tile state again and flush the outbox. | P0 | Reconnects ≤ 20 s after the network returns. |
@@ -471,7 +469,7 @@ KOHRA ships as a mobile web app that any phone opens from a link, hosted on AWS:
 
 | ID | Requirement | Pri | Acceptance criteria |
 | --- | --- | --- | --- |
-| FR-WEB-01 | Drive Mode runs as a mobile web app served over HTTPS from CloudFront, using the shared core library. | P0 | Opens from a link in Safari on iOS 17+ and Chrome on Android; field scripts F1 to F4 pass on an iPhone in Safari. |
+| FR-WEB-01 | Drive Mode runs as a mobile web app served over HTTPS, using the shared core library. | P0 | Opens from a link in Safari on iOS 17+ and Chrome on Android. |
 | FR-WEB-02 | The Start tap (iOS allows these only inside a tap) asks for motion access, unlocks audio, sets the audio session to playback so alerts sound with the silent switch on, takes a screen wake lock and starts location. | P0 | After one tap on a fresh iPhone all four work and a test clip plays with the silent switch on. |
 | FR-WEB-03 | KOHRA must stay open with the screen on, and not behind a navigation app; the Start screen says so. The wake lock is taken again whenever the page returns; if the page was hidden for more than 10 s, KOHRA says “KOHRA was paused. No warnings played meanwhile.” | P0 | Switching apps and back takes the wake lock again and plays the paused line. |
 | FR-WEB-04 | Works offline after the first load: a service worker caches the app, the audio clips and visited road tiles. | P0 | With the network off, a reload still opens Drive Mode and a held hazard still alerts. |
@@ -491,10 +489,10 @@ The simulator answers the one question a demo cannot show on a real foggy road: 
 | FR-SIM-04 | Scenarios: Replay Nuh (expressway, 30 vehicles, 15 m visibility, a heavy vehicle stops suddenly), City red lights (proves silence) and Two-way road (P0); Prankster and Emergency team (P1). | P0 | Each P0 scenario runs from the console or the command line. |
 | FR-SIM-05 | Batch mode: each adoption level (0, 10, 30, 60, 100%) runs 20 times with fixed seeds, in one process, producing collisions, impact speeds, safe stops and warning lead times as a results table. | P0 | Results reproducible from the seed. |
 | FR-SIM-06 | Live mode: the console shows the scenario on the map in real time, with KOHRA and without side by side, every vehicle badged SIMULATED. | P0 | Renders a full Replay Nuh run. |
-| FR-SIM-07 | Every simulator result is labelled “simulation estimate”, with its parameters in the repository README. | P0 | Labels present on the console and in the README. |
+| FR-SIM-07 | Every simulator result is labelled “simulation estimate”. | P0 | Labels present on the console. |
 | FR-SIM-08 | Live metrics: acknowledgements feed alert latency into CloudWatch and the console metrics panel. | P0 | CloudWatch dashboard and console agree. |
 | FR-SIM-09 | Trace recorder: a developer setting records raw GPS and motion on the phone (kept on the phone) so drives can be replayed through the detector in tests. Route replay drives a virtual position along any road in the loaded tiles at a chosen speed, with matching synthetic motion, so alerts and countdowns can be tested and filmed at a desk at highway speeds. A debug overlay shows the match, the path and why each hazard was or was not alerted. | P0 | A recorded drive replays the same way every time; route replay at 80 km/h on the Yamuna Expressway tile starts the Red alert at about 556 m. |
-| FR-SIM-10 | Test areas: inside a configured test box (the Manipal campus test road and one road in Muhir’s city), the phone treats every road as secondary and lowers two thresholds (hard brake from 20 km/h, stop after at least 15 km/h) so field scripts run safely at 30 km/h or less. The screen shows TEST AREA, events carry the test flag, and footage filmed there is labelled. Test areas exist only on the dev and demo stages. | P0 | Debug overlay shows the override; events carry the flag. |
+| FR-SIM-10 | Test areas: inside a configured test box (the Manipal campus test road), the phone treats every road as secondary and lowers two thresholds (hard brake from 20 km/h, stop after at least 15 km/h) so field scripts run safely at 30 km/h or less. The screen shows TEST AREA, events carry the test flag, and footage filmed there is labelled. Test areas exist only on the dev and demo stages. | P0 | Debug overlay shows the override; events carry the flag. |
 
 ### 6.17 Map view (MAP)
 
@@ -624,7 +622,7 @@ Detection time is not in this budget: a hard brake is confirmed about 1 s after 
 | ID | Area | Requirement |
 | --- | --- | --- |
 | NFR-01 | Latency | Beacon event to follower audio p50 ≤ 1.0 s and p95 ≤ 2.0 s on 4G; state path (merged state, queue tail) p95 ≤ 2.0 s. |
-| NFR-02 | Scale | Designed for 100,000 concurrent Drive Mode sessions in one region and a busy tile with 2,000 subscribers, after raising AWS IoT Core quotas and the scale-out steps in TD section 18. The hackathon runs within default quotas; scale is shown only by the design and the simulator. |
+| NFR-02 | Scale | Designed for 100,000 concurrent Drive Mode sessions in one region and a busy tile with 2,000 subscribers, after raising AWS IoT Core quotas and the scale-out steps in TD section 18. This submission runs within default quotas; scale is shown only by the design and the simulator. |
 | NFR-03 | Message efficiency | Idle driving sends no position stream: only events and acknowledgements (MQTT keep-alive pings aside). Target ≤ 100 messages per driver-hour outside hazards. |
 | NFR-04 | Availability | Managed, multi-AZ services only. When the cloud is unreachable, the phone keeps safe speed, held hazards and the coach working, and says so (FR-RES-06). |
 | NFR-05 | Battery and heat | Measured and reported on a test iPhone with the screen on; a charger is the recommended setup. |
@@ -635,7 +633,7 @@ Detection time is not in this budget: a hard brake is confirmed about 1 s after 
 | NFR-10 | Localisation | All text and audio externalised; Hindi and English in v1; adding a language needs no code change. |
 | NFR-11 | Maintainability | One TypeScript monorepo; the shared core library has ≥ 80% unit-test coverage; message contracts versioned (v1 in every topic); all infrastructure as code; one command deploys a stage. |
 | NFR-12 | Observability | Every event and acknowledgement carries a hazard ID used across logs and metrics; a dashboard for latency, throughput and errors; an alarm on latency p95 above 2 s. |
-| NFR-13 | Cost | Under US$0.001 per driver-hour at scale (cost model in TD section 19); hackathon spend under US$25 with budget alarms. |
+| NFR-13 | Cost | Under US$0.001 per driver-hour at scale (cost model in TD section 19); submission spend under US$25 with budget alarms. |
 | NFR-14 | Portability | The core library has no platform dependency, so a native shell or an Android app can reuse it. |
 | NFR-15 | Licences | OpenStreetMap data under ODbL with attribution; the free Open-Meteo API is for non-commercial use, so a commercial licence or another weather source is needed before launch. |
 
@@ -681,9 +679,9 @@ Each edge case has one owning rule; when two rules conflict, KOHRA chooses the s
 
 ## 10. Prioritisation
 
-P0 is the core loop and must pass every acceptance criterion by Gate 4; P1 starts only after Gate 4, in the order listed; P2 is designed but not built; the cut list is closed.
+P0 is the core loop in this submission; P1 is the next product work, in the order listed; P2 is designed but not built; the cut list is closed.
 
-**P0: must pass by Gate 4**
+**P0: in this submission**
 
 | Capability | Requirements |
 | --- | --- |
@@ -705,7 +703,7 @@ P0 is the core loop and must pass every acceptance criterion by Gate 4; P1 start
 | Simulator (Replay Nuh, City red lights, Two-way road), metrics, trace recorder, route replay, debug overlay, test areas | FR-SIM-01 to 10 |
 | Map view: street map with hazards, queue lines and braking zones | FR-MAP-01 to 07 |
 
-**P1: in this order, after Gate 4**
+**P1: in this order, after this submission**
 
 1. Hidden Markov model map matcher (FR-CTX-07)
 2. Automatic crash detection (FR-DET-10)
@@ -748,26 +746,26 @@ P0 is the core loop and must pass every acceptance criterion by Gate 4; P1 start
 
 ## 11. Risks, assumptions, dependencies and open questions
 
-The risks most likely to sink the build are iPhone Safari limits, map-matching and signal gaps on real Indian roads, and running out of time; each has a fallback decided now (Build and Demo Plan, section 9).
+The risks most likely to weaken the product are iPhone Safari limits, map-matching and signal gaps on real Indian roads, and incomplete field coverage; each has a fallback.
 
 **Risks**
 
 | Risk | Likelihood | Impact | Mitigation |
 | --- | --- | --- | --- |
-| iPhone Safari limits: the silent switch mutes web audio, the screen sleeps, a hidden page stops | Medium | High | Audio session set to playback (plain audio elements as fallback); wake lock on Start and on every return (a muted looping video as fallback, Auto-Lock set to Never for tests); the stay-open rule shown and spoken; all checked on Muhir’s iPhone at Gate 0, before feature work |
+| iPhone Safari limits: the silent switch mutes web audio, the screen sleeps, a hidden page stops | Medium | High | Audio session set to playback (plain audio elements as fallback); wake lock on Start and on every return (a muted looping video as fallback); the stay-open rule shown and spoken |
 | KOHRA cannot share a phone with a navigation app | Certain | Medium | Stated on the Start screen and in the pitch; the recommended setup is a dedicated mounted phone; the native shell (P2) removes the limit |
 | Map matching wrong at complex junctions or flyovers | Medium | High | Conservative relevance (same direction, same layer, on path); recorded Manipal drives as tests; the debug overlay shows the match; the HMM matcher is the next step (P1) |
-| OpenStreetMap gaps: missing signals, wrong one-way tags | High | Medium | Overrides file for the test routes; followers under 15 km/h never alert; field test F9 measures the silence |
-| Alert fatigue in clear weather (alerts are not gated by fog) | Medium | Medium | Expected stops, low-speed roads, gradual stops as Amber, approaching-only; measured in field tests |
+| OpenStreetMap gaps: missing signals, wrong one-way tags | High | Medium | Overrides file for the test routes; followers under 15 km/h never alert; expected-stop silence is measured on a signal-heavy drive |
+| Alert fatigue in clear weather (alerts are not gated by fog) | Medium | Medium | Expected stops, low-speed roads, gradual stops as Amber, approaching-only; measured on recorded drives and in the simulator |
 | GPS lag and noise give late or false detections | Medium | Medium | Speed filter with a stillness test; thresholds checked on recorded traces |
-| AWS IoT Core quotas lower in Mumbai | Medium | Low for the demo, high at scale | Check Service Quotas on Day 1; the demo fits defaults |
-| Two people, three and a half days, different cities | High | High | Contracts first, mocks on both sides, a small P0, gates on a video call, one build brief per component for AI coding tools |
-| The team cannot drive together for field tests | Certain | Medium | One real phone on a real road with virtual cars on the same road from route replay or the simulator, all through the cloud; friends join as extra real cars by opening the link |
-| No real fog in Manipal for filming | Certain | Medium | Set visibility manually; the simulator shows fog; both labelled |
+| AWS IoT Core quotas lower in Mumbai | Medium | Low for the demo, high at scale | The demo fits default quotas; launch needs a Service Quotas check and increases |
+| Two people building in different cities | Medium | Medium | Shared contracts, one core library, and a local mock so each side can run the loop without the other |
+| Field tests need more than one car | Medium | Medium | One real phone on a real road with virtual cars on the same road from route replay or the simulator, all through the cloud |
+| No real fog for filming | High | Medium | Set visibility manually; the simulator shows fog; both labelled |
 | Field test safety | Medium | High | Closed campus road or empty lot, 30 km/h or less, the driver never touches the phone, a third person films |
 | Fake hazards on the fast path before P1 quarantine | Low now | Medium | Rate limit and validation on the state path; quarantine on both paths in P1 |
 | Forecast visibility wrong | High | Low | It only affects safe-speed advice; the driver can set visibility before driving |
-| Polly mispronounces “KOHRA” or Hindi numbers | Medium | Low | Review every clip on Day 1; adjust text or pronunciation markup |
+| Polly mispronounces “KOHRA” or Hindi numbers | Medium | Low | Review every clip; adjust text or pronunciation markup |
 | Liability if an alert fails or misleads | Low | High | Advisory disclaimer, zero-touch design, legal review before public launch |
 
 **Assumptions**
@@ -786,14 +784,14 @@ The risks most likely to sink the build are iPhone Safari limits, map-matching a
 | S3, CloudFront, CloudWatch, AWS CDK | Hosting, tiles, metrics, infrastructure as code |
 | Amazon Location Service | Console map; the driver’s map view when the stage has a map key |
 | Amazon Polly | Voice clips at build time |
-| OpenStreetMap (Overpass API for the hackathon areas) | Road tiles |
+| OpenStreetMap (Overpass API for the prebuilt areas) | Road tiles |
 | Open-Meteo forecast API | Visibility forecasts |
 | React, Vite, MapLibre GL JS, mqtt.js, AWS SDK for JavaScript v3 | Phone app and console |
 
 **Open questions**
 
-1. Do Mumbai’s AWS IoT Core default quotas match the standard or the lower “select regions” values? Check on Day 1.
-2. How noisy is the stillness signal in a stopped car with the engine running? Measured at field test 1; the stillness thresholds are set from it.
+1. Do Mumbai’s AWS IoT Core default quotas match the standard or the lower “select regions” values?
+2. How noisy is the stillness signal in a stopped car with the engine running? The stillness thresholds are set from recorded drives.
 3. Which commercial weather source replaces the free Open-Meteo API before public launch?
 4. What do OpenStreetMap’s ODbL terms require for road tiles shipped inside the app?
 5. Legal review of the disclaimer, the SOS wording and the advice to leave the vehicle before public launch.

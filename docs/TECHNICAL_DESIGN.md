@@ -1,16 +1,16 @@
 # KOHRA: Technical Design (HLD and LLD)
 
-Dec 17, 2026 · @Shreyas
+This document describes how KOHRA is built: architecture, contracts, data, algorithms and cost. Related documents: [PRD](PRD.md), [Architecture](ARCHITECTURE.md).
 
 ## 1. Principles and key decisions
 
-KOHRA is edge-first and event-driven: each phone senses and decides for itself, the cloud only relays and remembers, and cost grows with the number of hazards, not the number of drivers. This tab implements the PRD tab; where they disagree on behaviour, the PRD wins. Items marked P1 or P2 follow the PRD’s priorities; everything else is P0.
+KOHRA is edge-first and event-driven: each phone senses and decides for itself, the cloud only relays and remembers, and cost grows with the number of hazards, not the number of drivers. This document implements the PRD; where they disagree on behaviour, the PRD wins. Items marked P1 or P2 follow the PRD’s priorities; everything else is P0.
 
 **Principles**
 
 1. Edge decides, cloud relays. Detection and relevance run on the phone; the cloud fans out, merges and keeps state.
 2. Events, not tracks. Phones send events (brake, stop, crash, queue, clear), never a continuous position stream.
-3. Contracts first. Topics, schemas and the configuration are versioned (v1) and shared as one TypeScript package; both engineers build against them from hour one.
+3. Contracts first. Topics, schemas and the configuration are versioned (v1) and shared as one TypeScript package used by the phone, the services, the console and the simulator.
 4. Managed and serverless. No servers to run: IoT Core, Lambda, DynamoDB, Kinesis, S3, CloudFront, API Gateway.
 5. Idempotent effects. Events have no ID of their own; every effect in the cloud is an upsert keyed by device and hazard, so a repeated message changes nothing.
 6. One rule, one place. Every decision rule (severity, merging, expiry, relevance) is one function in `@kohra/core`, used unchanged by the phone, the cloud and the simulator.
@@ -29,10 +29,10 @@ KOHRA is edge-first and event-driven: each phone senses and decides for itself, 
 | ADR-06 | Kinesis Data Streams, partitioned by the cluster’s home tile, feeds the Hazard Service | All events about one cluster are processed in order by one consumer, even when its queue crosses a tile edge; batching coalesces to the limit of one retained publish per second per topic | An IoT rule invoking a Lambda per event (races on clusters, no batching); partitioning by the sender’s tile (a queue across a tile edge splits in two) |
 | ADR-07 | OpenStreetMap road tiles pre-built per geohash-5 cell, served from CloudFront, matched on the phone | Works offline, no per-fix API cost or latency, carries the signal and toll data needed for expected stops | A map-matching API call per GPS fix: cost, latency, fails offline |
 | ADR-08 | One TypeScript core library shared by the app, the services, the console and the simulator | Same algorithms everywhere; the simulator exercises the real code | Separate implementations per component |
-| ADR-09 | Mobile web app (React, Vite, service worker) as the driver client, hosted on S3 and CloudFront; a native iPhone shell of the same build is P2 | One Mac on a fully remote team: both engineers build and test on their own phones, anyone can try KOHRA from a link, and it runs on Android unchanged | A native or Expo app (every install needs the Mac and a cable) |
+| ADR-09 | Mobile web app (React, Vite, service worker) as the driver client, hosted on S3 over HTTPS; a native iPhone shell of the same build is P2 | Anyone can try KOHRA from a link, both engineers can test on their own phones, and it runs on Android unchanged | A native or Expo app (every install needs a store listing or a cable) |
 | ADR-10 | Voice lines pre-generated with Amazon Polly and cached on the phone | Zero network at alert time, consistent voice | Live text-to-speech at alert time |
 | ADR-11 | One region, ap-south-1 (Mumbai) | Lowest latency for Indian users; data stays in India | Multi-region (not needed for v1) |
-| ADR-12 | EventBridge bus between the Hazard and Incident Services | Each engineer owns a service behind a clean event contract | Direct Lambda-to-Lambda calls |
+| ADR-12 | EventBridge bus between the Hazard and Incident Services | Each service sits behind a clean event contract | Direct Lambda-to-Lambda calls |
 | ADR-13 | DynamoDB tables with TTL; no relational database | Key-value access patterns, serverless scaling, automatic expiry | RDS |
 | ADR-14 | Visibility from Open-Meteo behind our own Visibility Service API | Free for non-commercial use now; the provider can be swapped without touching the app | Phones calling the weather API directly |
 | ADR-15 | No LLM in any path | Nothing in the safety path needs one | Generated alerts or summaries |
@@ -45,9 +45,11 @@ KOHRA is edge-first and event-driven: each phone senses and decides for itself, 
 
 A phone publishes an event once; two IoT rules take it from there: the fast rule relays it to every phone on the tile in about a second with no code in the way, while the stream rule feeds the Hazard Service, which maintains the retained tile state, the tables and the incident events.
 
-*Diagram: A warning takes the fast path; state and incidents follow (High-level architecture · fast path and state path)*
+![How a warning travels](images/architecture-flow.png)
 
-Not drawn: road tiles and visibility forecasts reach phones from CloudFront (S3 tiles, the Visibility Service API); emergency-team markers from the console enter through their own rule; the simulator uses the same topics as phones.
+![KOHRA on AWS](images/architecture-aws.png)
+
+Not drawn: road tiles and visibility forecasts reach phones over HTTPS; emergency-team markers from the console enter through their own rule; the simulator uses the same topics as phones. CloudFront is the designated host. Account verification for CloudFront did not complete in time, so the live site is served from the Origin stack: API Gateway, Lambda and S3.
 
 ## 3. Tech stack and repository layout
 
@@ -61,7 +63,7 @@ Everything is TypeScript in one pnpm monorepo, so the phone, the services, the c
 | Geometry | ngeohash, rbush (spatial index), @mapbox/polyline, small hand-written vector maths | No heavy GIS dependency on the phone |
 | Driver web app | React (latest stable), Vite, TypeScript, vite-plugin-pwa (Workbox service worker), zustand, MapLibre GL JS for the map view (12.8, loaded on first open) | Browser APIs only: Geolocation, DeviceMotion, Web Audio with the Audio Session API, Screen Wake Lock, Web Locks, IndexedDB (idb-keyval), Cache Storage, Web Share; eruda as an on-phone console behind ?debug=1 |
 | Messaging client | mqtt.js v5 over WebSockets with a SigV4-signed URL built from Cognito credentials (AWS SDK v3), wrapped in `@kohra/iot-client` (section 12.4) | QoS 1 acknowledgements drive the outbox; Amplify PubSub is the fallback client |
-| Console | React, Vite, MapLibre GL JS with an Amazon Location Service map style, TanStack Query, Amplify Auth | Hosted on S3 and CloudFront under /console/ |
+| Console | React, Vite, MapLibre GL JS with an Amazon Location Service map style, TanStack Query, Amplify Auth | Hosted on S3 under /console/ |
 | Simulator | Node.js CLI with batch and live modes | Imports `@kohra/core` and `@kohra/iot-client` |
 | Infrastructure | AWS CDK v2 (TypeScript) | Every resource in code |
 | Tests | Vitest, fast-check (property tests), aedes (in-process MQTT broker), Playwright (console and driver app smoke tests with emulated location) | Run in CI |
@@ -71,8 +73,6 @@ Everything is TypeScript in one pnpm monorepo, so the phone, the services, the c
 
 ```
 kohra/
-  AGENTS.md          rules every AI coding agent follows (Build and Demo Plan, section 10)
-  CLAUDE.md          one line: @AGENTS.md
   packages/
     core/            @kohra/core, pure TypeScript, no platform dependencies
       contracts/     topics, zod schemas, configuration defaults (section 22)
@@ -95,28 +95,26 @@ kohra/
     incident/        EventBridge consumer and the console HTTP API
     visibility/      visibility and time API, scheduled refresh
     iot-attach/      attaches the console IoT policy to signed-in responders
-  infra/             CDK app, one stack per service
+  infra/             CDK app, one stack per service, including Origin hosting
   data/              areas.json, test-areas.json, stop-overrides.json, built tiles
   audio/             Polly generation script; clips land in apps/drive/public/audio
   stages/            dev.json, demo.json: public endpoint values per stage
   tools/             fake-hazards, sample-domain-events, smoke, replay-report, create-responder
 ```
 
-**Ownership in the repo** (50-50, each owns a path from phone to cloud). Muhir owns `core/estimate`, `core/detect`, `core/match`, `tiles-builder`, `data`, the shell, screens, SOS, debug overlay, route replay and trace recorder of `apps/drive`, `services/incident`, `services/iot-attach`, `apps/console` and `tools/replay-report`. Shreyas owns `core/contracts`, `core/severity`, `core/cluster`, `core/relevance`, `core/physics`, `iot-client`, the messaging, hazard cache, alert scheduler and audio modules of `apps/drive`, `services/hazard`, `services/sweeper`, `services/visibility`, `infra`, `stages`, `audio`, `apps/simulator` and the other tools. Changes to `core/contracts` need both to approve.
-
 ## 4. Service catalogue
 
 Seven backend services, each deployable alone from its own CDK stack, talking to each other only through MQTT topics, the event stream, EventBridge events or HTTP APIs defined in sections 5 and 6.
 
-| Service | Responsibility | Consumes | Produces | AWS resources | Owner |
-| --- | --- | --- | --- | --- | --- |
-| S1 Identity and messaging | Anonymous driver identities, responder sign-in, broker, routing rules (fast path) | Phone, console and simulator connections | Republished hazards on hz topics; records on the event stream | Cognito identity pool and user pool, IoT Core, 5 IoT rules, IAM roles | Shreyas |
-| S2 Hazard Service | Validate, rate-limit, cluster, queue tails, levels, lifecycle, warned counts, retained tile state, acknowledgement metrics | Event stream (Kinesis), partitioned by home tile | Retained state topics, ops topic, EventBridge domain events, CloudWatch metrics | Lambda, Kinesis Data Streams, DynamoDB (hazards, devices) | Shreyas |
-| S3 Sweeper | Expire clusters past their time limit; republish affected tiles | A 1-minute schedule; each run checks every 15 s for 45 s | Same outputs as S2 for expired clusters | Lambda, EventBridge Scheduler | Shreyas |
-| S4 Incident Service | Incidents from crashes and forming pileups; the console API | EventBridge domain events; HTTP calls from the console | Incidents table, ops/incidents topic | Lambda, API Gateway HTTP API (Cognito JWT authorizer), DynamoDB (incidents) | Muhir |
-| S5 Visibility Service | Visibility forecast per 0.1° cell and quarter hour; server time | HTTP calls from phones; a schedule | Cached forecasts | Lambda, API Gateway HTTP API, DynamoDB (visibility), EventBridge Scheduler | Shreyas |
-| S6 Road tiles | Build road tiles from OpenStreetMap; serve them | Overpass queries for the hackathon areas; the stop overrides file | tiles/v1/{gh5}.json | S3, CloudFront; the builder runs on a laptop | Muhir |
-| S7 Metrics | Alert latency, lead time, events, errors | Metrics from the Hazard Service and other Lambdas | CloudWatch dashboard and alarms | CloudWatch | Shreyas |
+| Service | Responsibility | Consumes | Produces | AWS resources |
+| --- | --- | --- | --- | --- |
+| S1 Identity and messaging | Anonymous driver identities, responder sign-in, broker, routing rules (fast path) | Phone, console and simulator connections | Republished hazards on hz topics; records on the event stream | Cognito identity pool and user pool, IoT Core, 5 IoT rules, IAM roles |
+| S2 Hazard Service | Validate, rate-limit, cluster, queue tails, levels, lifecycle, warned counts, retained tile state, acknowledgement metrics | Event stream (Kinesis), partitioned by home tile | Retained state topics, ops topic, EventBridge domain events, CloudWatch metrics | Lambda, Kinesis Data Streams, DynamoDB (hazards, devices) |
+| S3 Sweeper | Expire clusters past their time limit; republish affected tiles | A 1-minute schedule; each run checks every 15 s for 45 s | Same outputs as S2 for expired clusters | Lambda, EventBridge Scheduler |
+| S4 Incident Service | Incidents from crashes and forming pileups; the console API | EventBridge domain events; HTTP calls from the console | Incidents table, ops/incidents topic | Lambda, API Gateway HTTP API (Cognito JWT authorizer), DynamoDB (incidents) |
+| S5 Visibility Service | Visibility forecast per 0.1° cell and quarter hour; server time | HTTP calls from phones; a schedule | Cached forecasts | Lambda, API Gateway HTTP API, DynamoDB (visibility), EventBridge Scheduler |
+| S6 Road tiles | Build road tiles from OpenStreetMap; serve them | Overpass queries for the prebuilt areas; the stop overrides file | tiles/v1/{gh5}.json | S3; the builder runs on a laptop, and missing India cells compile on first request |
+| S7 Metrics | Alert latency, lead time, events, errors | Metrics from the Hazard Service and other Lambdas | CloudWatch dashboard and alarms | CloudWatch |
 
 **S1 Identity and messaging**
 
@@ -139,15 +137,15 @@ Seven backend services, each deployable alone from its own CDK stack, talking to
 
 **S5 Visibility Service**
 
-- Grid cell = latitude and longitude rounded to 0.1° (about 11 km). Phones round before calling, so CloudFront caches the response.
+- Grid cell = latitude and longitude rounded to 0.1° (about 11 km). Phones round before calling, so the HTTPS host can cache the response.
 - Cache miss: one Open-Meteo request for the cell (15-minute and hourly visibility, next 12 hours), stored for 30 minutes.
 - Every 15 minutes a scheduled refresh re-fetches only cells requested in the last hour, up to 50 cells per Open-Meteo request (the API accepts lists of coordinates).
 
 **S6 Road tiles**
 
-- Hackathon areas: Manipal and Udupi (field tests), the Delhi-Mumbai Expressway near Nuh and the Yamuna Expressway near Mathura (simulator and video), and one area in Muhir’s city (his field tests), each a bounding box in `data/areas.json` fetched with one Overpass query.
+- Prebuilt areas: Manipal and Udupi, the Delhi-Mumbai Expressway near Nuh, the Yamuna Expressway near Mathura, Noida, Greater Noida, Delhi and Pune, each a bounding box in `data/areas.json`. Any other India cell is compiled on first request from OpenStreetMap and then cached.
 - `data/stop-overrides.json` adds signals that OpenStreetMap is missing on the test routes; each override is snapped to its nearest way and marked as an override in the tile.
-- Output per tile is gzip- and Brotli-compressed JSON; CloudFront and the phone cache tiles for 7 days. Geofabrik extracts for all of India are P2.
+- Output per tile is gzip- and Brotli-compressed JSON; the host and the phone cache tiles for 7 days. Geofabrik extracts for all of India are P2.
 
 ## 5. Messaging contracts
 
@@ -263,11 +261,11 @@ In P1 the fast rule also skips quarantined devices: `WHERE isUndefined(get_dynam
 
 ## 6. REST APIs
 
-Phones need only three read-only HTTP endpoints (tiles, visibility, time); everything else is the console’s API behind the Cognito user pool. Every path below is served through the one CloudFront distribution (section 15.1), so nothing needs CORS; the APIs are API Gateway HTTP APIs in ap-south-1 that return JSON, and RFC 7807 problem documents on error.
+Phones need only three read-only HTTP endpoints (tiles, visibility, time); everything else is the console’s API behind the Cognito user pool. Every path below is served from one HTTPS origin (section 15.1), so nothing needs CORS; the APIs are API Gateway HTTP APIs in ap-south-1 that return JSON, and RFC 7807 problem documents on error. CloudFront is the designated host. The live submission site is currently served from the Origin stack.
 
 | Method and path | Caller | Auth | Purpose | Response (summary) |
 | --- | --- | --- | --- | --- |
-| `GET /tiles/v1/{gh5}.json` | Phone, simulator, console | None (static, CloudFront) | Road tile | Tile (section 7); `Cache-Control: max-age=604800`; 404 when no tile exists |
+| `GET /tiles/v1/{gh5}.json` | Phone, simulator, console | None (static) | Road tile | Tile (section 7); `Cache-Control: max-age=604800`; 404 when no tile exists |
 | `GET /api/v1/visibility?lat=&lon=` | Phone | None, throttled | Visibility now and for the next 12 h for the 0.1° cell | `{ cell, now: { vis, level, at }, outlook: [{ t, vis, level }], worst3h: { level, from, to }, source }`; cached 15 min |
 | `GET /api/v1/time` | Phone | None | Clock offset | `{ now }` (ms) |
 | `POST /api/v1/iot/attach` | Console | Cognito JWT | Attach the console IoT policy to the caller’s identity (idempotent) | 204 |
@@ -283,7 +281,7 @@ Phones need only three read-only HTTP endpoints (tiles, visibility, time); every
 - Emergency-team markers travel over MQTT (`kohra_revt`, section 5), not REST.
 - Simulator control in the dev and demo stages uses MQTT: admins publish SimCommand to `kohra/v1/simctl`, which only the admin IoT policy may publish to; the simulator reports runs on `kohra/v1/sim/{runId}`.
 
-**Limits.** Stage throttling: visibility 100 requests per second (burst 200), console routes 20 per second per user. Visibility responses are cached by CloudFront on the rounded coordinates, so most phone calls never reach Lambda.
+**Limits.** Stage throttling: visibility 100 requests per second (burst 200), console routes 20 per second per user. Visibility responses are cached on the rounded coordinates, so most phone calls never reach Lambda.
 
 **Errors.** `400` invalid input (zod message in `detail`), `401` no or expired token, `403` wrong group, `404` unknown ID, `409` invalid state change, `429` throttled, `5xx` retried by clients with backoff.
 
@@ -642,7 +640,7 @@ EventBridge Scheduler’s minimum rate is 1 minute, so the Sweeper runs every mi
 
 The crash flow exercises every path at once: the fast path warns Phone B before any service runs, the state path then delivers the merged cluster and its tail, and the incident moves from unconfirmed to confirmed as Phone A’s driver answers (or does not answer) the 15-second prompt.
 
-*Diagram: Followers hear a crash in about a second; responders see it at once (Crash sequence · phones, broker, Hazard Service, incidents)*
+The crash sequence is: Phone A reports CRASH; the fast rule republishes it to followers with no device ID; the stream rule writes Kinesis; the Hazard Service updates the cluster and retained tile state; EventBridge opens an incident; Phone A’s 15-second prompt then confirms or leaves the incident unconfirmed.
 
 Other flows reuse the same steps:
 
@@ -709,8 +707,8 @@ After a reload the engine cannot restart on its own, because steps 1 to 3 need a
 
 **12.6 Hosting and offline**
 
-- Same origin everywhere: one CloudFront distribution serves the driver app at `/`, the console at `/console/`, tiles at `/tiles/v1/*` and the APIs at `/api/v1/*` (section 15.1). Geolocation, motion, the wake lock and service workers need HTTPS, which CloudFront provides.
-- Development on a real phone: Vite’s dev server proxies `/tiles` and `/api` to the dev stage’s CloudFront domain; `pnpm tunnel` runs a Cloudflare quick tunnel (`cloudflared tunnel --url http://localhost:5173`) that gives the laptop an HTTPS address to open in iPhone Safari. Vite must allow the tunnel’s host (`server.allowedHosts: ['.trycloudflare.com']`). A LAN address over plain http does not work.
+- Same origin everywhere: one HTTPS host serves the driver app at `/`, the console at `/console/`, tiles at `/tiles/v1/*` and the APIs at `/api/v1/*` (section 15.1). Geolocation, motion, the wake lock and service workers need HTTPS. CloudFront is the designated host. The live site is currently served from the Origin stack.
+- Development on a real phone: Vite’s dev server proxies `/tiles` and `/api` to the live stage; `pnpm tunnel` runs a Cloudflare quick tunnel (`cloudflared tunnel --url http://localhost:5173`) that gives the laptop an HTTPS address to open in iPhone Safari. Vite must allow the tunnel’s host (`server.allowedHosts: ['.trycloudflare.com']`). A LAN address over plain http does not work.
 - Offline: vite-plugin-pwa (Workbox) precaches the app shell and the audio clips and caches tiles at run time (stale while revalidate, at most 200 tiles, 7 days). `/api/*` and MQTT are never cached.
 - Configuration: `stages/<stage>.json` (region, identity pool ID, IoT ATS endpoint, user pool and client IDs, web origin, whether test areas and simulation are on, the Visibility and Incident API domains once those stacks are deployed, and the Amazon Location map key once it exists) is read at build time; it holds public values only. The map key is public by design: it is restricted to map tile actions and to the app’s origins.
 - Home Screen: optional; the wake lock works there only from iOS 18.4, so a Safari tab is the default for testing.
@@ -742,12 +740,12 @@ The console is a static React app that paints from two REST calls and then lives
 | Part | Design |
 | --- | --- |
 | Pages | Sign-in, Live map (default), Incidents (list and detail drawer), Metrics, Simulator (dev and demo stages only) |
-| Map | MapLibre GL JS with an Amazon Location Service map style (dark); API key restricted to the CloudFront domain and to map tile actions |
+| Map | MapLibre GL JS with an Amazon Location Service map style (dark); API key restricted to the app origin and to map tile actions |
 | Layers | Clusters (circles coloured by level), queues (line from head to tail with a length label), emergency-team markers, incidents (marker by status), simulated vehicles (small dots with a SIMULATED badge), OpenStreetMap attribution |
 | Data | First paint: `GET /api/v1/clusters?bbox` and `GET /api/v1/incidents`. Live: MQTT `kohra/v1/ops/clusters`, `kohra/v1/ops/incidents`, and `kohra/v1/sim/+` on the dev and demo stages |
 | Emergency-team marker | The responder clicks a road; the console snaps the point to a way using the same road tiles and `@kohra/core/match`, shows the two directions as arrows, and on a pick publishes a ResponderEvent TEAM\_ON (`until` = now + 2 h) to `$aws/rules/kohra_revt`; Remove publishes TEAM\_OFF |
 | Auth | Amplify Auth with the Cognito user pool; the authenticated identity calls `POST /api/v1/iot/attach` once, then connects with `@kohra/iot-client` |
-| Hosting | S3 and the shared CloudFront distribution under `/console/`, deployed by CI from main; one per stage |
+| Hosting | S3 under `/console/`, deployed by CI from main; one per stage. CloudFront is the designated host; the live site currently uses Origin. |
 | Layout | Works on a laptop and on a tablet in a patrol car |
 
 **13.2 Simulator**
@@ -821,45 +819,46 @@ Every loss is handled on the phone first: GPS gaps by holding the last match for
 
 ## 15. Infrastructure as code, stages, CI/CD
 
-One AWS CDK app, one stack per service, deployable per stage, so the shared dev stage follows main, each engineer can try risky changes in his own sandbox, and the demo stage stays untouched until judging.
+One AWS CDK app, one stack per service, deployable per stage, so the shared `dev` stage follows main and a `demo` stage can stay untouched for judging.
 
 **15.1 Stacks**
 
-| Stack | Resources | Owner |
-| --- | --- | --- |
-| Identity | Cognito user pool (groups responders and admins, email sign-in), identity pool (unauthenticated drivers, authenticated responders), IAM roles, the console IoT policy, the simulator role (dev and demo) | Shreyas |
-| Messaging | Kinesis stream `kohra-events` (2 provisioned shards; on-demand at scale), the 5 IoT rules with their roles | Shreyas |
-| Hazard | Tables `kohra-hazards` and `kohra-devices`; the Hazard Lambda with its Kinesis event source and SQS dead-letter queue; the Sweeper Lambda and its schedule; the EventBridge bus `kohra-bus` | Shreyas |
-| Incident | Table `kohra-incidents`, EventBridge rules, incident Lambdas, the HTTP API with a Cognito JWT authorizer, the iot-attach Lambda | Muhir |
-| Visibility | Table `kohra-visibility`, the visibility and time Lambdas, a public HTTP API, the refresh schedule | Shreyas |
-| Edge | Private S3 buckets for tiles and the web apps (origin access control) and one CloudFront distribution: `/` driver app, `/console/*` console, `/tiles/*` tiles, `/api/v1/visibility*` and `/api/v1/time` to the Visibility API, `/api/v1/*` to the Incident API. App routes fall back to `index.html` through a CloudFront function on the app behaviours only, so a missing tile still returns 404. `index.html` and the service worker are served with no-cache; hashed assets are cached for a year. Each API behaviour is added only once its API domain is set in stages/\<stage>.json (visibilityApiDomain, incidentApiDomain), so the Edge stack deploys before those APIs exist and needs no lookups | Shreyas (Muhir supplies the tiles and the console build) |
-| Observability | Dashboard, alarms, alarm email topic, AWS Budgets | Shreyas |
-| Console | Amazon Location API key (map tiles only, restricted to the CloudFront domain), shared by the console and the driver’s map view (12.8) | Muhir |
-| CI | GitHub OIDC provider and the deploy role used by GitHub Actions | Shreyas |
+| Stack | Resources |
+| --- | --- |
+| Identity | Cognito user pool (groups responders and admins, email sign-in), identity pool (unauthenticated drivers, authenticated responders), IAM roles, the console IoT policy, the simulator role (dev and demo) |
+| Messaging | Kinesis stream `kohra-events` (2 provisioned shards; on-demand at scale), the 5 IoT rules with their roles |
+| Hazard | Tables `kohra-hazards` and `kohra-devices`; the Hazard Lambda with its Kinesis event source and SQS dead-letter queue; the Sweeper Lambda and its schedule; the EventBridge bus `kohra-bus` |
+| Incident | Table `kohra-incidents`, EventBridge rules, incident Lambdas, the HTTP API with a Cognito JWT authorizer, the iot-attach Lambda |
+| Visibility | Table `kohra-visibility`, the visibility and time Lambdas, a public HTTP API, the refresh schedule |
+| Edge | Private S3 buckets for tiles and the web apps (origin access control) and one CloudFront distribution: `/` driver app, `/console/*` console, `/tiles/*` tiles, `/api/v1/visibility*` and `/api/v1/time` to the Visibility API, `/api/v1/*` to the Incident API. App routes fall back to `index.html` through a CloudFront function on the app behaviours only, so a missing tile still returns 404. `index.html` and the service worker are served with no-cache; hashed assets are cached for a year. Each API behaviour is added only once its API domain is set in stages/\<stage>.json (visibilityApiDomain, incidentApiDomain), so the Edge stack deploys before those APIs exist and needs no lookups. CloudFront is the designated host. |
+| Origin | Live HTTPS hosting used for this submission: API Gateway, Lambda and S3 serve the Drive app, the console and the tiles while CloudFront account verification is incomplete. |
+| Observability | Dashboard, alarms, alarm email topic, AWS Budgets |
+| Console | Amazon Location API key (map tiles only, restricted to the app origin), shared by the console and the driver’s map view (12.8) |
+| CI | GitHub OIDC provider and the deploy role used by GitHub Actions |
 
 **15.2 Stages**
 
 | Stage | Purpose | Who deploys |
 | --- | --- | --- |
 | `dev` | Shared integration stage that both apps and every test use; test areas and simulation on; every resource name carries the stage suffix | GitHub Actions, on every merge to main |
-| `demo` | Gates, filming and judging; test areas and simulation on | Manual workflow, from main only |
-| `sbx-shreyas`, `sbx-muhir` (optional) | Personal sandboxes for trying a stack before it reaches main | Each owner, from his laptop |
+| `demo` | Filming and judging; test areas and simulation on | Manual workflow, from main only |
+| `sbx-<name>` (optional) | Personal sandbox for trying a stack before it reaches main | The sandbox owner |
 
-All stages run in ap-south-1 in one AWS account (Shreyas’s, using his credits); `cdk deploy <Stack> -c stage=<stage>` selects the stage. Web apps read their stage’s public values from `stages/<stage>.json` at build time. A production configuration would turn test areas and simulation off.
+All stages run in ap-south-1; `cdk deploy <Stack> -c stage=<stage>` selects the stage. Web apps read their stage’s public values from `stages/<stage>.json` at build time. A production configuration would turn test areas and simulation off.
 
 **15.3 CI/CD (GitHub Actions)**
 
 - Every push and pull request: `pnpm install`, lint, type-check, unit and property tests, a simulator batch smoke run (3 seeds), `cdk synth`, both web apps built.
-- Merge to main: deploy `dev` (`cdk deploy --all -c stage=dev`, then sync the driver app, the console and the tiles to S3 and invalidate CloudFront), then the end-to-end smoke test (publish a synthetic STOPPED, expect it on the `hz` and `state` topics within 3 s). GitHub OIDC, no stored keys.
+- Merge to main: deploy `dev` (CDK stacks except Edge, then sync the driver app, the console and the tiles to the Origin buckets), then the end-to-end smoke test (publish a synthetic STOPPED, expect it on the `hz` and `state` topics within 3 s). GitHub OIDC, no stored keys. CloudFront remains the designated host once the account is verified.
 - Deploy demo: a manual workflow on main, the same steps with `stage=demo`.
 
 **15.4 One-off and build-time jobs**
 
 - `cdk bootstrap aws://<account>/ap-south-1` once.
-- `pnpm --filter tiles-builder build --areas manipal,nuh,yamuna,muhir-home` (with `data/stop-overrides.json`), then the Edge stack uploads the tiles.
+- `pnpm --filter tiles-builder build --areas manipal,nuh,yamuna,noida,greater-noida,delhi,pune` (with `data/stop-overrides.json`), then the tiles are uploaded to S3.
 - `pnpm --filter audio generate` calls Polly (Kajal, neural, hi-IN and en-IN) and writes the clips into `apps/drive/public/audio`; clips are committed.
 - `tools/create-responder <email> <group>` creates a console account.
-- Quota check on Day 1: IoT Core connections, inbound and outbound publishes per second, retained messages in ap-south-1 (Service Quotas console).
+- Quota check: IoT Core connections, inbound and outbound publishes per second, retained messages in ap-south-1 (Service Quotas console).
 
 ## 16. Security and IAM
 
@@ -916,7 +915,7 @@ Drivers are anonymous but not unbounded: each phone can connect only as itself, 
 | Incident Service | Read and write `kohra-incidents`; read `kohra-hazards`; publish `ops/incidents`; `iot:AttachPolicy` (iot-attach only); CloudWatch GetMetricData |
 | Visibility Service | Read and write its table; outbound HTTPS to Open-Meteo |
 | IoT rule roles | Put records on `kohra-events`; republish to `hz/*` |
-| Muhir (developer, IAM Identity Center) | Permission set KohraDeveloper: ReadOnlyAccess plus `sts:AssumeRole` on the CDK bootstrap roles (`cdk-hnb659fds-*`), so he deploys his own stacks through CloudFormation; the IoT test client and log query rights from the setup runbook |
+| Deploy role (GitHub OIDC) | Assumes the CDK bootstrap roles and deploys the stage stacks; no long-lived keys in the repository |
 
 The console API checks the `cognito:groups` claim in each Lambda, not only in the authorizer.
 
@@ -977,7 +976,7 @@ Inbound load is tiny because phones send only events; the cost and the quota tha
 | State deliveries out | 100 active tiles x 0.1 snapshots per second x 2,250 subscribers | about 22,500 per second |
 | After scale-out steps 2 and 3 below | 3 path tiles, road-class split halves subscribers: about 375 per tile | about 7,000 per second in total |
 
-**18.2 AWS IoT Core quotas against KOHRA** (per region; “select regions” have lower defaults; ap-south-1’s actual values are checked on Day 1)
+**18.2 AWS IoT Core quotas against KOHRA** (per region; “select regions” have lower defaults; ap-south-1’s actual values should be checked before launch)
 
 | Quota | Default (select regions) | KOHRA need | Action |
 | --- | --- | --- | --- |
@@ -994,7 +993,7 @@ Inbound load is tiny because phones send only events; the cost and the quota tha
 
 **18.3 Other components**
 
-- **Kinesis:** each shard takes 1 MB or 1,000 records per second in; 80 records per second needs 1 shard; 2 shards (hackathon) or on-demand mode (launch) give headroom and ordering per home tile.
+- **Kinesis:** each shard takes 1 MB or 1,000 records per second in; 80 records per second needs 1 shard; 2 shards (this submission) or on-demand mode (launch) give headroom and ordering per home tile.
 - **Hazard Lambda:** one concurrent invocation per shard; a 100-record batch is processed in about 50 ms (target), so each shard sustains well over 1,000 events per second.
 - **DynamoDB:** on-demand; the hottest key is one tile’s cluster items, written at most once per batch, far below the 1,000 writes per second per partition limit.
 - **CloudFront:** tiles and visibility responses are cached at the edge; origin load is near zero after warm-up.
@@ -1011,7 +1010,7 @@ Inbound load is tiny because phones send only events; the cost and the quota tha
 
 ## 19. Cost model
 
-The hackathon costs under US$10 and sits inside the free tier and the US$200 new-account credits; at scale KOHRA costs about US$0.0004 per driver-hour, with MQTT deliveries to phones as the dominant line, which is why the scale-out path in section 18 matters.
+This submission costs under US$10 and sits inside the free tier and the US$200 new-account credits; at scale KOHRA costs about US$0.0004 per driver-hour, with MQTT deliveries to phones as the dominant line, which is why the scale-out path in section 18 matters.
 
 **19.1 Unit prices used**
 
@@ -1031,7 +1030,7 @@ The hackathon costs under US$10 and sits inside the free tier and the US$200 new
 
 Mumbai prices differ slightly from US East; all non-verified figures are re-checked on the AWS pricing pages before launch.
 
-**19.2 Hackathon (17 to 20 December)**
+**19.2 Submission week (17 to 20 December)**
 
 | Item | Usage | Cost |
 | --- | --- | --- |
@@ -1058,7 +1057,7 @@ Mumbai prices differ slightly from US East; all non-verified figures are re-chec
 | EventBridge, Scheduler, SNS, Amazon Location (console) | Low volume | about US$7 |
 | **Total** |  | **about US$350 to 400, or US$0.0004 per driver-hour** |
 
-With the hackathon’s 9-tile subscriptions, deliveries would be about 1,500 per driver-hour (about US$0.0015 per driver-hour), above the US$0.001 target; this is why scale-out steps 2 and 3 are required before launch. A commercial weather licence is an extra cost outside AWS.
+With 9-tile subscriptions, deliveries would be about 1,500 per driver-hour (about US$0.0015 per driver-hour), above the US$0.001 target; this is why scale-out steps 2 and 3 are required before launch. A commercial weather licence is an extra cost outside AWS.
 
 ## 20. Failure modes and mitigations
 
@@ -1094,11 +1093,11 @@ Most of KOHRA’s risk lives in pure functions (estimation, matching, detection,
 | Contract | Every message validated against the shared zod schemas by producer and consumer; one set of severity test vectors run on the phone code and the Hazard Service code | Vitest | Every push |
 | Replay | Recorded drives (trace recorder) replayed through the estimator, detector and matcher; `tools/replay-report` lists every event they would have sent | Vitest plus fixtures in `tools/traces` | Every push once traces exist |
 | Local integration | Engine plus Hazard Service logic against an in-process MQTT broker (aedes) and an in-memory store | Vitest | Every push |
-| Simulator | `replay-nuh`, `city-red-lights` and `two-way-road` in batch mode with fixed seeds; assertions on collisions, one cluster per pileup and zero red-light alerts | Simulator CLI | Every push (3 seeds); before filming (20 seeds) |
+| Simulator | `replay-nuh`, `city-red-lights` and `two-way-road` in batch mode with fixed seeds; assertions on collisions, one cluster per pileup and zero red-light alerts | Simulator CLI | Every push (3 seeds); before a release (20 seeds) |
 | Cloud smoke | Deployed stage: publish a synthetic STOPPED, expect it on `hz` and `state` within 3 s; console API health | Node script | Every deploy |
-| Latency | 100 synthetic hazards from one phone to 3 followers on 4G; p50 and p95 from acknowledgements | Phones plus dashboard | Field test F10 |
-| Field | Scripted drives (Build and Demo Plan, section 8) | Phones, debug overlay | Field tests 1 and 2 |
-| Sound | Blind test: 5 people identify each alert level by sound alone | Phone | Before Gate 4 |
+| Latency | 100 synthetic hazards from one phone to 3 followers on 4G; p50 and p95 from acknowledgements | Phones plus dashboard | On real phones over 4G |
+| Field | Scripted drives | Phones, debug overlay | On a closed test road, 30 km/h or less |
+| Sound | Blind test: 5 people identify each alert level by sound alone | Phone | Before submission |
 
 **Property invariants (must never fail)**
 
@@ -1116,7 +1115,7 @@ Most of KOHRA’s risk lives in pure functions (estimation, matching, detection,
 12. For any set of events, the phone and the Hazard Service compute the same level.
 13. A cluster whose only beacon is one gradual STOPPED, with no other device, is never above Amber.
 
-**Traceability.** Each test name starts with the requirement it proves (for example `FR-RLY-06 opposite carriageway is silent`); a script lists PRD acceptance criteria that have no test, and that list must be empty for P0 at Gate 4.
+**Traceability.** Each test name starts with the requirement it proves (for example `FR-RLY-06 opposite carriageway stays silent`); a script lists PRD acceptance criteria that have no test.
 
 ## 22. Configuration parameters
 
