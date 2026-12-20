@@ -5,7 +5,7 @@ import { driveLayers } from './drive-layer';
 import { MapScreen } from './map';
 import type { ScreenProps } from './onboarding';
 import { roadSpeedsView } from './road-speeds';
-import { formatVisibilityDisplay } from './visibility-display';
+import { formatVisibilityDisplay, weatherPending } from './visibility-display';
 import {
   ChevronLeftIcon,
   CheckCircleIcon,
@@ -259,26 +259,36 @@ export function Drive(props: ScreenProps) {
   if (alertView) return alertView;
 
   return (
-    <section className={`driving${state.fogMode ? ' fog' : ''}`}>
+    <section className={`driving${state.fogMode && !weatherPending(state) ? ' fog' : ''}`}>
       <header className="hud">
         <span className={`capsule connection ${connectionClass}`}>
           <span className="dot" aria-hidden="true" />
           <span>{connectionLabel}</span>
         </span>
-        <span className={`capsule ${state.fogMode ? 'fog-on' : ''}`}>
+        <span className={`capsule ${state.fogMode && !weatherPending(state) ? 'fog-on' : ''}`}>
           <FogIcon size={18} />
-          <span>{state.fogMode ? text.drive.fogModeOn : text.drive.fogModeOff}</span>
+          <span>
+            {weatherPending(state)
+              ? text.drive.fogPending
+              : state.fogMode
+                ? text.drive.fogModeOn
+                : text.drive.fogModeOff}
+          </span>
         </span>
         <span className="capsule quiet">
           <span>
-            {formatVisibilityDisplay(state.visibilityM, text.alert.unit, text.alert.unitKm)}
+            {weatherPending(state)
+              ? text.drive.visPending
+              : formatVisibilityDisplay(state.visibilityM, text.alert.unit, text.alert.unitKm)}
           </span>
-          <small>
-            {text.drive.visSource[state.visibilitySource]}
-            {!state.isOnline && state.visibilityFetchedAtMs !== null
-              ? ` · ${text.drive.visAgeMin.replace('{min}', String(Math.max(0, Math.round((Date.now() - state.visibilityFetchedAtMs) / 60000))))}`
-              : ''}
-          </small>
+          {!weatherPending(state) && (
+            <small>
+              {text.drive.visSource[state.visibilitySource]}
+              {!state.isOnline && state.visibilityFetchedAtMs !== null
+                ? ` · ${text.drive.visAgeMin.replace('{min}', String(Math.max(0, Math.round((Date.now() - state.visibilityFetchedAtMs) / 60000))))}`
+                : ''}
+            </small>
+          )}
         </span>
         {state.inTestArea && <strong className="capsule badge">{text.drive.testAreaBadge}</strong>}
         {state.simulated && <strong className="capsule badge">{text.drive.simulatedBadge}</strong>}

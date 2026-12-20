@@ -101,7 +101,9 @@ export class DriveEngine {
   private usingCoreFallback = false;
 
   private snap: EngineSnapshot;
-  private fogState: FogHysteresisState = { fogMode: true, clearSinceMs: null };
+  private fogState: FogHysteresisState = { fogMode: false, clearSinceMs: null };
+  /** False until the first forecast, driver setting, or fallback reading of this session. */
+  private fogFromReading = false;
   private outbox: OutboxEntry[] = [];
   private flushingOutbox = false;
   private subscribedTiles = new Set<string>();
@@ -194,7 +196,8 @@ export class DriveEngine {
       visibilityM: config.vis.defaultM,
       visibilitySource: 'default',
       visibilityFetchedAtMs: null,
-      fogMode: true,
+      visibilityPending: true,
+      fogMode: false,
       speedKmh: 0,
       safeSpeedKmh: vsafeKmh(config.vis.defaultM, 'CAR', null),
       speedLimitKmh: null,
@@ -335,7 +338,14 @@ export class DriveEngine {
     const initialVis =
       persisted.visibilitySetting === 'auto' ? config.vis.defaultM : persisted.visibilitySetting;
     const initialSource = persisted.visibilitySetting === 'auto' ? 'default' : 'user';
-    this.fogState = stepFogHysteresis(this.fogState, initialVis, this.adapters.clock.nowMs());
+    const visibilityPending = persisted.visibilitySetting === 'auto';
+    if (visibilityPending) {
+      this.fogFromReading = false;
+      this.fogState = { fogMode: false, clearSinceMs: null };
+    } else {
+      this.fogFromReading = true;
+      this.fogState = this.fogFromFirstReading(initialVis);
+    }
 
     let initialScreen: ScreenKind = 'start';
     if (!persisted.consent) {
@@ -360,6 +370,7 @@ export class DriveEngine {
       visibilitySetting: persisted.visibilitySetting,
       visibilityM: initialVis,
       visibilitySource: initialSource,
+      visibilityPending,
       fogMode: this.fogState.fogMode,
       safeSpeedKmh: vsafeKmh(initialVis, persisted.profile, null),
       contacts: persisted.contacts,
@@ -527,12 +538,16 @@ export class DriveEngine {
     this.traces = [];
     this.heldClusters.clear();
     this.heldFastHazards.clear();
+    this.fogFromReading = false;
+    this.fogState = { fogMode: false, clearSinceMs: null };
     void this.persistHazardCache();
     this.update({
       contacts: [],
       visibilitySetting: 'auto',
       visibilityM: config.vis.defaultM,
       visibilitySource: 'default',
+      visibilityPending: true,
+      fogMode: false,
       wipeNotice: true,
       debug: {
         ...this.snap.debug,
@@ -557,6 +572,18 @@ export class DriveEngine {
     if (this.snap.tabConflict || this.starting) return Promise.resolve();
     this.starting = true;
     this.messagingWanted = true;
+
+    if (!opts?.fromResume && this.snap.visibilitySetting === 'auto') {
+      this.fogFromReading = false;
+      this.fogState = { fogMode: false, clearSinceMs: null };
+      this.update({
+        visibilityPending: true,
+        visibilityM: config.vis.defaultM,
+        visibilitySource: 'default',
+        visibilityFetchedAtMs: null,
+        fogMode: false,
+      });
+    }
 
     const motionPromise = this.adapters.motion.requestPermission();
     const audioPromise = this.adapters.audio.unlock();
@@ -2048,11 +2075,22 @@ export class DriveEngine {
     }
   }
 
+  private fogFromFirstReading(visM: number): FogHysteresisState {
+    return visM <= config.fog.onM
+      ? { fogMode: true, clearSinceMs: null }
+      : { fogMode: false, clearSinceMs: null };
+  }
+
   private async refreshVisibility(force: boolean): Promise<void> {
     if (!this.lastPos) return;
     if (!force && this.snap.visibilitySetting !== 'auto') return;
     const result = await this.adapters.visibility.fetchVisibility(this.lastPos);
-    if (!result) return;
+    if (!result) {
+      if (this.snap.visibilitySetting === 'auto' && !this.fogFromReading) {
+        this.applyVisibility(config.vis.defaultM, 'default', null, this.adapters.clock.nowMs());
+      }
+      return;
+    }
     this.applyVisibility(result.visM, 'forecast', result.fetchedAtMs, this.adapters.clock.nowMs());
   }
 
@@ -2063,9 +2101,14 @@ export class DriveEngine {
     nowMs: number,
   ): void {
     const prevFog = this.fogState.fogMode;
-    this.fogState = stepFogHysteresis(this.fogState, visM, nowMs);
+    if (!this.fogFromReading || source === 'default') {
+      this.fogFromReading = true;
+      this.fogState = this.fogFromFirstReading(visM);
+    } else {
+      this.fogState = stepFogHysteresis(this.fogState, visM, nowMs);
+    }
     const isDriving = this.snap.screen === 'drive' || this.snap.screen === 'beacon';
-    if (isDriving && this.fogState.fogMode !== prevFog) {
+    if (isDriving && this.fogFromReading && this.fogState.fogMode !== prevFog) {
       this.adapters.audio.play({
         clipId: this.fogState.fogMode ? 'fog_on' : 'fog_off',
         priority: 'status',
@@ -2076,6 +2119,7 @@ export class DriveEngine {
       visibilityM: visM,
       visibilitySource: source,
       visibilityFetchedAtMs: fetchedAtMs,
+      visibilityPending: false,
       fogMode: this.fogState.fogMode,
       safeSpeedKmh,
       speedAmberWarning: this.snap.speedKmh > safeSpeedKmh + 5,

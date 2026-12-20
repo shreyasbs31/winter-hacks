@@ -17,6 +17,7 @@ const base: EngineSnapshot = {
   visibilityM: 1000,
   visibilitySource: 'default',
   visibilityFetchedAtMs: null,
+  visibilityPending: false,
   fogMode: true,
   speedKmh: 60,
   safeSpeedKmh: 330,

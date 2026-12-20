@@ -95,6 +95,8 @@ export interface EngineSnapshot {
   readonly visibilityM: number;
   readonly visibilitySource: VisibilitySource;
   readonly visibilityFetchedAtMs: number | null;
+  /** True while Auto is still waiting for the first forecast or fallback. */
+  readonly visibilityPending: boolean;
   readonly fogMode: boolean;
   readonly speedKmh: number;
   readonly safeSpeedKmh: number;
