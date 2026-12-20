@@ -15,6 +15,8 @@ export interface FetchOsmMapOptions {
   readonly timeoutMs?: number;
   readonly getImpl?: (url: string, timeoutMs: number) => Promise<string>;
   readonly sleepImpl?: (ms: number) => Promise<void>;
+  /** Cap on a 429 Retry-After wait. On-demand compile must stay inside the Lambda budget. */
+  readonly maxRetryWaitS?: number;
 }
 
 function unescapeXml(value: string): string {
@@ -228,7 +230,8 @@ export async function fetchOsmMapArea(
     xml = await getImpl(url, timeoutMs);
   } catch (err) {
     const waitS = retryAfterSeconds(err);
-    if (waitS === null || waitS > 20) throw err;
+    const maxWaitS = options.maxRetryWaitS ?? 20;
+    if (waitS === null || waitS > maxWaitS) throw err;
     await sleepImpl(Math.max(1, waitS) * 1000);
     xml = await getImpl(url, timeoutMs);
   }

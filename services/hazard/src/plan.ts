@@ -195,18 +195,15 @@ export function planTile(args: {
   }
 
   const inputs = applied.map((item) => toInput(item, args.hashSalt));
-  const after = inputs.length === 0 ? before : applyBatch(before, inputs, args.now);
-  const domain =
-    inputs.length === 0
-      ? { notices: [], sentById: sentMap(args.store.clusters) }
-      : domainChanges({
-          home: args.home,
-          now: args.now,
-          before,
-          after,
-          applied,
-          sentById: sentMap(args.store.clusters),
-        });
+  const after = applyBatch(before, inputs, args.now);
+  const domain = domainChanges({
+    home: args.home,
+    now: args.now,
+    before,
+    after,
+    applied,
+    sentById: sentMap(args.store.clusters),
+  });
 
   const previousVer = verMap(args.store.clusters);
   const clusterPuts: { stored: StoredCluster; oldVer: number }[] = [];

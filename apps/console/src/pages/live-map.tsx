@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { MapViewFactory, MapViewHandle } from '../adapters/map-view';
-import { DEFAULT_BBOX } from '../adapters/geohash';
+import { CONSOLE_AREAS, DEFAULT_BBOX, focusWindow, type BBox } from '../adapters/geohash';
 import { hasTwinSimFrames, roadsFromTiles, type ConsoleScene } from '../model/scene';
 import type { ConsoleSession, ConsoleSnapshot } from '../session/console-session';
 
@@ -10,12 +10,14 @@ function MapPane({
   state,
   kohra,
   followMoves,
+  focusBBox,
 }: {
   readonly maps: MapViewFactory;
   readonly session: ConsoleSession;
   readonly state: ConsoleSnapshot;
   readonly kohra?: boolean;
   readonly followMoves: boolean;
+  readonly focusBBox: BBox;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const handle = useRef<MapViewHandle | null>(null);
@@ -47,7 +49,7 @@ function MapPane({
           });
         }
         view.resize();
-        view.fitBBox(DEFAULT_BBOX);
+        view.fitBBox(focusBBox);
         if (followMoves) void session.setBBox(view.bbox());
         setMapReady(true);
         requestAnimationFrame(() => view.resize());
@@ -99,6 +101,14 @@ function MapPane({
     }
   }, [state, mapReady, kohra]);
 
+  useEffect(() => {
+    if (!mapReady) return;
+    const view = handle.current;
+    if (!view) return;
+    view.fitBBox(focusBBox);
+    if (followMoves) void session.setBBox(view.bbox());
+  }, [focusBBox, followMoves, mapReady, session]);
+
   if (mapFailed) {
     return (
       <div className="map-stage">
@@ -122,6 +132,7 @@ export function LiveMapPage({
   readonly state: ConsoleSnapshot;
 }) {
   const twin = hasTwinSimFrames(state.frames);
+  const [focusBBox, setFocusBBox] = useState<BBox>(DEFAULT_BBOX);
   const teams = state.clusters.filter(
     (cluster) => cluster.kind === 'TEAM' && cluster.state === 'ACTIVE',
   );
@@ -138,19 +149,45 @@ export function LiveMapPage({
               state={state}
               kohra={false}
               followMoves={false}
+              focusBBox={focusBBox}
             />
           </div>
           <div className="sim-pane">
             <h3>With KOHRA</h3>
-            <MapPane maps={maps} session={session} state={state} kohra={true} followMoves={true} />
+            <MapPane
+              maps={maps}
+              session={session}
+              state={state}
+              kohra={true}
+              followMoves={true}
+              focusBBox={focusBBox}
+            />
           </div>
         </div>
       ) : (
-        <MapPane maps={maps} session={session} state={state} followMoves={true} />
+        <MapPane
+          maps={maps}
+          session={session}
+          state={state}
+          followMoves={true}
+          focusBBox={focusBBox}
+        />
       )}
       <aside className="map-panel">
         <h2>Live map</h2>
         <p className="muted">MQTT {state.mqtt}</p>
+        <div className="row">
+          {CONSOLE_AREAS.map((area) => (
+            <button
+              key={area.id}
+              type="button"
+              className="secondary"
+              onClick={() => setFocusBBox(focusWindow(area.bbox))}
+            >
+              {area.name}
+            </button>
+          ))}
+        </div>
         {state.scene.vehicles.length > 0 && (
           <p className="badge simulated">SIMULATED vehicles on map</p>
         )}

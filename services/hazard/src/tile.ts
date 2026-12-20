@@ -22,7 +22,9 @@ function parse<T>(name: string, parsed: { success: true; data: T } | { success: 
 /** Active places a follower should draw, plus ids cleared within `clear.listedS` (FR-QUE-02, Q49). */
 export function tileSnapshot(clusters: Clusters, now: number): TileSnapshot {
   const active = Object.values(clusters)
-    .filter((cluster) => cluster.state === 'ACTIVE' && publishable(cluster))
+    .filter(
+      (cluster) => cluster.state === 'ACTIVE' && cluster.expires >= now && publishable(cluster),
+    )
     .sort((a, b) => (a.id < b.id ? -1 : 1))
     .map((cluster) => tileCluster(cluster));
   const cleared = Object.values(clusters)

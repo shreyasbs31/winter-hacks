@@ -62,13 +62,14 @@ function fold(
   records: RawRecord[],
   store: TileStore = emptyTile(),
   devices: Record<string, DeviceState> = {},
+  now: number = NOW,
 ) {
   const decoded = records.map((record) => decodeRecord(record, FLAGS));
   const plan = planBatch({
     records: decoded,
     tiles: { [HOME]: store },
     devices,
-    now: NOW,
+    now,
     stage: 'dev',
     hashSalt: 'salt',
   });
@@ -527,6 +528,44 @@ describe('Hazard Service', () => {
     );
     expect(again.domain.some((entry) => entry.DetailType === 'PileupForming')).toBe(false);
     expect(again.domain.some((entry) => entry.DetailType === 'ClusterOpened')).toBe(false);
+  });
+
+  it('FR-TRU-03 the next tile event expires an untouched cluster and emits ClusterEnded', () => {
+    const opened = fold([
+      raw(
+        event({
+          type: 'HARD_BRAKE',
+          hz: hz(1),
+          decel: 4,
+        }),
+      ),
+    ]);
+    const stored = opened.clusterPuts[0]?.stored;
+    if (stored === undefined || opened.meta === null) throw new Error('expected the brake cluster');
+    const later = stored.cluster.expires + 1;
+    const next = fold(
+      [
+        raw(
+          event({
+            type: 'HARD_BRAKE',
+            hz: hz(2),
+            did: 'device-2',
+            t: later,
+            sts: later + 1_000,
+            decel: 4,
+            road: { ...td.road, s: td.road.s + 400 },
+          }),
+        ),
+      ],
+      { clusters: [stored], meta: { ...opened.meta.next, stored: true } },
+      {},
+      later,
+    );
+    expect(next.clusterPuts.some((put) => put.stored.cluster.state === 'EXPIRED')).toBe(true);
+    expect(next.domain.some((entry) => entry.DetailType === 'ClusterEnded')).toBe(true);
+    const state = TileState.parse(JSON.parse(next.state?.payload ?? ''));
+    expect(state.clusters.some((cluster) => cluster.id === stored.cluster.id)).toBe(false);
+    expect(state.cleared).toContain(stored.cluster.id);
   });
 
   it('FR-RLY-03 a Kinesis batch decodes from base64 and the handler environment is explicit', () => {

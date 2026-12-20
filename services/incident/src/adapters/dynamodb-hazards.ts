@@ -94,18 +94,21 @@ export function parseClusterChangeFromHazardItem(raw: unknown): ClusterChange | 
 export function createDynamoClusterReader(args: {
   readonly tableName: string;
   readonly client?: DocumentClientLike;
+  readonly now?: () => number;
 }): ClusterReader {
   const client: DocumentClientLike =
     args.client ?? DynamoDBDocumentClient.from(new DynamoDBClient({}));
   const { tableName } = args;
+  const now = args.now ?? Date.now;
 
   const byId = new Map<string, ClusterChange>();
 
   const collectActiveItems = (items: unknown, bbox: BBox): void => {
     if (!Array.isArray(items)) return;
+    const at = now();
     for (const item of items) {
       const cluster = parseClusterChangeFromHazardItem(item);
-      if (!cluster || cluster.state !== 'ACTIVE') continue;
+      if (!cluster || cluster.state !== 'ACTIVE' || cluster.expires < at) continue;
       if (isPointInBBox(cluster.head, bbox) || isPointInBBox(cluster.tail, bbox)) {
         byId.set(cluster.id, cluster);
       }

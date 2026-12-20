@@ -66,6 +66,7 @@ export class ConsoleSession {
   private frames: SimFrame[] = [];
   private tiles: RoadTile[] = [];
   private bbox: BBox = DEFAULT_BBOX;
+  private bboxSeq = 0;
   private mqtt = 'disconnected';
   private banner: string | null = null;
   private pending: PendingMarker | null = null;
@@ -78,6 +79,7 @@ export class ConsoleSession {
   private mqttRetryTimer: ReturnType<typeof setTimeout> | null = null;
   private ageTimer: ReturnType<typeof setInterval> | null = null;
   private tokenTimer: ReturnType<typeof setInterval> | null = null;
+  private mqttIdToken: string | null = null;
   private profByHz = new Map<Hz, VehicleProfile>();
   private tileSeq = new Map<string, number>();
   private tileLive = new Map<string, Set<string>>();
@@ -93,10 +95,12 @@ export class ConsoleSession {
 
   snapshot(): ConsoleSnapshot {
     if (this.cached) return this.cached;
-    const clusters = [...this.clusters.values()];
+    const nowMs = this.adapters.clock.nowMs();
+    const clusters = [...this.clusters.values()].filter(
+      (cluster) => cluster.state === 'ACTIVE' && cluster.expires >= nowMs,
+    );
     const incidents = sortIncidents([...this.incidents.values()], this.clusters);
     const roads = roadsFromTiles(this.tiles);
-    const nowMs = this.adapters.clock.nowMs();
     const vehicleTypes: Record<string, string> = {};
     for (const cluster of clusters) {
       vehicleTypes[cluster.id] = clusterVehicleTypeText(cluster, this.profByHz);
@@ -177,10 +181,15 @@ export class ConsoleSession {
   }
 
   async setBBox(bbox: BBox): Promise<void> {
+    const seq = (this.bboxSeq += 1);
+    const tiles = [...(await this.adapters.tiles.loadBBox(bbox))];
+    if (seq !== this.bboxSeq) return;
     this.bbox = bbox;
-    this.tiles = [...(await this.adapters.tiles.loadBBox(bbox))];
+    this.tiles = tiles;
     if (this.tiles.length === 0 && gh5sCovering(bbox).length > 24) {
       this.banner = 'Zoom in to load road tiles for this view.';
+    } else if (this.banner === 'Zoom in to load road tiles for this view.') {
+      this.banner = null;
     }
     await this.subscribeLoadedState();
     this.emit();
@@ -315,6 +324,22 @@ export class ConsoleSession {
     const refreshed = await this.adapters.auth.refresh();
     if (refreshed) {
       this.session = refreshed;
+      if (
+        this.started &&
+        !refreshed.local &&
+        refreshed.idToken !== this.mqttIdToken &&
+        this.mqtt !== 'disconnected'
+      ) {
+        try {
+          await this.adapters.messaging.connect(refreshed.idToken);
+          this.mqttIdToken = refreshed.idToken;
+          await this.adapters.messaging.subscribeLive();
+          await this.subscribeLoadedState();
+          this.mqtt = this.adapters.messaging.status();
+        } catch {
+          this.scheduleMqttRetry();
+        }
+      }
       return refreshed;
     }
     return this.session;
@@ -357,6 +382,7 @@ export class ConsoleSession {
     try {
       const live = (await this.freshSession()) ?? session;
       await this.adapters.messaging.connect(live.local ? null : live.idToken);
+      this.mqttIdToken = live.local ? null : live.idToken;
       await this.adapters.messaging.subscribeLive();
       await this.subscribeLoadedState();
       this.mqtt = this.adapters.messaging.status();
@@ -388,6 +414,9 @@ export class ConsoleSession {
           const current = live ?? session;
           return this.adapters.messaging
             .connect(current.local ? null : current.idToken)
+            .then(() => {
+              this.mqttIdToken = current.local ? null : current.idToken;
+            })
             .then(() => this.attachOnce(current));
         })
         .then(() => this.adapters.messaging.subscribeLive())
@@ -468,7 +497,11 @@ export class ConsoleSession {
   private applyCluster(cluster: ClusterChange): void {
     const previous = this.clusters.get(cluster.id);
     if (previous && cluster.updated < previous.updated) return;
-    if (cluster.state === 'CLEARED' || cluster.state === 'EXPIRED') {
+    if (
+      cluster.state === 'CLEARED' ||
+      cluster.state === 'EXPIRED' ||
+      cluster.expires < this.adapters.clock.nowMs()
+    ) {
       this.clusters.delete(cluster.id);
       this.tileLive.get(cluster.gh5)?.delete(cluster.id);
       return;
