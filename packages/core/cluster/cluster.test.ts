@@ -275,6 +275,27 @@ describe('lifecycle and expiry (TD 10.3, 10.4)', () => {
     expect(settle(later, end + 30 * SEC + 1).state).toBe('EXPIRED');
   });
 
+  it('FR-TRU-03 the next tile event expires an untouched cluster whose expires has passed', () => {
+    const opened = run(
+      [beacon('HARD_BRAKE', { did: 'd0', hz: hzOf(0), seq: 0, t: T0, s: 1000, spd: 15 })],
+      T0,
+    );
+    const cluster = only(opened);
+    const later = T0 + config.ttl.amberS * SEC + 1;
+    const other = beacon('HARD_BRAKE', {
+      did: 'd1',
+      hz: hzOf(1),
+      seq: 0,
+      t: later,
+      s: 4000,
+      spd: 15,
+    });
+    const next = run([other], later, opened);
+    expect(next[cluster.id]?.state).toBe('EXPIRED');
+    expect(next[`C-${hzOf(1)}`]?.state).toBe('ACTIVE');
+    expect(run([other], later, next)).toEqual(next);
+  });
+
   it('FR-TRU-03, FR-DET-05, EC-16 a stopped beacon expires ttl.redS after its last heartbeat', () => {
     const hbT = T0 + 20 * SEC;
     const heartbeat = beacon('HEARTBEAT', { did: 'd0', hz: hzOf(0), seq: 1, t: hbT, s: 1000 });

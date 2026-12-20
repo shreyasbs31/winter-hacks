@@ -483,7 +483,7 @@ export class OriginStack extends Stack {
       projectRoot: fileURLToPath(new URL('../../', import.meta.url)),
       depsLockFilePath: fileURLToPath(new URL('../../pnpm-lock.yaml', import.meta.url)),
       timeout: Duration.seconds(28),
-      memorySize: 1024,
+      memorySize: 3008,
       logGroup: builderLogs,
       environment: {
         TILES_BUCKET: tiles.bucketName,

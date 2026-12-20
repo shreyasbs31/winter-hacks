@@ -106,10 +106,10 @@ export async function compileGh5Tile(
         baseDelayMs: 400,
         ...fetchOptions,
       })
-    : await fetchOsmMapCovering(bbox, { timeoutMs: 20_000 }).catch(() =>
+    : await fetchOsmMapCovering(bbox, { timeoutMs: 8_000, maxRetryWaitS: 2 }).catch(() =>
         fetchOverpassArea(gh5, bbox, {
           endpoints: ON_DEMAND_OVERPASS_ENDPOINTS,
-          timeoutMs: 18_000,
+          timeoutMs: 10_000,
           maxRetries: 0,
           baseDelayMs: 400,
           maxSpanDeg: ON_DEMAND_OVERPASS_SPAN_DEG,

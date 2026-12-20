@@ -99,6 +99,7 @@ describe('incident AWS adapters', () => {
     };
     const reader = createDynamoClusterReader({
       tableName: 'kohra-hazards-dev',
+      now: () => now,
       client: {
         send(cmd) {
           sent.push(cmd);
@@ -125,6 +126,38 @@ describe('incident AWS adapters', () => {
     sent.length = 0;
     await reader.listActiveInBbox(parseBBox('76.0,27.0,78.0,29.0'));
     expect(sent.some((c) => c instanceof ScanCommand)).toBe(true);
+  });
+
+  it('FR-CON-02 cluster list skips an ACTIVE row whose expires has passed', async () => {
+    const expiredItem = {
+      PK: 'TILE#tsyz8',
+      SK: 'CL#C-01JFXA0000CRASH0000000000A',
+      lvl: 'RED_PLUS',
+      kind: 'CRASH',
+      state: 'ACTIVE',
+      road: { way: 1, dir: 1, layer: 0, cls: 'motorway', name: 'NH48' },
+      head: { lat: 28.07121, lon: 77.03452, way: 1, dir: 1, layer: 0, s: 100 },
+      tail: { lat: 28.07433, lon: 77.03401, way: 1, dir: 1, layer: 0, s: 50 },
+      qlen: 50,
+      members: 2,
+      warned: 0,
+      hzs: ['01JFXA0000CRASH0000000000A'],
+      since: now - 1_800_000,
+      updated: now - 1_800_000,
+      expires: now - 1,
+    };
+    const reader = createDynamoClusterReader({
+      tableName: 'kohra-hazards-dev',
+      now: () => now,
+      client: {
+        send() {
+          return Promise.resolve({ Items: [expiredItem] });
+        },
+      },
+    });
+    await expect(reader.listActiveInBbox(parseBBox('77.03,28.07,77.04,28.08'))).resolves.toEqual(
+      [],
+    );
   });
 
   it('FR-SOS-07 IoT publisher emits validated IncidentChange to topics.opsIncidents(stage) at QoS 1', async () => {

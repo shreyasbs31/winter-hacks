@@ -35,15 +35,57 @@ export function formatBBox(bbox: BBox): string {
   return `${bbox.minLon},${bbox.minLat},${bbox.maxLon},${bbox.maxLat}`;
 }
 
-/** Default first-paint box: Pune (`data/areas.json`). Other India cells compile on demand. */
+/** Default first-paint box: Manipal field-test area (`data/areas.json`). Other India cells compile on demand. */
 export const DEFAULT_BBOX: BBox = {
-  minLon: 73.749847,
-  minLat: 18.429497,
-  maxLon: 74.020214,
-  maxLat: 18.62087,
+  minLon: 74.74,
+  minLat: 13.32,
+  maxLon: 74.794,
+  maxLat: 13.358,
 };
 
 export const DEFAULT_CENTER: { readonly lat: number; readonly lon: number } = {
-  lat: 18.52,
-  lon: 73.88,
+  lat: 13.3525,
+  lon: 74.7928,
 };
+
+/** A city box can cover more than the 24-tile load limit. Focus the centre at a size the map can load. */
+export function focusWindow(bbox: BBox): BBox {
+  const lat = (bbox.minLat + bbox.maxLat) / 2;
+  const lon = (bbox.minLon + bbox.maxLon) / 2;
+  const halfLat = Math.min(0.03, Math.max(0.01, (bbox.maxLat - bbox.minLat) / 2));
+  const halfLon = Math.min(0.03, Math.max(0.01, (bbox.maxLon - bbox.minLon) / 2));
+  return {
+    minLat: lat - halfLat,
+    maxLat: lat + halfLat,
+    minLon: lon - halfLon,
+    maxLon: lon + halfLon,
+  };
+}
+
+export const CONSOLE_AREAS: readonly {
+  readonly id: string;
+  readonly name: string;
+  readonly bbox: BBox;
+}[] = [
+  { id: 'manipal', name: 'Manipal', bbox: DEFAULT_BBOX },
+  {
+    id: 'nuh',
+    name: 'Nuh',
+    bbox: { minLat: 28.0, maxLat: 28.16, minLon: 76.94, maxLon: 77.16 },
+  },
+  {
+    id: 'yamuna',
+    name: 'Yamuna',
+    bbox: { minLat: 27.35, maxLat: 27.75, minLon: 77.55, maxLon: 77.9 },
+  },
+  {
+    id: 'noida',
+    name: 'Noida',
+    bbox: { minLat: 28.400667, maxLat: 28.63547, minLon: 77.292886, maxLon: 77.506517 },
+  },
+  {
+    id: 'pune',
+    name: 'Pune',
+    bbox: { minLat: 18.429497, maxLat: 18.62087, minLon: 73.749847, maxLon: 74.020214 },
+  },
+];

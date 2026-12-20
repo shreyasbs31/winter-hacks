@@ -185,7 +185,9 @@ export function applyBatch(
     }
     const settled: Record<string, Cluster> = {};
     for (const [id, c] of Object.entries(applied)) {
-      settled[id] = c === state[id] ? c : settle(c, now);
+      // TD 10.4 / Q34: the next tile event also expires an untouched cluster whose `expires` passed.
+      const expired = c.state === 'ACTIVE' && c.expires < now;
+      settled[id] = c === state[id] && !expired ? c : settle(c, now);
     }
     state = settled;
     if (missed.length === 0 || missed.length === pending.length) return state;
