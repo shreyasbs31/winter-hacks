@@ -55,7 +55,7 @@ function createHarness(): {
   readonly plays: AudioRequest[];
   nowMs: number;
   advance(ms: number): Promise<void>;
-  fix(accM: number): Promise<void>;
+  fix(accM: number, tMs?: number): Promise<void>;
 } {
   const plays: AudioRequest[] = [];
   let nowMs = 1_700_000_000_000;
@@ -174,14 +174,14 @@ function createHarness(): {
       nowMs += ms;
       await vi.advanceTimersByTimeAsync(ms);
     },
-    async fix(accM: number) {
+    async fix(accM: number, tMs = nowMs) {
       const raw: RawGpsFix = {
         lat: 13.3525,
         lon: 74.7928,
         accM,
         speedMs: 8,
         headingDeg: 90,
-        tMs: nowMs,
+        tMs,
       };
       engine.handleGpsFix(raw);
       await flushGps();
@@ -244,6 +244,41 @@ describe('GPS fault audio', () => {
     expect(gpsClips(harness.plays)).toEqual(['gps_lost']);
     await harness.fix(8);
     expect(gpsClips(harness.plays)).toEqual(['gps_lost', 'gps_back']);
+    harness.engine.destroy();
+  });
+
+  it('FR-RES-01 a late GPS timestamp does not toggle No GPS and GPS is back', async () => {
+    vi.useFakeTimers();
+    const harness = createHarness();
+    await harness.engine.init();
+    await harness.engine.startDrive();
+    await harness.fix(8);
+    expect(harness.engine.snapshot().gpsHealth).toBe('ok');
+
+    for (let i = 0; i < 12; i += 1) {
+      await harness.advance(1000);
+      await harness.fix(8, harness.nowMs - 60_000);
+    }
+    expect(harness.engine.snapshot().gpsHealth).toBe('lost');
+    expect(harness.engine.snapshot().hasLocation).toBe(true);
+    expect(gpsClips(harness.plays)).toEqual([]);
+
+    await harness.fix(8);
+    expect(harness.engine.snapshot().gpsHealth).toBe('ok');
+    expect(gpsClips(harness.plays)).toEqual([]);
+    harness.engine.destroy();
+  });
+
+  it('FR-RES-01 a GPS timestamp 2 s behind the phone clock stays healthy', async () => {
+    vi.useFakeTimers();
+    const harness = createHarness();
+    await harness.engine.init();
+    await harness.engine.startDrive();
+    await harness.fix(8, harness.nowMs - 2000);
+    await harness.advance(1000);
+    await harness.fix(8, harness.nowMs - 2000);
+    expect(harness.engine.snapshot().gpsHealth).toBe('ok');
+    expect(gpsClips(harness.plays)).toEqual([]);
     harness.engine.destroy();
   });
 });

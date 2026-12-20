@@ -28,6 +28,14 @@ function buildRoutePoints(tile: RoadTile, wayId: number): readonly CumulativePoi
   return result;
 }
 
+/** Unix-epoch milliseconds. Safari can hand back a high-res timer or a cached stamp. */
+export function gpsFixTimeMs(timestamp: number, receivedAtMs: number): number {
+  if (!Number.isFinite(timestamp) || timestamp <= 0) return receivedAtMs;
+  // DOMHighResTimeStamp is milliseconds since navigation start, not Unix epoch.
+  if (timestamp < 1_000_000_000_000) return receivedAtMs;
+  return timestamp;
+}
+
 function interpolateAlongRoute(
   points: readonly CumulativePoint[],
   distM: number,
@@ -80,35 +88,57 @@ export function createLocationAdapter(): LocationPort {
         return () => undefined;
       }
 
-      const id = navigator.geolocation.watchPosition(
-        (pos) => {
-          if (replaying) return;
-          const rawSpeed = pos.coords.speed;
-          const rawHdg = pos.coords.heading;
-          onFix({
-            lat: pos.coords.latitude,
-            lon: pos.coords.longitude,
-            accM: Number.isFinite(pos.coords.accuracy) ? pos.coords.accuracy : 10,
-            speedMs: rawSpeed !== null && Number.isFinite(rawSpeed) ? rawSpeed : null,
-            headingDeg: rawHdg !== null && Number.isFinite(rawHdg) ? rawHdg : null,
-            tMs: pos.timestamp > 0 ? pos.timestamp : Date.now(),
-            sim: false,
-          });
-        },
-        (err) => {
-          if (replaying) return;
-          const denied = err.code === 1;
-          onError(denied, err.message);
-        },
-        {
-          enableHighAccuracy: true,
-          maximumAge: 0,
-          timeout: config.gps.timeoutMs,
-        },
-      );
+      let watchId: number | null = null;
+      let stopped = false;
+
+      const startWatch = (): void => {
+        if (stopped) return;
+        watchId = navigator.geolocation.watchPosition(
+          (pos) => {
+            if (replaying || stopped) return;
+            const receivedAtMs = Date.now();
+            const rawSpeed = pos.coords.speed;
+            const rawHdg = pos.coords.heading;
+            onFix({
+              lat: pos.coords.latitude,
+              lon: pos.coords.longitude,
+              accM: Number.isFinite(pos.coords.accuracy) ? pos.coords.accuracy : 10,
+              speedMs: rawSpeed !== null && Number.isFinite(rawSpeed) ? rawSpeed : null,
+              headingDeg: rawHdg !== null && Number.isFinite(rawHdg) ? rawHdg : null,
+              tMs: gpsFixTimeMs(pos.timestamp, receivedAtMs),
+              sim: false,
+            });
+          },
+          (err) => {
+            if (replaying || stopped) return;
+            if (err.code === 1) {
+              onError(true, err.message);
+              return;
+            }
+            // iPhone Safari can stall a watch after a timeout. Restart it; do not treat this as a denial.
+            if (err.code !== 3) return;
+            if (watchId !== null) {
+              navigator.geolocation.clearWatch(watchId);
+              watchId = null;
+            }
+            startWatch();
+          },
+          {
+            enableHighAccuracy: true,
+            maximumAge: 0,
+            timeout: config.gps.timeoutMs,
+          },
+        );
+      };
+
+      startWatch();
 
       return () => {
-        navigator.geolocation.clearWatch(id);
+        stopped = true;
+        if (watchId !== null) {
+          navigator.geolocation.clearWatch(watchId);
+          watchId = null;
+        }
       };
     },
 

@@ -272,7 +272,7 @@ High-speed behaviour is tested with route replay and the simulator; real roads a
 - Yamuna Expressway tile at 80 km/h: the red alert starts at 556 m with the 500 m line, then 300, 200 and 100 m in order; the beep interval falls from 1,000 ms at 500 m to 250 ms at 100 m.
 - Safe-speed advice with the visibility set to 25 m and replay at 60 km/h: the advice line plays after 10 s more than 10 km/h above safe speed, at most once every 3 minutes, never during an alert.
 - Fog Mode does not gate alerts: with Fog Mode off, a stopped queue on the expressway still alerts Red and no advice plays; with the visibility set to 200 m, Fog Mode turns on and the advice plays when too fast.
-- GPS gap of 25 s during replay: for the first 10 s alerts continue without spoken distances; then “No GPS. Warnings are paused.” plays and alerts pause; “GPS is back” plays when fixes return.
+- GPS gap of 25 s during replay: for the first 10 s alerts continue without spoken distances; then warnings pause and the strip shows GPS lost. “No GPS. Warnings are paused.” plays only if the gap lasts 30 s; “GPS is back” plays only if that Fault line played.
 - Flyover tile: a hazard on the flyover never alerts the road below.
 - Estimation: a parked phone whose GPS speed drifts up to 5 km/h keeps a filtered speed of 0; a one-fix GPS jump of 30 km/h is rejected.
 - Stop timing: a motorway stop is raised within 4 s of the speed falling below 3 km/h, a primary-road stop after its 6 s wait, a tertiary-road stop after its 10 s wait; a stop on a residential road never is.

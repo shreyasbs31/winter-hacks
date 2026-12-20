@@ -144,7 +144,7 @@ Test methods: **unit** (Vitest), **property** (fast-check, TD 21 invariant numbe
 
 | ID | Summary | Owner | Brief | How tested |
 | --- | --- | --- | --- | --- |
-| FR-RES-01 | GPS degraded: alerts without distance for 10 s, warnings pause, Fault line after 30 s; recovery line only if Fault played | M+S (M: GPS fault lines; S: no-distance speech) | M-05, S-14 | desk (40 s GPS gap) |
+| FR-RES-01 | GPS degraded: alerts without distance for 10 s, warnings pause, Fault line after 30 s; recovery line only if Fault played; late or cached timestamps do not toggle the Fault | M+S (M: GPS fault lines; S: no-distance speech) | M-05, S-14 | desk (40 s GPS gap) |
 | FR-RES-02 | Hold 9 tiles' state and fast-path hazards until cleared or expired; ageing (FR-RES-03) only while offline | S | S-13 | F8 |
 | FR-RES-03 | Offline alerts; older than 5 min Amber "earlier report"; older than 10 min dropped | S | S-13, S-14 | device (airplane mode, 6-minute-old hazard plays Amber) |
 | FR-RES-04 | Outbox of 200 surviving reload; cloud late-event windows | S | S-13, S-07 | unit (3-minute-old STOPPED kept; 90-second-old HARD_BRAKE dropped) |

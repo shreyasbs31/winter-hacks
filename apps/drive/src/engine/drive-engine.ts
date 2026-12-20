@@ -124,7 +124,7 @@ export class DriveEngine {
   private lastPos: Pos | null = null;
   private lastHeadingDeg = 0;
   private lastSpeedMs = 0;
-  private lastGpsRawAtMs: number | null = null;
+  private lastGpsReceivedAtMs: number | null = null;
   private gpsDegradedSinceMs: number | null = null;
   private gpsLostAnnounced = false;
   private offlineSinceMs: number | null = null;
@@ -592,7 +592,7 @@ export class DriveEngine {
     let locationDenied = false;
     this.clearPosition();
     this.update({ hasLocation: false });
-    this.lastGpsRawAtMs = this.adapters.clock.nowMs();
+    this.lastGpsReceivedAtMs = this.adapters.clock.nowMs();
     this.gpsDegradedSinceMs = null;
     this.gpsLostAnnounced = false;
     this.unsubLocation?.();
@@ -736,7 +736,6 @@ export class DriveEngine {
       noMotion,
       noMount,
       mountSecondsLeft: 0,
-      gpsHealth: 'ok',
       errorBanner: null,
     });
   }
@@ -857,14 +856,20 @@ export class DriveEngine {
   }
 
   private checkGpsHealth(): void {
-    if (this.snap.screen !== 'drive' && this.snap.screen !== 'beacon') return;
-    if (this.lastGpsRawAtMs === null) return;
+    if (
+      this.snap.screen !== 'drive' &&
+      this.snap.screen !== 'beacon' &&
+      this.snap.screen !== 'mount_check'
+    ) {
+      return;
+    }
+    if (this.lastGpsReceivedAtMs === null) return;
     const rawNow = this.adapters.clock.nowMs();
-    const gapS = (rawNow - this.lastGpsRawAtMs) / 1000;
+    const gapS = (rawNow - this.lastGpsReceivedAtMs) / 1000;
     if (gapS <= config.gps.degradedGapS) return;
 
     if (this.gpsDegradedSinceMs === null) {
-      this.gpsDegradedSinceMs = this.lastGpsRawAtMs + config.gps.degradedGapS * 1000;
+      this.gpsDegradedSinceMs = this.lastGpsReceivedAtMs + config.gps.degradedGapS * 1000;
       this.update({ gpsHealth: 'degraded' });
     }
     const degradedS = (rawNow - this.gpsDegradedSinceMs) / 1000;
@@ -873,8 +878,29 @@ export class DriveEngine {
         this.adapters.audio.setBeepInterval(null);
         this.update({ gpsHealth: 'lost', activeAlert: null });
       }
-      this.announceGpsLostIfExtended(degradedS);
+      if (this.snap.screen === 'drive' || this.snap.screen === 'beacon') {
+        this.announceGpsLostIfExtended(degradedS);
+      }
     }
+  }
+
+  private gpsFixIsStale(rawFix: RawGpsFix, receivedAtMs: number): boolean {
+    if (!Number.isFinite(rawFix.tMs) || rawFix.tMs <= 0) return true;
+    return receivedAtMs - rawFix.tMs > config.gps.timeoutMs;
+  }
+
+  private markGpsUnusable(receivedAtMs: number, announce: boolean): GpsHealth {
+    const wasLost = this.snap.gpsHealth === 'lost';
+    if (this.gpsDegradedSinceMs === null) {
+      this.gpsDegradedSinceMs = receivedAtMs;
+    }
+    const degradedS = (receivedAtMs - this.gpsDegradedSinceMs) / 1000;
+    if (degradedS >= config.gps.lostAfterS) {
+      if (!wasLost) this.adapters.audio.setBeepInterval(null);
+      if (announce) this.announceGpsLostIfExtended(degradedS);
+      return 'lost';
+    }
+    return 'degraded';
   }
 
   private announceGpsLostIfExtended(degradedS: number): void {
@@ -925,9 +951,23 @@ export class DriveEngine {
   }
 
   private async applyGpsFix(rawFix: RawGpsFix): Promise<void> {
+    const receivedAtMs = this.adapters.clock.nowMs();
+    this.lastGpsReceivedAtMs = receivedAtMs;
     const position = Pos.safeParse({ lat: rawFix.lat, lon: rawFix.lon, acc: rawFix.accM });
     if (!position.success) return;
-    const rawNow = rawFix.tMs;
+    const announce = this.snap.screen === 'drive' || this.snap.screen === 'beacon';
+    const stale = this.gpsFixIsStale(rawFix, receivedAtMs);
+    if (stale) {
+      const nextGpsHealth = this.markGpsUnusable(receivedAtMs, announce);
+      if (nextGpsHealth === 'lost' && this.snap.gpsHealth !== 'lost') {
+        this.update({ gpsHealth: 'lost', activeAlert: null });
+      } else if (this.snap.gpsHealth !== nextGpsHealth) {
+        this.update({ gpsHealth: nextGpsHealth });
+      }
+      return;
+    }
+
+    const rawNow = receivedAtMs;
     const serverTMs = this.adapters.clock.toServerMs(rawNow);
     const pos = position.data;
     this.lastPos = pos;
@@ -935,26 +975,12 @@ export class DriveEngine {
     if (this.snap.pausedNotice) this.update({ pausedNotice: false });
 
     if (this.traceRecording) {
-      this.traces.push({ kind: 'gps', tMs: rawNow, data: rawFix });
+      this.traces.push({ kind: 'gps', tMs: rawFix.tMs, data: rawFix });
     }
 
-    const wasLost = this.snap.gpsHealth === 'lost';
-    this.lastGpsRawAtMs = rawNow;
     let nextGpsHealth: GpsHealth = 'ok';
     if (rawFix.accM > config.gps.degradedAccuracyM) {
-      if (this.gpsDegradedSinceMs === null) {
-        this.gpsDegradedSinceMs = rawNow;
-      }
-      const degradedS = (rawNow - this.gpsDegradedSinceMs) / 1000;
-      if (degradedS >= config.gps.lostAfterS) {
-        nextGpsHealth = 'lost';
-        if (!wasLost) {
-          this.adapters.audio.setBeepInterval(null);
-        }
-        this.announceGpsLostIfExtended(degradedS);
-      } else {
-        nextGpsHealth = 'degraded';
-      }
+      nextGpsHealth = this.markGpsUnusable(receivedAtMs, announce);
     } else {
       this.gpsDegradedSinceMs = null;
       this.announceGpsBackIfNeeded();

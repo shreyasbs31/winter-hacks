@@ -140,6 +140,7 @@
   },
   "status": {
     "noNetwork": "नेटवर्क नहीं",
+    "gpsFinding": "GPS ढूँढ रहे हैं",
     "gpsWeak": "GPS कमज़ोर",
     "gpsLost": "GPS नहीं",
     "earlierInfo": "पहले की जानकारी",

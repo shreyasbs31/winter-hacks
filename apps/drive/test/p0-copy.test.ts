@@ -116,6 +116,8 @@ describe('Drive P0 copy and lock rules', () => {
     expect(config.gps.announceAfterS).toBe(30);
     expect(getStrings('en-IN').clips.gps_lost).toMatch(/No GPS/);
     expect(getStrings('en-IN').clips.gps_back).toMatch(/GPS is back/);
+    expect(getStrings('en-IN').status.gpsFinding).toMatch(/Finding GPS/);
+    expect(getStrings('hi-IN').status.gpsFinding.length).toBeGreaterThan(0);
   });
 
   it('FR-RES-03 held hazards age to Amber after 5 minutes and drop after 10', () => {

@@ -140,6 +140,7 @@
   },
   "status": {
     "noNetwork": "No network",
+    "gpsFinding": "Finding GPS",
     "gpsWeak": "GPS weak",
     "gpsLost": "No GPS",
     "earlierInfo": "Earlier information",

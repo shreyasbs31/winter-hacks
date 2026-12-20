@@ -208,7 +208,8 @@ export function Drive(props: ScreenProps) {
         : text.drive.reconnecting;
   const faults = [
     state.pausedNotice && text.status.paused,
-    state.gpsHealth === 'degraded' && text.status.gpsWeak,
+    !state.hasLocation && state.gpsHealth !== 'lost' && text.status.gpsFinding,
+    state.hasLocation && state.gpsHealth === 'degraded' && text.status.gpsWeak,
     state.gpsHealth === 'lost' && text.status.gpsLost,
     state.hasLocation && state.gpsHealth === 'ok' && !state.hasTileCoverage && text.status.noMap,
     !state.isOnline && text.status.noNetwork,
