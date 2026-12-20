@@ -124,6 +124,7 @@ export class DriveEngine {
   private lastSpeedMs = 0;
   private lastGpsRawAtMs: number | null = null;
   private gpsDegradedSinceMs: number | null = null;
+  private gpsLostAnnounced = false;
   private offlineSinceMs: number | null = null;
   private netFaultPlayedForOutage = false;
   private lastNetFaultPlayedAtMs: number | null = null;
@@ -566,6 +567,7 @@ export class DriveEngine {
     this.update({ hasLocation: false });
     this.lastGpsRawAtMs = this.adapters.clock.nowMs();
     this.gpsDegradedSinceMs = null;
+    this.gpsLostAnnounced = false;
     this.unsubLocation?.();
     this.unsubLocation = this.adapters.location.watch(
       (fix) => this.handleGpsFix(fix),
@@ -839,11 +841,26 @@ export class DriveEngine {
       this.update({ gpsHealth: 'degraded' });
     }
     const degradedS = (rawNow - this.gpsDegradedSinceMs) / 1000;
-    if (degradedS >= config.gps.lostAfterS && this.snap.gpsHealth !== 'lost') {
-      this.adapters.audio.setBeepInterval(null);
-      this.adapters.audio.play({ clipId: 'gps_lost', priority: 'status', tone: 'fault' });
-      this.update({ gpsHealth: 'lost', activeAlert: null });
+    if (degradedS >= config.gps.lostAfterS) {
+      if (this.snap.gpsHealth !== 'lost') {
+        this.adapters.audio.setBeepInterval(null);
+        this.update({ gpsHealth: 'lost', activeAlert: null });
+      }
+      this.announceGpsLostIfExtended(degradedS);
     }
+  }
+
+  private announceGpsLostIfExtended(degradedS: number): void {
+    if (this.gpsLostAnnounced || degradedS < config.gps.announceAfterS) return;
+    this.gpsLostAnnounced = true;
+    this.adapters.audio.setBeepInterval(null);
+    this.adapters.audio.play({ clipId: 'gps_lost', priority: 'status', tone: 'fault' });
+  }
+
+  private announceGpsBackIfNeeded(): void {
+    if (!this.gpsLostAnnounced) return;
+    this.gpsLostAnnounced = false;
+    this.adapters.audio.play({ clipId: 'gps_back', priority: 'status' });
   }
 
   handleMotionSample(sample: RawMotionSample): void {
@@ -906,16 +923,14 @@ export class DriveEngine {
         nextGpsHealth = 'lost';
         if (!wasLost) {
           this.adapters.audio.setBeepInterval(null);
-          this.adapters.audio.play({ clipId: 'gps_lost', priority: 'status', tone: 'fault' });
         }
+        this.announceGpsLostIfExtended(degradedS);
       } else {
         nextGpsHealth = 'degraded';
       }
     } else {
       this.gpsDegradedSinceMs = null;
-      if (wasLost) {
-        this.adapters.audio.play({ clipId: 'gps_back', priority: 'status' });
-      }
+      this.announceGpsBackIfNeeded();
     }
 
     const est = this.estimator.pushGps({

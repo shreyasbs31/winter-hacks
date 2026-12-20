@@ -3,6 +3,7 @@ import { config, type VehicleProfile } from '@kohra/core/contracts';
 import type { MapViewFactory } from '../adapters/map-view';
 import type { DriveEngine, EngineSnapshot } from '../engine';
 import { SUPPORTED_LOCALES, getStrings, isLocaleCode, type DriveStrings } from '../i18n';
+import { formatVisibilityDisplay } from './visibility-display';
 import {
   CarIcon,
   CheckIcon,
@@ -200,7 +201,7 @@ export function Start({ engine, state, text }: ScreenProps) {
             <span className="chip">
               <FogIcon size={18} />
               <span className="sr-only">{start.visibilityChip}: </span>
-              {state.visibilityM} {text.alert.unit}
+              {formatVisibilityDisplay(state.visibilityM, text.alert.unit, text.alert.unitKm)}
               <small>
                 {text.drive.visSource[state.visibilitySource]}
                 {!state.isOnline && state.visibilityFetchedAtMs !== null

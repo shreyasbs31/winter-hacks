@@ -32,9 +32,11 @@ jobs:
           role-to-assume: ${{ vars.KOHRA_DEPLOY_ROLE_ARN }}
           aws-region: ap-south-1
           audience: sts.amazonaws.com
-      - name: cdk deploy --all
+      - name: cdk deploy
         working-directory: infra
-        run: pnpm exec cdk deploy --all --exclude Kohra-${{ inputs.stage }}-Edge -c stage=${{ inputs.stage }} --require-approval never --no-notices --no-lookups
+        # CDK 2.1151 has no --exclude flag. List every stack except Edge: this account
+        # is not CloudFront-verified, and Origin is the HTTPS fallback until then.
+        run: pnpm exec cdk deploy Ci Identity Messaging Hazard Observability Incident Visibility Origin -c stage=${{ inputs.stage }} --require-approval never --no-notices --no-lookups
       - name: Build web apps
         env:
           VITE_KOHRA_STAGE: ${{ inputs.stage }}

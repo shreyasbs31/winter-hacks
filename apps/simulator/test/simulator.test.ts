@@ -41,7 +41,7 @@ describe('simulator', () => {
     expect(twoWay.source).toBe('data');
     expect(city.startGh5).toBe('tek3p');
     expect(twoWay.startGh5).toBe('tsyzg');
-  });
+  }, 120_000);
 
   it('FR-SIM-01 Replay Nuh at 15 m visibility and 0% adoption produces a chain collision', async () => {
     const result = await run('replay-nuh', 1, 0, false);

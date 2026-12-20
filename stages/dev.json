@@ -5,9 +5,9 @@
   "iotEndpoint": "aomj2jayoiwc7-ats.iot.ap-south-1.amazonaws.com",
   "userPoolId": "ap-south-1_tBxUxs8WX",
   "userPoolClientId": "6t7mtutk2619rsfol8aa04huhe",
-  "webOrigin": null,
+  "webOrigin": "https://f43wj4ecu2.execute-api.ap-south-1.amazonaws.com",
   "testAreas": true,
   "simulation": true,
-  "visibilityApiDomain": null,
-  "incidentApiDomain": null
+  "visibilityApiDomain": "a7xzvb0xlh.execute-api.ap-south-1.amazonaws.com",
+  "incidentApiDomain": "1ftomuzlii.execute-api.ap-south-1.amazonaws.com"
 }

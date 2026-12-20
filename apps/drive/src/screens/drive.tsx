@@ -5,6 +5,7 @@ import { driveLayers } from './drive-layer';
 import { MapScreen } from './map';
 import type { ScreenProps } from './onboarding';
 import { roadSpeedsView } from './road-speeds';
+import { formatVisibilityDisplay } from './visibility-display';
 import {
   ChevronLeftIcon,
   CheckCircleIcon,
@@ -270,7 +271,7 @@ export function Drive(props: ScreenProps) {
         </span>
         <span className="capsule quiet">
           <span>
-            {state.visibilityM} {text.alert.unit}
+            {formatVisibilityDisplay(state.visibilityM, text.alert.unit, text.alert.unitKm)}
           </span>
           <small>
             {text.drive.visSource[state.visibilitySource]}

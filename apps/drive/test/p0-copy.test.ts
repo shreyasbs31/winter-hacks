@@ -109,10 +109,11 @@ describe('Drive P0 copy and lock rules', () => {
     expect(getStrings('en-IN').clips.get_out).toMatch(/get out/i);
   });
 
-  it('FR-RES-01 GPS degraded after 3 s or 50 m; lost after 10 s with the Fault line', () => {
+  it('FR-RES-01 GPS degraded after 3 s or 50 m; lost after 10 s; Fault line after 30 s', () => {
     expect(config.gps.degradedGapS).toBe(3);
     expect(config.gps.degradedAccuracyM).toBe(50);
     expect(config.gps.lostAfterS).toBe(10);
+    expect(config.gps.announceAfterS).toBe(30);
     expect(getStrings('en-IN').clips.gps_lost).toMatch(/No GPS/);
     expect(getStrings('en-IN').clips.gps_back).toMatch(/GPS is back/);
   });

@@ -97,6 +97,7 @@
   },
   "alert": {
     "unit": "m",
+    "unitKm": "km",
     "words": {
       "STOPPED": "STOPPED",
       "HARD_BRAKE": "BRAKING",

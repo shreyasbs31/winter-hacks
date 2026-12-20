@@ -97,6 +97,7 @@
   },
   "alert": {
     "unit": "मी",
+    "unitKm": "किमी",
     "words": {
       "STOPPED": "गाड़ी रुकी",
       "HARD_BRAKE": "तेज़ ब्रेक",
