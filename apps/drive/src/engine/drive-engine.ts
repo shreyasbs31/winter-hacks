@@ -102,8 +102,10 @@ export class DriveEngine {
 
   private snap: EngineSnapshot;
   private fogState: FogHysteresisState = { fogMode: false, clearSinceMs: null };
-  /** False until the first forecast, driver setting, or fallback reading of this session. */
+  /** False until the first forecast or driver setting of this session. */
   private fogFromReading = false;
+  private visFetchSeq = 0;
+  private pendingFogClip: 'fog_on' | 'fog_off' | null = null;
   private outbox: OutboxEntry[] = [];
   private flushingOutbox = false;
   private subscribedTiles = new Set<string>();
@@ -576,6 +578,7 @@ export class DriveEngine {
     if (!opts?.fromResume && this.snap.visibilitySetting === 'auto') {
       this.fogFromReading = false;
       this.fogState = { fogMode: false, clearSinceMs: null };
+      this.pendingFogClip = null;
       this.update({
         visibilityPending: true,
         visibilityM: config.vis.defaultM,
@@ -591,7 +594,7 @@ export class DriveEngine {
 
     let locationDenied = false;
     this.clearPosition();
-    this.update({ hasLocation: false });
+    this.update({ hasLocation: false, gpsHealth: 'ok', inputLocked: false, speedKmh: 0 });
     this.lastGpsReceivedAtMs = this.adapters.clock.nowMs();
     this.gpsDegradedSinceMs = null;
     this.gpsLostAnnounced = false;
@@ -738,6 +741,7 @@ export class DriveEngine {
       mountSecondsLeft: 0,
       errorBanner: null,
     });
+    this.playPendingFogClip();
   }
 
   async endDrive(): Promise<void> {
@@ -763,6 +767,7 @@ export class DriveEngine {
       mapOpen: false,
       inputLocked: false,
       hasLocation: false,
+      gpsHealth: 'ok',
       activeAlert: null,
       clearFlashActive: false,
       simulated: false,
@@ -876,7 +881,7 @@ export class DriveEngine {
     if (degradedS >= config.gps.lostAfterS) {
       if (this.snap.gpsHealth !== 'lost') {
         this.adapters.audio.setBeepInterval(null);
-        this.update({ gpsHealth: 'lost', activeAlert: null });
+        this.update({ gpsHealth: 'lost', activeAlert: null, inputLocked: false });
       }
       if (this.snap.screen === 'drive' || this.snap.screen === 'beacon') {
         this.announceGpsLostIfExtended(degradedS);
@@ -916,6 +921,43 @@ export class DriveEngine {
     this.adapters.audio.play({ clipId: 'gps_back', priority: 'status' });
   }
 
+  private applyUnusableGps(receivedAtMs: number, announce: boolean): void {
+    const nextGpsHealth = this.markGpsUnusable(receivedAtMs, announce);
+    const lost = nextGpsHealth === 'lost';
+    if (lost && this.snap.gpsHealth !== 'lost') {
+      this.update({ gpsHealth: 'lost', activeAlert: null, inputLocked: false });
+    } else if (this.snap.gpsHealth !== nextGpsHealth) {
+      this.update({
+        gpsHealth: nextGpsHealth,
+        ...(lost ? { inputLocked: false } : {}),
+      });
+    }
+    if (
+      !lost &&
+      (this.snap.screen === 'drive' || this.snap.screen === 'beacon') &&
+      this.currentGh5 !== null &&
+      this.lastMatch.hasTileCoverage
+    ) {
+      const evalRes = this.evaluateAndAlert(
+        this.adapters.clock.toServerMs(receivedAtMs),
+        this.lastSpeedMs,
+        true,
+        this.currentGh5,
+      );
+      this.update({
+        activeAlert: evalRes.activeAlert,
+        debug: { ...this.snap.debug, hazards: evalRes.rows },
+      });
+    }
+  }
+
+  private playPendingFogClip(): void {
+    if (!this.pendingFogClip) return;
+    const clipId = this.pendingFogClip;
+    this.pendingFogClip = null;
+    this.adapters.audio.play({ clipId, priority: 'status' });
+  }
+
   handleMotionSample(sample: RawMotionSample): void {
     const onMountCheck = this.snap.screen === 'mount_check';
     if (!onMountCheck && this.snap.screen !== 'drive' && this.snap.screen !== 'beacon') return;
@@ -947,23 +989,23 @@ export class DriveEngine {
   }
 
   handleGpsFix(rawFix: RawGpsFix): void {
-    this.gpsFixChain = this.gpsFixChain.then(() => this.applyGpsFix(rawFix)).catch(() => undefined);
-  }
-
-  private async applyGpsFix(rawFix: RawGpsFix): Promise<void> {
     const receivedAtMs = this.adapters.clock.nowMs();
     this.lastGpsReceivedAtMs = receivedAtMs;
+    this.gpsFixChain = this.gpsFixChain
+      .then(() => this.applyGpsFix(rawFix, receivedAtMs))
+      .catch(() => undefined);
+  }
+
+  private async applyGpsFix(rawFix: RawGpsFix, receivedAtMs: number): Promise<void> {
     const position = Pos.safeParse({ lat: rawFix.lat, lon: rawFix.lon, acc: rawFix.accM });
-    if (!position.success) return;
     const announce = this.snap.screen === 'drive' || this.snap.screen === 'beacon';
+    if (!position.success) {
+      this.applyUnusableGps(receivedAtMs, announce);
+      return;
+    }
     const stale = this.gpsFixIsStale(rawFix, receivedAtMs);
-    if (stale) {
-      const nextGpsHealth = this.markGpsUnusable(receivedAtMs, announce);
-      if (nextGpsHealth === 'lost' && this.snap.gpsHealth !== 'lost') {
-        this.update({ gpsHealth: 'lost', activeAlert: null });
-      } else if (this.snap.gpsHealth !== nextGpsHealth) {
-        this.update({ gpsHealth: nextGpsHealth });
-      }
+    if (stale || rawFix.accM > config.gps.degradedAccuracyM) {
+      this.applyUnusableGps(receivedAtMs, announce);
       return;
     }
 
@@ -978,13 +1020,8 @@ export class DriveEngine {
       this.traces.push({ kind: 'gps', tMs: rawFix.tMs, data: rawFix });
     }
 
-    let nextGpsHealth: GpsHealth = 'ok';
-    if (rawFix.accM > config.gps.degradedAccuracyM) {
-      nextGpsHealth = this.markGpsUnusable(receivedAtMs, announce);
-    } else {
-      this.gpsDegradedSinceMs = null;
-      this.announceGpsBackIfNeeded();
-    }
+    this.gpsDegradedSinceMs = null;
+    this.announceGpsBackIfNeeded();
 
     const est = this.estimator.pushGps({
       lat: rawFix.lat,
@@ -1070,8 +1107,8 @@ export class DriveEngine {
 
     const isDrivingScreen = this.snap.screen === 'drive' || this.snap.screen === 'beacon';
     const nextEval =
-      isDrivingScreen && nextGpsHealth !== 'lost' && matchSnap.hasTileCoverage
-        ? this.evaluateAndAlert(serverTMs, speedMs, nextGpsHealth === 'degraded', gh5)
+      isDrivingScreen && matchSnap.hasTileCoverage
+        ? this.evaluateAndAlert(serverTMs, speedMs, false, gh5)
         : {
             activeAlert: null,
             rows: [],
@@ -1101,7 +1138,7 @@ export class DriveEngine {
       beaconRole.kind === 'beacon' ? this.lookupWarnedCount(beaconRole.hz, beaconRole.ref) : 0;
 
     this.update({
-      gpsHealth: nextGpsHealth,
+      gpsHealth: 'ok',
       hasLocation: true,
       speedKmh,
       safeSpeedKmh,
@@ -2110,7 +2147,9 @@ export class DriveEngine {
   private async refreshVisibility(force: boolean): Promise<void> {
     if (!this.lastPos) return;
     if (!force && this.snap.visibilitySetting !== 'auto') return;
+    const seq = ++this.visFetchSeq;
     const result = await this.adapters.visibility.fetchVisibility(this.lastPos);
+    if (seq !== this.visFetchSeq) return;
     if (!result) {
       if (this.snap.visibilitySetting === 'auto' && !this.fogFromReading) {
         this.applyVisibility(config.vis.defaultM, 'default', null, this.adapters.clock.nowMs());
@@ -2127,18 +2166,23 @@ export class DriveEngine {
     nowMs: number,
   ): void {
     const prevFog = this.fogState.fogMode;
-    if (!this.fogFromReading || source === 'default') {
+    if (source === 'default') {
+      this.fogState = this.fogFromFirstReading(visM);
+    } else if (!this.fogFromReading) {
       this.fogFromReading = true;
       this.fogState = this.fogFromFirstReading(visM);
     } else {
       this.fogState = stepFogHysteresis(this.fogState, visM, nowMs);
     }
+    const fogChanged = this.fogState.fogMode !== prevFog;
     const isDriving = this.snap.screen === 'drive' || this.snap.screen === 'beacon';
-    if (isDriving && this.fogFromReading && this.fogState.fogMode !== prevFog) {
-      this.adapters.audio.play({
-        clipId: this.fogState.fogMode ? 'fog_on' : 'fog_off',
-        priority: 'status',
-      });
+    if (fogChanged) {
+      const clipId = this.fogState.fogMode ? 'fog_on' : 'fog_off';
+      if (isDriving) {
+        this.adapters.audio.play({ clipId, priority: 'status' });
+      } else {
+        this.pendingFogClip = clipId;
+      }
     }
     const safeSpeedKmh = vsafeKmh(visM, this.snap.profile, this.getSpeedLimitKmh());
     this.update({

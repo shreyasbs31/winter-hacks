@@ -188,12 +188,12 @@ export function createVisibilityAdapter(stage: StageConfig): VisibilityPort {
           lat: cellQueryValue(pos.lat),
           lon: cellQueryValue(pos.lon),
         });
-        const response = await fetch(`/api/v1/visibility?${query}`);
+        const response = await fetch(`/api/v1/visibility?${query}`, { cache: 'no-store' });
         if (!response.ok) return null;
         const value = VisibilityResponse.parse(await response.json());
         return {
           visM: value.now.vis,
-          fetchedAtMs: value.now.at,
+          fetchedAtMs: Date.now(),
           fromCache: value.source === 'cache',
         };
       } catch {

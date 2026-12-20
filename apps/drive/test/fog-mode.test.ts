@@ -233,6 +233,26 @@ describe('Fog Mode and forecast display', () => {
     harness.engine.destroy();
   });
 
+  it('FR-SPD-04 a clear forecast after the 1,000 m fallback turns Fog Mode off at once', async () => {
+    vi.useFakeTimers();
+    const harness = createHarness(null);
+    await harness.engine.init();
+    await harness.engine.startDrive();
+    await harness.fix();
+    await flush();
+    expect(harness.engine.snapshot().visibilitySource).toBe('default');
+    expect(harness.engine.snapshot().visibilityM).toBe(config.vis.defaultM);
+    expect(harness.engine.snapshot().fogMode).toBe(true);
+
+    harness.setForecast({ visM: 11_080, fetchedAtMs: harness.nowMs, fromCache: false });
+    await harness.advance(config.vis.refreshMin * 60_000);
+    await flush();
+    expect(harness.engine.snapshot().visibilitySource).toBe('forecast');
+    expect(harness.engine.snapshot().visibilityM).toBe(11_080);
+    expect(harness.engine.snapshot().fogMode).toBe(false);
+    harness.engine.destroy();
+  });
+
   it('FR-SPD-01 Auto shows a checking state until the forecast or the fallback arrives', () => {
     expect(getStrings('en-IN').drive.visPending).toMatch(/forecast/i);
     expect(getStrings('en-IN').drive.fogPending).toMatch(/weather/i);

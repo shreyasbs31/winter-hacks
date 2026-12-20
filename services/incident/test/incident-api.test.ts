@@ -74,6 +74,14 @@ describe('incident HTTP API', () => {
       }),
     );
     expect(adminBracket.statusCode).toBe(200);
+
+    const adminJson = await api(
+      makeApiEvent({
+        path: '/api/v1/incidents',
+        claims: { sub: 'adm-1', 'cognito:groups': '["admins"]' },
+      }),
+    );
+    expect(adminJson.statusCode).toBe(200);
   });
 
   it('FR-CON-03 lists incidents sorted by level then time with status/bbox filtering and returns detail timeline', async () => {

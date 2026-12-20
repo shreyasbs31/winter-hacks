@@ -281,4 +281,36 @@ describe('GPS fault audio', () => {
     expect(gpsClips(harness.plays)).toEqual([]);
     harness.engine.destroy();
   });
+
+  it('FR-RES-01 GPS lost unlocks the drive controls so the session can end', async () => {
+    vi.useFakeTimers();
+    const harness = createHarness();
+    await harness.engine.init();
+    await harness.engine.startDrive();
+    for (let i = 0; i < 5; i += 1) {
+      await harness.fix(8);
+      await harness.advance(1000);
+    }
+    expect(harness.engine.snapshot().speedKmh).toBeGreaterThan(config.ui.inputLockKmh);
+    expect(harness.engine.snapshot().inputLocked).toBe(true);
+    await harness.advance((config.gps.degradedGapS + config.gps.lostAfterS + 1) * 1000);
+    expect(harness.engine.snapshot().gpsHealth).toBe('lost');
+    expect(harness.engine.snapshot().inputLocked).toBe(false);
+    harness.engine.destroy();
+  });
+
+  it('FR-RES-01 a new Start after GPS lost shows Finding GPS, not No GPS', async () => {
+    vi.useFakeTimers();
+    const harness = createHarness();
+    await harness.engine.init();
+    await harness.engine.startDrive();
+    await harness.fix(8);
+    await harness.advance((config.gps.degradedGapS + config.gps.lostAfterS + 1) * 1000);
+    expect(harness.engine.snapshot().gpsHealth).toBe('lost');
+    await harness.engine.endDrive();
+    await harness.engine.startDrive();
+    expect(harness.engine.snapshot().gpsHealth).toBe('ok');
+    expect(harness.engine.snapshot().hasLocation).toBe(false);
+    harness.engine.destroy();
+  });
 });

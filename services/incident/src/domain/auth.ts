@@ -9,6 +9,14 @@ export function parseCognitoGroups(raw: unknown): string[] {
   if (typeof raw !== 'string') return [];
   const trimmed = raw.trim();
   if (trimmed.length === 0) return [];
+  if (trimmed.startsWith('[') && trimmed.endsWith(']')) {
+    try {
+      const decoded: unknown = JSON.parse(trimmed);
+      if (Array.isArray(decoded)) return parseCognitoGroups(decoded);
+    } catch {
+      // API Gateway can forward groups as an unquoted bracketed list.
+    }
+  }
   const unwrapped =
     trimmed.startsWith('[') && trimmed.endsWith(']') ? trimmed.slice(1, -1).trim() : trimmed;
   if (unwrapped.length === 0) return [];

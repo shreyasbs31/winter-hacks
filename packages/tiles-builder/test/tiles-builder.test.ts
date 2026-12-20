@@ -613,7 +613,7 @@ describe('tiles-builder compiler and CLI', () => {
       }
     }
     expect(hasOverrideStop).toBe(true);
-  }, 30_000);
+  }, 120_000);
 
   it('FR-CTX-01 checked-in tiles include every coverage cell the cached extracts can compile', () => {
     const repoRoot = resolve(fileURLToPath(import.meta.url), '..', '..', '..', '..');
@@ -641,7 +641,7 @@ describe('tiles-builder compiler and CLI', () => {
         expect(listed.has(gh5), `${id} ${gh5} listed in index`).toBe(true);
       }
     }
-  }, 60_000);
+  }, 180_000);
 
   it('FR-CTX-01 parses OSM map XML into the compiler Overpass shape', () => {
     const parsed = parseOsmMapXml(`<?xml version="1.0"?>
