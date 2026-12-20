@@ -1,5 +1,13 @@
 import { createStore, del, get, update } from 'idb-keyval';
-import { Event } from '@kohra/core/contracts';
+import {
+  Event,
+  Gh5,
+  Hz,
+  HzPayload,
+  RoadClass,
+  TileCluster,
+  TileState,
+} from '@kohra/core/contracts';
 import { z } from 'zod';
 import type { PersistedDriveData, StoragePort } from '../engine';
 
@@ -15,6 +23,7 @@ const Defaults: PersistedDriveData = {
   driveSession: null,
   debugEnabled: false,
   traces: [],
+  hazardCache: { clusters: [], fast: [] },
 };
 const Timestamp = z.number().nonnegative();
 const Gps = z.object({
@@ -57,13 +66,59 @@ const Stored = z
       z.discriminatedUnion('kind', [
         z.object({ kind: z.literal('gps'), tMs: Timestamp, data: Gps }),
         z.object({ kind: z.literal('motion'), tMs: Timestamp, data: Motion }),
+        z.object({ kind: z.literal('hz'), tMs: Timestamp, data: HzPayload }),
+        z.object({ kind: z.literal('state'), tMs: Timestamp, data: TileState }),
       ]),
     ),
+    hazardCache: z.object({
+      clusters: z.array(
+        z.object({
+          cluster: TileCluster,
+          home: Gh5,
+          receivedAtMs: Timestamp,
+        }),
+      ),
+      fast: z.array(
+        z.object({
+          id: Hz,
+          home: Gh5,
+          gh5: Gh5,
+          type: z.enum(['HARD_BRAKE', 'STOPPED', 'CRASH', 'TEAM']),
+          gradual: z.boolean(),
+          lat: z.number(),
+          lon: z.number(),
+          way: z.number().nullable(),
+          dir: z.union([z.literal(1), z.literal(-1)]).nullable(),
+          layer: z.number().nullable(),
+          cls: RoadClass.nullable(),
+          s: z.number().nullable(),
+          hdg: z.number().nullable(),
+          eventTMs: Timestamp,
+          receivedAtMs: Timestamp,
+          updatedAtMs: Timestamp,
+          expiresAtMs: Timestamp,
+        }),
+      ),
+    }),
   })
   .partial();
 
-function restore(value: unknown): PersistedDriveData {
-  return { ...Defaults, ...Stored.parse(value ?? {}) };
+export function restorePersistedDriveData(value: unknown): PersistedDriveData {
+  const parsed = Stored.parse(value ?? {});
+  return {
+    consent: parsed.consent ?? Defaults.consent,
+    onboarded: parsed.onboarded ?? Defaults.onboarded,
+    locale: parsed.locale ?? Defaults.locale,
+    profile: parsed.profile ?? Defaults.profile,
+    visibilitySetting: parsed.visibilitySetting ?? Defaults.visibilitySetting,
+    contacts: parsed.contacts ?? Defaults.contacts,
+    outbox: parsed.outbox ?? Defaults.outbox,
+    serverOffsetMs: parsed.serverOffsetMs ?? Defaults.serverOffsetMs,
+    driveSession: parsed.driveSession ?? Defaults.driveSession,
+    debugEnabled: parsed.debugEnabled ?? Defaults.debugEnabled,
+    traces: parsed.traces ?? Defaults.traces,
+    hazardCache: parsed.hazardCache ?? Defaults.hazardCache,
+  };
 }
 
 export function createStorageAdapter(): StoragePort {
@@ -71,14 +126,16 @@ export function createStorageAdapter(): StoragePort {
   let memory = Defaults;
   const save = async (patch: Partial<PersistedDriveData>) => {
     memory = { ...memory, ...patch };
-    await update<unknown>('data', (previous) => ({ ...restore(previous), ...patch }), store).catch(
-      () => undefined,
-    );
+    await update<unknown>(
+      'data',
+      (previous) => ({ ...restorePersistedDriveData(previous), ...patch }),
+      store,
+    ).catch(() => undefined);
   };
   return {
     async loadAll() {
       try {
-        memory = restore(await get<unknown>('data', store));
+        memory = restorePersistedDriveData(await get<unknown>('data', store));
       } catch {
         // Keep the current session usable when IndexedDB is unavailable.
       }
@@ -95,6 +152,7 @@ export function createStorageAdapter(): StoragePort {
     saveDriveSession: (driveSession) => save({ driveSession }),
     saveDebugEnabled: (debugEnabled) => save({ debugEnabled }),
     saveTraces: (traces) => save({ traces }),
+    saveHazardCache: (hazardCache) => save({ hazardCache }),
     async wipeAll() {
       await del('data', store);
       memory = Defaults;

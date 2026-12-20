@@ -13,6 +13,7 @@ import {
   buildLookAheadPath,
   createGreedyMatcher,
   createRoadIndex,
+  encodeGh5,
   evaluateStopContext,
   isInTestArea,
   toEventRoad,
@@ -176,6 +177,19 @@ describe('RoadIndex, polyline decoding, and geohash coverage', () => {
       expect(path.segments.map((s) => s.way)).toEqual([1, 2]);
       expect(path.totalLengthM).toBeCloseTo(600, 0);
     }
+  });
+
+  it('FR-CTX-01 geohash-5 matches the tile builder on a cell split line', () => {
+    expect(encodeGh5(28.125, 77.16796875)).toBe('tsyzg');
+  });
+
+  it('EC-33 keeps coverage when GPS sits in an empty cell and a neighbour tile holds the road', () => {
+    const onRoad: LatLon = { lat: 28.125, lon: 77.16796875 };
+    const way = makeWay(1, [offsetLatLon(onRoad, -80, 0), offsetLatLon(onRoad, 80, 0)]);
+    const matcher = createGreedyMatcher({ tiles: [makeTile('tsyzg', [way])] });
+    const snap = matcher.matchFix(makeFix(onRoad.lat, onRoad.lon));
+    expect(snap.hasTileCoverage).toBe(true);
+    expect(snap.match?.way).toBe(1);
   });
 
   it('EC-33 returns hasTileCoverage false and unmatched null outside loaded map tiles', () => {

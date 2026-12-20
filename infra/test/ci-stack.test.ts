@@ -35,16 +35,18 @@ describe('CI stack', () => {
     });
   });
 
-  it('NFR-07 deploy role may only assume the CDK bootstrap roles', () => {
+  it('NFR-07 deploy role assumes the CDK bootstrap roles and can sync hosting buckets', () => {
     const policies = ciTemplate().findResources('AWS::IAM::Policy');
     const statements = Object.values(policies).flatMap(
       (p) =>
         (p as { Properties: { PolicyDocument: { Statement: unknown[] } } }).Properties
           .PolicyDocument.Statement,
     );
-    expect(statements).toHaveLength(1);
+    expect(statements.length).toBeGreaterThanOrEqual(1);
     expect(statements[0]).toMatchObject({ Action: 'sts:AssumeRole', Effect: 'Allow' });
     expect(JSON.stringify(statements[0])).toContain(':role/cdk-hnb659fds-*-');
+    expect(JSON.stringify(statements)).toContain('s3:PutObject');
+    expect(JSON.stringify(statements)).toContain('kohra-origin-web-*');
   });
 
   it('NFR-07 GitHub OIDC provider registers thumbprints for token.actions.githubusercontent.com', () => {

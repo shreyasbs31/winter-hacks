@@ -1,0 +1,37 @@
+{
+  "v": 1,
+  "gh5": "tsyz1",
+  "built": "2026-12-19T22:38:19.444Z",
+  "osm": "2026-12-19T22:36:30.000Z",
+  "ways": [
+    {
+      "id": 169623952,
+      "c": 3,
+      "lnk": 0,
+      "o": 0,
+      "l": 0,
+      "b": 0,
+      "t": 0,
+      "ms": null,
+      "n": null,
+      "g": "skrht@{fe{qCsPqxFcRgbGuS_jGmVk}Hk[ipJ{V}kIa]oaKsVooH_QiqFoUg_GcUsiHqXsgIcV{qG_Qu{EwUgjGkVyaHwZo`Iy^cjJmDg_AeI_wGqFecG{GckHeFspE",
+      "nx": [234735472, 1796239520001],
+      "pv": [22834622]
+    },
+    {
+      "id": 234735472,
+      "c": 4,
+      "lnk": 0,
+      "o": 0,
+      "l": 0,
+      "b": 0,
+      "t": 0,
+      "ms": null,
+      "n": null,
+      "g": "ux`it@qhoarCygA|hFcwAtrEgL~f@iq@|wCe{CvoEcbFboH_bBnoA}}@ts@k}DvyHseIpmOcwBvmFqzFhbHokI`xJij@tm@sjE`nC_@r{Ea@lnG`AhqLy|Q|ij@w{L~kQ",
+      "nx": [22834622, 328346220001],
+      "pv": [169623952, 1796239520001]
+    }
+  ],
+  "stops": []
+}

@@ -24,6 +24,15 @@ export function incidentStatusPk(status: IncidentStatus): string {
   return `STATUS#${status}`;
 }
 
+export function clusterEndedPk(clusterId: string): string {
+  return `ENDED#${clusterId}`;
+}
+
+/** Consistent cluster-to-incident index on the base table (GSI reads are eventual). */
+export function clusterLinkPk(clusterId: string): string {
+  return `CLINK#${clusterId}`;
+}
+
 export interface BBox {
   readonly minLon: number;
   readonly minLat: number;

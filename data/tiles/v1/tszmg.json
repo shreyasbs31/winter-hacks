@@ -1,0 +1,51 @@
+{
+  "v": 1,
+  "gh5": "tszmg",
+  "built": "2026-12-19T22:04:56.692Z",
+  "osm": "2026-12-19T22:02:59.000Z",
+  "ways": [
+    {
+      "id": 671508636,
+      "c": 4,
+      "lnk": 0,
+      "o": 0,
+      "l": 0,
+      "b": 0,
+      "t": 0,
+      "ms": null,
+      "n": null,
+      "g": "cybat@mx`psCpKlOnv@jj@jYnQhC~BtFlMvCtDbBh@pJ^pCj@hj@tz@vr@jdAxMbOly@th@blB|~AbqAt_Azr@fe@bwA`kAvcAhu@j_@nVbdBfh@||@lRtYjIly@bRn~Axy@d_Afd@fEhCjU~Wrk@`g@bB`DrHvo@|@jFx@jAnx@ta@|{@xXjo@`J~`AfJhDnBxEjCdf@fm@fBtAjEz@pdAfSh~@hZx`@vI~hArStZpGlFnAnD?vg@aH|CNrDTnP|Nfq@|q@jDjC|EtAdSXrGjDtU|QzfAdy@xv@pi@~FtCtl@pK`s@hP~r@fOp|@zEdWb@tEd@hOpF~FdGnEtCdDjBtHtAt}@jHnSj@bVkAtEo@nM?zQnBp`AfNflAjYfYpKtB?`Cu@|TwM|c@qc@xB_BjDOtR~C|CJdo@aChj@vOrk@~Qrf@lXfh@j]jdArt@v`Az_AfV|Qvu@`a@xD~@nQtBvN~AjF~Adq@j]~]zI|s@hQfp@fRz|@lRhg@xV~QjG|k@pJvb@pGx`@fO|j@bPzSvJlF^t\\x@~BjBzm@fSnStAdc@`LffBfj@ze@vFlbAxVnWjJfEzAjBHhC_AlJ{FpN{DtI^zNnBnWrNjA`A",
+      "nx": [1360826398, 6815086360001],
+      "pv": []
+    },
+    {
+      "id": 1360826398,
+      "c": 6,
+      "lnk": 0,
+      "o": 0,
+      "l": 0,
+      "b": 0,
+      "t": 0,
+      "ms": null,
+      "n": null,
+      "g": "mt}|s@wk_nsCbAoGhBaLlAsGnCaIjGgPvGqM|FaMnDeJlBcH~BaMzB_ObCcQ|C{QxBkNpA}Kz@yL^{NT}J~@uGbDsKvEkPv@eEj@eITmKMqHkAoGqCoKaByHYoD?wAFsAh@oEjC}ItEoMnGaQjE_LvE}KtGyO`JmRzEmIvEsL`GsRhEiKtD{LnBeJdA_GnAkDjCsD~DwE|DaDtFmEtKoKnFkFhI{HlGgHjGgHtHoJbIaKbLwMzFeGvCyC~CiFbBuCbB}BjFwGnC}DbAcBHuBSeDz[yc@bSwV|GeJd@iAImASkAuW{ReHqFcAkAC}A`@{AvAoCtDmFnJqOzI{M|MwOxHyHhD_DrIeCbJkF`EkDzDoFtI_LrEkG`LwKbG}GnLoLdHkIjKiLbGqHzNuRdMsOnNuM~R{PrHyFbFoH`EcGlFgDjS}JzFcBrHuCjGcHbJeMnG}ElIcHpHuHdHqJr]g[pZaZnViTfOcRpNcQ|DyGfF}HbHqGxJeJdLsIvK_JnLwI|J}EvHiDZ_AMuA}@yBc@wADqARw@b@q@bBiBtFmEtLgHtKoGvQkM~MmIrOqNjNiLxLqIhQ{NbTgNnNiIpNyI`IcG|MyJdIwFzIkG`LeItIkGrI_EtKuEvG}DdIsGfHuJbK_N`LqNlE_FbFmDpOaKvKwIvGeH`JwGbI_HxFcGjHaFdHwDhFoDvEuE~FqGrEgGvG_JnKqNtMuQrBeDvFiHdFqD`IoEbBqAtEeHbEgEhEqEjK{MhG}HtKoQ`IuMjF_InHuHtKcKjNiLlSqO`KaJvDqD",
+      "nx": [1360826400],
+      "pv": [671508636, 6815086360001]
+    },
+    {
+      "id": 6815086360001,
+      "c": 4,
+      "lnk": 0,
+      "o": 0,
+      "l": 0,
+      "b": 0,
+      "t": 0,
+      "ms": null,
+      "n": null,
+      "g": "mt}|s@wk_nsCbb@b]nOfTjI|OhDpEbI`Hzx@d^bi@~Elf@xPrsBfr@v|Ahn@loBn|AvFjAzhA`HbgA`Ljd@tBpe@jF~jBxZ`g@`Grb@jEbY`Fzm@vUtcA~Y~EnAjE?df@_DrLNvKdAlZzG|ON~t@kBxnAjAf`@dArdAqLrTkAnL?nu@lNtMhBv[iBloAtB~{@aF~kAgOvYkD`ITj{@bPjPnAxOkA|\\eCnDz@tXfOzFt@fJXpa@aJfLe@hmArR|j@vQvFJrr@mQlt@aHhb@aGrcBaHdlB`BxtA~Cvq@kHrZkBns@j@~bAvRnn@tAhz@vObQJzaBwJh_@TzaBwHlF?bFTfh@vSlVvF~Ih@~FuA",
+      "nx": [680674500, 6815086360002],
+      "pv": [671508636, 1360826398]
+    }
+  ],
+  "stops": [{ "k": "junc", "lat": 27.7538145, "lon": 77.840588, "w": 671508636, "src": "osm" }]
+}

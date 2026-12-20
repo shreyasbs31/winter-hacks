@@ -10,6 +10,7 @@ const maxAgeMs = config.tiles.freshDays * 86_400_000;
 export function createTileStoreAdapter(): TileStorePort {
   const disk = createStore('kohra-tiles', 'v1');
   const lru = new Map<Gh5, Cached>();
+  const missing = new Set<Gh5>();
   let writes: Promise<void> = Promise.resolve();
 
   function record(entry: Cached, persist: boolean): RoadTileType {
@@ -41,6 +42,7 @@ export function createTileStoreAdapter(): TileStorePort {
 
   return {
     async getTile(gh5) {
+      if (missing.has(gh5)) return null;
       let cached = lru.get(gh5);
       if (!cached) {
         const stored = Cached.safeParse(await get<unknown>(gh5, disk).catch(() => undefined));
@@ -50,16 +52,28 @@ export function createTileStoreAdapter(): TileStorePort {
       if (cached && accessedAt - cached.fetchedAt <= maxAgeMs) {
         return record({ ...cached, accessedAt }, true);
       }
-      try {
-        const res = await fetch('/tiles/v1/' + gh5 + '.json');
-        if (res.status === 404) return null;
-        if (!res.ok) throw new Error('Tile fetch failed');
-        const tile = RoadTile.parse(await res.json());
-        if (tile.gh5 !== gh5) return null;
-        return record({ tile, accessedAt, fetchedAt: accessedAt }, true);
-      } catch {
-        return cached ? record(cached, false) : null;
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        try {
+          const res = await fetch('/tiles/v1/' + gh5 + '.json');
+          if (res.status === 404) {
+            if (attempt < 2) throw new Error('Tile missing');
+            missing.add(gh5);
+            return null;
+          }
+          if (!res.ok) throw new Error('Tile fetch failed');
+          const tile = RoadTile.parse(await res.json());
+          if (tile.gh5 !== gh5) return null;
+          missing.delete(gh5);
+          return record({ tile, accessedAt, fetchedAt: accessedAt }, true);
+        } catch {
+          if (attempt === 2) {
+            if (cached) return record(cached, false);
+            throw new Error('Tile fetch failed');
+          }
+        }
       }
+      if (cached) return record(cached, false);
+      throw new Error('Tile fetch failed');
     },
     getLoadedTiles: () => [...lru.values()].map(({ tile }) => tile),
     listAvailableWays() {
@@ -78,6 +92,7 @@ export function createTileStoreAdapter(): TileStorePort {
     },
     async clearCache() {
       lru.clear();
+      missing.clear();
       await writes;
       await clear(disk);
     },

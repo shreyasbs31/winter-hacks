@@ -1,19 +1,41 @@
 export {
   compileOsmToTiles,
   MAX_TILE_GZIP_BYTES,
+  MAX_TILE_RAW_BYTES,
   OSM_ATTRIBUTION,
+  serializeRoadTileJson,
   type CompileOptions,
   type CompiledTileArtifact,
   type CompileResult,
 } from './compiler';
 export {
+  compileGh5Tile,
+  INDIA_BBOX,
+  ON_DEMAND_PAD_DEG,
+  TileOutsideIndiaError,
+  tileIntersectsIndia,
+  type CompileGh5Options,
+} from './on-demand';
+export { readOrCompileLocalTile, type LocalTileResult } from './serve-local';
+export {
+  DEFAULT_OSM_MAP_ENDPOINT,
+  fetchOsmMapArea,
+  fetchOsmMapCovering,
+  parseOsmMapXml,
+  type FetchOsmMapOptions,
+} from './osm-map';
+export {
+  AREA_NEIGHBOUR_PAD_DEG,
   areaBboxGeohashes,
+  areaCoverageGeohashes,
   encodeGh5,
+  padBboxForNeighbours,
   haversineM,
   pointToPolylineDistM,
   pointToSegmentDistM,
   polylineGeohashes,
   segmentIntersectsBbox,
+  simplifyPolyline,
   type LatLonCoord,
 } from './geo';
 export { formatPrettierJson } from './json-format';
@@ -36,6 +58,9 @@ export {
   DEFAULT_OVERPASS_ENDPOINT,
   fetchOverpassArea,
   MAX_OVERPASS_SPAN_DEG,
+  ON_DEMAND_OVERPASS_ENDPOINTS,
+  ON_DEMAND_OVERPASS_SPAN_DEG,
+  OVERPASS_FALLBACK_ENDPOINTS,
   splitBboxForOverpass,
   type FetchOverpassOptions,
   type HttpPostFn,

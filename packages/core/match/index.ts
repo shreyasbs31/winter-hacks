@@ -14,8 +14,10 @@ import { createRoadIndexImpl } from './index-data';
 import { buildLookAheadPathImpl } from './path';
 import { evaluateStopContextImpl } from './stop-context';
 
+export { encodeGh5 } from './geohash';
 export { angularDiffDeg, bearingDeg, distanceM } from './geo';
 export { decodePolyline6 } from './polyline';
+export { traceBack, traceWaysOf, type RoadAnchor, type TraceWay, type TraceWays } from './trace';
 
 /** Matched road segment and position along it in the direction of travel (`TD 9.1`). */
 export interface RoadMatch {

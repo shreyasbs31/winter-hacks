@@ -1,0 +1,13 @@
+# City red lights: expected stops, prove silence (FR-SIM-04).
+id: city-red-lights
+startLat: 18.48896
+startLon: 73.81444
+headingDeg: 321
+visibilityM: 1000
+durationS: 70
+trigger: red-lights
+roadKind: city
+vehicles: 8
+reverseVehicles: 0
+lightCycleS: 40
+lightRedS: 22

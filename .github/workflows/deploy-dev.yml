@@ -31,7 +31,17 @@ jobs:
           audience: sts.amazonaws.com
       - name: cdk deploy --all
         working-directory: infra
-        run: pnpm exec cdk deploy --all -c stage=dev --require-approval never --no-notices --no-lookups
+        # Edge needs CloudFront account verification. Origin is the HTTPS fallback until then.
+        run: pnpm exec cdk deploy --all --exclude Kohra-dev-Edge -c stage=dev --require-approval never --no-notices --no-lookups
+      - name: Build web apps
+        env:
+          VITE_KOHRA_STAGE: dev
+        run: pnpm --filter @kohra/drive build && pnpm --filter @kohra/console build
+      - name: Upload Origin hosting
+        run: |
+          aws s3 sync apps/drive/dist "s3://kohra-origin-web-dev/" --delete --exclude "console/*"
+          aws s3 sync apps/console/dist "s3://kohra-origin-web-dev/console/" --delete
+          aws s3 sync data/tiles/v1 "s3://kohra-origin-tiles-dev/tiles/v1/"
       - name: Smoke test
         if: hashFiles('tools/smoke/package.json') != ''
         run: pnpm --filter @kohra/smoke run smoke --stage dev

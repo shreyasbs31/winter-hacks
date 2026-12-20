@@ -152,6 +152,7 @@ describe('iot-attach service', () => {
     let callCount = 0;
     const handle = createIotAttachHandler({
       policyName: 'kohra-console-dev',
+      adminPolicyName: 'kohra-admin-dev',
       identities: matchingIdentity,
       attacher: createIotPolicyAttacher({
         client: {
@@ -192,6 +193,10 @@ describe('iot-attach service', () => {
     expect(commands).toHaveLength(2);
     expect(commands[0]?.input).toEqual({
       policyName: 'kohra-console-dev',
+      target: validIdentityId,
+    });
+    expect(commands[1]?.input).toEqual({
+      policyName: 'kohra-admin-dev',
       target: validIdentityId,
     });
   });

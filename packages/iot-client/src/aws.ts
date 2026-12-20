@@ -32,6 +32,8 @@ export function awsTarget(stage: StageConfig): AwsTarget {
 export interface AwsDeps {
   cognito?: CognitoIdentityApi;
   now?: () => number;
+  /** Console: Cognito user-pool Logins map. Drivers leave this unset. */
+  logins?: Readonly<Record<string, string>>;
 }
 
 /** Cognito identity, short-lived credentials and the presigned URL for one identity pool. */
@@ -50,6 +52,7 @@ export function createAwsSession(
 ): AwsSession {
   const now = deps.now ?? Date.now;
   const refreshMs = config.reconnect.credRefreshBeforeExpiryMin * 60_000;
+  const logins = deps.logins;
   let cognito = deps.cognito;
   let identityId: string | undefined;
   let credentials: TemporaryCredentials | undefined;
@@ -63,14 +66,14 @@ export function createAwsSession(
     if (identityId) return identityId;
     const stored = await store.get().catch(() => undefined);
     if (stored) return (identityId = stored);
-    const fresh = await api().getId(target.identityPoolId);
-    await store.set(fresh).catch(() => undefined);
-    return (identityId = fresh);
+    const freshId = await api().getId(target.identityPoolId, logins);
+    await store.set(freshId).catch(() => undefined);
+    return (identityId = freshId);
   };
 
   const fresh = async (id: string): Promise<TemporaryCredentials> => {
     if (credentials && credentials.expiration - now() > refreshMs) return credentials;
-    credentials = await api().getCredentialsForIdentity(id);
+    credentials = await api().getCredentialsForIdentity(id, logins);
     return credentials;
   };
 
@@ -88,4 +91,46 @@ export function createAwsSession(
       return url;
     },
   };
+}
+
+/**
+ * Simulator live mode: IAM credentials for `kohra-simulator-<stage>`, client id `sim-*` (TD 16.3).
+ * The caller supplies credentials; this package never reads `~/.aws`.
+ */
+export function createIamSession(
+  target: AwsTarget,
+  clientId: string,
+  credentials: TemporaryCredentials,
+  now: () => number = Date.now,
+): AwsSession {
+  let url: string | undefined;
+  return {
+    target,
+    async prepare() {
+      if (credentials.expiration <= now()) {
+        throw new Error('@kohra/iot-client: simulator IAM credentials have expired');
+      }
+      url = await presignIotUrl({
+        host: target.iotEndpoint,
+        region: target.region,
+        ...credentials,
+        now,
+      });
+      return clientId;
+    },
+    signedUrl() {
+      if (!url)
+        throw new Error('@kohra/iot-client: no presigned URL; prepare() runs before every open');
+      return url;
+    },
+  };
+}
+
+/** Cognito Identity provider key for a user-pool token (TD 13.1). */
+export function userPoolLogins(
+  region: string,
+  userPoolId: string,
+  idToken: string,
+): Readonly<Record<string, string>> {
+  return { [`cognito-idp.${region}.amazonaws.com/${userPoolId}`]: idToken };
 }

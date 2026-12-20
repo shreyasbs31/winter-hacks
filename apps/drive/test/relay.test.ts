@@ -47,6 +47,42 @@ describe('Drive fast-path severity', () => {
     },
   );
 
+  it('FR-TRU-05 an expired hazard is not alerted while the phone is offline', () => {
+    const fastHazards = new Map([[hazard.id, hazard]]);
+    expect(
+      mergeRelayPlaces({
+        ...relay,
+        fastHazards,
+        isOnline: false,
+        offlineSinceMs: 200,
+        nowMs: 501,
+      }),
+    ).toEqual([]);
+  });
+
+  it('FR-RLY-04 two gradual stops in one place become Red', () => {
+    const first: HeldFastHazard = {
+      ...hazard,
+      id: '01JFXA0000STOPS0000000000A',
+      type: 'STOPPED',
+      gradual: true,
+    };
+    const second: HeldFastHazard = {
+      ...first,
+      id: '01JFXA0000STOPS0000000000B',
+    };
+    const places = mergeRelayPlaces({
+      ...relay,
+      fastHazards: new Map([
+        [first.id, first],
+        [second.id, second],
+      ]),
+    });
+    expect(places).toHaveLength(1);
+    expect(places[0]).toMatchObject({ lvl: 'RED', kind: 'STOPPED' });
+    expect(places[0]?.hzs).toEqual(expect.arrayContaining([first.id, second.id]));
+  });
+
   it('FR-CON-04 a team marker keeps a null heading so two-way relevance can use the road', () => {
     const fastHazards = new Map([[hazard.id, { ...hazard, type: 'TEAM' as const, hdg: null }]]);
     expect(mergeRelayPlaces({ ...relay, fastHazards })).toMatchObject([

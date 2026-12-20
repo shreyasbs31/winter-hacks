@@ -1,0 +1,11 @@
+# Two-way road: opposite carriageway stays silent (FR-RLY-09, FR-SIM-04).
+id: two-way-road
+startLat: 28.12033
+startLon: 77.13068
+headingDeg: 179
+visibilityM: 1000
+durationS: 45
+trigger: two-way-stop
+roadKind: two-way
+vehicles: 8
+reverseVehicles: 8

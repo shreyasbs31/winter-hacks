@@ -8,18 +8,18 @@ export interface RunOptions extends FakeHazardOptions {
   log?: (line: string) => void;
 }
 
-/** Parkstreet Cross Road beside Park Ivory, Wakad, on tile `tek3y`. */
+/** Wakad flyover on tile `tek3y`. Trunk, so STOPPED and HARD_BRAKE can alert (FR-RLY-10). */
 export const DEFAULT_PLACE = {
-  lat: 18.59645,
-  lon: 73.778576,
-  hdg: 275,
+  lat: 18.603906,
+  lon: 73.776866,
+  hdg: 130,
   road: {
-    way: 11202471380001,
+    way: 238749729,
     dir: 1,
-    cls: 'unclassified',
-    layer: 0,
-    s: 80,
-    name: 'Parkstreet Cross Road',
+    cls: 'trunk',
+    layer: 1,
+    s: 250,
+    name: 'Maharastra Bhushan DR Shree Nanasahesb Dharmadhikari Flyover',
   },
 } as const satisfies Omit<FakeHazardOptions, 'stage'>;
 

@@ -1,5 +1,4 @@
-import { config, type StageConfig } from '@kohra/core/contracts';
-import { z } from 'zod';
+import { TimeResponse, VisibilityResponse, config, type StageConfig } from '@kohra/core/contracts';
 import type {
   ClockPort,
   DebugConsolePort,
@@ -26,7 +25,43 @@ export function createLifecycleAdapter(): LifecyclePort {
       return new Promise((resolve) => {
         const unavailable = { acquired: false, release: () => undefined };
         if (!navigator.locks) {
-          resolve({ ...unavailable, acquired: true });
+          const key = 'kohra-drive-tab';
+          const tabId = crypto.randomUUID();
+          const now = Date.now();
+          try {
+            const raw = localStorage.getItem(key);
+            if (raw) {
+              const parsed: unknown = JSON.parse(raw);
+              if (
+                typeof parsed === 'object' &&
+                parsed !== null &&
+                'id' in parsed &&
+                'at' in parsed &&
+                typeof parsed.id === 'string' &&
+                typeof parsed.at === 'number' &&
+                now - parsed.at < 5000 &&
+                parsed.id !== tabId
+              ) {
+                resolve(unavailable);
+                return;
+              }
+            }
+            const beat = (): void => {
+              localStorage.setItem(key, JSON.stringify({ id: tabId, at: Date.now() }));
+            };
+            beat();
+            const timer = window.setInterval(beat, 2000);
+            resolve({
+              acquired: true,
+              release: () => {
+                window.clearInterval(timer);
+                const current = localStorage.getItem(key);
+                if (current && current.includes(tabId)) localStorage.removeItem(key);
+              },
+            });
+          } catch {
+            resolve({ acquired: true, release: () => undefined });
+          }
           return;
         }
         void navigator.locks
@@ -88,10 +123,16 @@ export const debugAdapter: DebugConsolePort = {
   },
   geohash5: encodeGeohash5,
   neighbors9,
+  downloadJson(filename, value) {
+    const blob = new Blob([`${JSON.stringify(value)}\n`], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  },
 };
-
-const TimeResponse = z.object({ now: z.number().nonnegative() });
-const VisibilityResponse = z.object({ now: z.object({ vis: z.number().nonnegative() }) });
 
 export function createClockAdapter(stage: StageConfig): ClockPort {
   let offset = 0;
@@ -99,6 +140,9 @@ export function createClockAdapter(stage: StageConfig): ClockPort {
     nowMs: Date.now,
     toServerMs: (at) => Math.max(0, Math.round(at + offset)),
     offsetMs: () => offset,
+    restoreOffset(next) {
+      if (Number.isFinite(next)) offset = next;
+    },
     async refreshOffset() {
       if (!stage.visibilityApiDomain) return offset;
       const samples: number[] = [];
@@ -125,16 +169,33 @@ export function createClockAdapter(stage: StageConfig): ClockPort {
   };
 }
 
+/** TD 4 S5: phones round to the 0.1° cell so CloudFront can cache the response. */
+export function roundCell(value: number, cellDeg: number = config.vis.cellDeg): number {
+  return Number((Math.round(value / cellDeg) * cellDeg).toFixed(1));
+}
+
+/** Cache key form: always one decimal place, so `77` and `77.0` are the same CloudFront object. */
+export function cellQueryValue(value: number, cellDeg: number = config.vis.cellDeg): string {
+  return roundCell(value, cellDeg).toFixed(1);
+}
+
 export function createVisibilityAdapter(stage: StageConfig): VisibilityPort {
   return {
     async fetchVisibility(pos) {
       if (!stage.visibilityApiDomain) return null;
       try {
-        const query = new URLSearchParams({ lat: String(pos.lat), lon: String(pos.lon) });
+        const query = new URLSearchParams({
+          lat: cellQueryValue(pos.lat),
+          lon: cellQueryValue(pos.lon),
+        });
         const response = await fetch(`/api/v1/visibility?${query}`);
         if (!response.ok) return null;
         const value = VisibilityResponse.parse(await response.json());
-        return { visM: value.now.vis, fetchedAtMs: Date.now(), fromCache: false };
+        return {
+          visM: value.now.vis,
+          fetchedAtMs: value.now.at,
+          fromCache: value.source === 'cache',
+        };
       } catch {
         return null;
       }

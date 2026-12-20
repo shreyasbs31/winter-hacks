@@ -57,6 +57,7 @@ const base: EngineSnapshot = {
     stage: 'local',
     gh5: null,
     match: null,
+    stopContext: { expected: false },
     lookAheadM: 0,
     inTestArea: false,
     hasTileCoverage: true,
@@ -112,11 +113,38 @@ describe('map view on the Drive screen', () => {
     expect(markup).toContain('<strong>60</strong>');
   });
 
+  it('FR-CTX-01 no road map stays off the strip until the first GPS fix', () => {
+    const waiting = html({
+      ...base,
+      hasLocation: false,
+      hasTileCoverage: false,
+      inputLocked: false,
+    });
+    expect(waiting).not.toContain(text.status.noMap);
+    const missing = html({
+      ...base,
+      hasLocation: true,
+      hasTileCoverage: false,
+      inputLocked: false,
+    });
+    expect(missing).toContain(text.status.noMap);
+  });
+
   it('FR-MAP-06 an alert covers the open map at once', () => {
     const markup = html({ ...base, mapOpen: true, activeAlert: alert });
     expect(markup).toMatch(/<section class="map-view" hidden=""/);
     expect(markup).toContain('role="alert"');
     expect(markup).toContain(text.alert.words.STOPPED);
+  });
+
+  it('FR-RES-03 an old offline hazard shows earlier information on the alert', () => {
+    const markup = html({
+      ...base,
+      inputLocked: false,
+      activeAlert: { ...alert, kind: 'OLD', lvl: 'AMBER', isOldOffline: true },
+    });
+    expect(markup).toContain(text.status.earlierInfo);
+    expect(markup).toContain(text.alert.words.OLD);
   });
 
   it.each([

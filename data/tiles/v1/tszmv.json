@@ -1,0 +1,23 @@
+{
+  "v": 1,
+  "gh5": "tszmv",
+  "built": "2026-12-19T22:04:56.692Z",
+  "osm": "2026-12-19T22:02:59.000Z",
+  "ways": [
+    {
+      "id": 2113672650003,
+      "c": 4,
+      "lnk": 0,
+      "o": 0,
+      "l": 0,
+      "b": 0,
+      "t": 0,
+      "ms": null,
+      "n": null,
+      "g": "y{ozs@o`{ssCeZtYsVrN_VbJ}nAl`@siD`lActEdzAkyGdxBiaKzfDqkJf_DybEltA}uEvwAsuDdjAuaJ~|CePjHu{@td@shBvaAmUhKgSxGalE`aAqk@tOknKf{C{tK~|C{eD|v@wwD~_AeXlJ{a@nTs^jUgsE``D}wCbpB",
+      "nx": [1303618195, 2113672650004],
+      "pv": [680673046, 2113672650002]
+    }
+  ],
+  "stops": []
+}

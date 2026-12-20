@@ -167,6 +167,7 @@ describe('incident HTTP API', () => {
 
   it('FR-CON-03 encodes geohash5 and serves active clusters within bbox without PII', async () => {
     expect(encodeGeohash5(28.07121, 77.03452)).toBe('tsyz8');
+    expect(encodeGeohash5(28.125, 77.16796875)).toBe('tsyzg');
 
     const repo = await seedRepo();
     const api = createIncidentApiHandler({

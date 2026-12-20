@@ -97,6 +97,7 @@ describe('Incident stack (M-09)', () => {
             STAGE: 'sbx-muhir',
             INCIDENTS_TABLE: { Ref: Match.anyValue() },
             IOT_ENDPOINT: { Ref: 'IncidentIotEndpoint' },
+            HAZARDS_TABLE: 'kohra-hazards-sbx-muhir',
           },
         },
       },
@@ -153,6 +154,7 @@ describe('Incident stack (M-09)', () => {
         Environment: {
           Variables: {
             CONSOLE_IOT_POLICY_NAME: 'kohra-console-sbx-muhir',
+            ADMIN_IOT_POLICY_NAME: 'kohra-admin-sbx-muhir',
             COGNITO_USER_POOL_ID: { Ref: 'IncidentUserPoolId' },
             COGNITO_IDENTITY_POOL_ID: { Ref: 'IncidentIdentityPoolId' },
           },
@@ -168,9 +170,18 @@ describe('Incident stack (M-09)', () => {
     expect(policies).toContain('IncidentIdentityPoolId');
   });
 
+  it('FR-SOS-06 enables serving by default on a stage whose identity IDs are already filled', () => {
+    const ready = Template.fromStack(buildApp(new App(), loadStage('dev')).incident);
+    expect(JSON.stringify(ready.toJSON())).not.toContain('EnableIncident');
+    ready.hasCondition('IncidentEnabled', { 'Fn::Equals': ['true', 'true'] });
+    ready.hasResourceProperties('AWS::Lambda::Function', {
+      FunctionName: 'kohra-incident-api-dev',
+    });
+  });
+
   it('NFR-07 leaves serving resources disabled by default while shared stage inputs are pending', () => {
-    template.hasParameter('EnableIncident', { Default: 'false', AllowedValues: ['true', 'false'] });
-    template.hasCondition('IncidentEnabled', { 'Fn::Equals': [{ Ref: 'EnableIncident' }, 'true'] });
+    expect(JSON.stringify(template.toJSON())).not.toContain('EnableIncident');
+    template.hasCondition('IncidentEnabled', { 'Fn::Equals': ['false', 'true'] });
     template.hasOutput('IncidentApiDomain', {
       Condition: 'IncidentEnabled',
       Value: Match.anyValue(),

@@ -82,7 +82,8 @@
       "forecast": "पूर्वानुमान",
       "user": "आपके द्वारा सेट",
       "default": "डिफ़ॉल्ट"
-    }
+    },
+    "visAgeMin": "{min} मिनट पुराना"
   },
   "map": {
     "back": "ड्राइव",
@@ -180,6 +181,8 @@
     "stageLabel": "स्टेज",
     "matchLabel": "मिली सड़क",
     "unmatched": "सड़क नहीं मिली",
+    "stopLabel": "रुकने का कारण",
+    "stopUnexpected": "अप्रत्याशित",
     "pathLabel": "आगे का मार्ग",
     "testAreaLabel": "टेस्ट एरिया",
     "outboxLabel": "आउटबॉक्स कतार",
@@ -189,6 +192,7 @@
     "startTrace": "ट्रेस रिकॉर्ड करें",
     "stopTrace": "रिकॉर्ड रोकें",
     "traceCount": "रिकॉर्ड सैंपल",
+    "downloadTrace": "ट्रेस डाउनलोड करें",
     "replayTitle": "रूट रीप्ले (SIMULATED)",
     "replaySpeed": "गति (किमी/घं)",
     "startReplay": "रीप्ले शुरू करें",

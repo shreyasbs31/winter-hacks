@@ -183,9 +183,9 @@ export function domainChanges(args: {
             detail: { ...base, at: args.now, hz, reason: 'SOS_HELP' },
           });
         } else if (
-          beforeDevices < CRASH_CONFIRM_DEVICES &&
           afterDevices >= CRASH_CONFIRM_DEVICES &&
-          afterSos !== 'OK'
+          afterSos !== 'OK' &&
+          (beforeDevices < CRASH_CONFIRM_DEVICES || !wasCrash)
         ) {
           add(confirmed, {
             name: 'CrashConfirmed',

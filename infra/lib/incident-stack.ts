@@ -53,15 +53,15 @@ export class IncidentStack extends Stack {
     const { stage } = props;
     const stageName = stage.stage;
 
-    const enable = new CfnParameter(this, 'EnableIncident', {
-      type: 'String',
-      default: 'false',
-      allowedValues: ['true', 'false'],
-      description:
-        'Enable the incident API and event consumer after the stage Cognito pools, IoT policy, endpoint, and hazard bus exist.',
-    });
+    const stageReady =
+      stage.userPoolId !== null &&
+      stage.userPoolClientId !== null &&
+      stage.identityPoolId !== null &&
+      stage.iotEndpoint !== null;
+    // Synth-time, not a CloudFormation parameter: a previous deploy can leave
+    // EnableIncident=false even after stages/dev.json is filled, and updates keep that value.
     const enabled = new CfnCondition(this, 'IncidentEnabled', {
-      expression: Fn.conditionEquals(enable.valueAsString, 'true'),
+      expression: Fn.conditionEquals(stageReady ? 'true' : 'false', 'true'),
     });
     const assertions: CfnRuleAssertion[] = [];
     const stageInput = (name: string, value: string | null, pattern: string): string => {
@@ -73,7 +73,7 @@ export class IncidentStack extends Stack {
       });
       assertions.push({
         assert: Fn.conditionNot(Fn.conditionEquals(parameter.valueAsString, '')),
-        assertDescription: `${name} is required when EnableIncident is true`,
+        assertDescription: `${name} is required when Incident serving is enabled`,
       });
       return parameter.valueAsString;
     };
@@ -99,7 +99,7 @@ export class IncidentStack extends Stack {
     );
     if (assertions.length > 0) {
       new CfnRule(this, 'RequireIncidentStageInputs', {
-        ruleCondition: Fn.conditionEquals(enable.valueAsString, 'true'),
+        ruleCondition: Fn.conditionEquals(stageReady ? 'true' : 'false', 'true'),
         assertions,
       });
     }
@@ -135,15 +135,15 @@ export class IncidentStack extends Stack {
       bundling: { bundleAwsSDK: true },
     };
     const incidentEnv = { STAGE: stageName, INCIDENTS_TABLE: incidents.tableName };
+    const hazardsTableName = `kohra-hazards-${stageName}`;
     const consumer = new NodejsFunction(serving, 'Consumer', {
       ...bundle,
       entry: fileURLToPath(new URL('services/incident/src/handlers/eventbridge.ts', WORKSPACE)),
       functionName: `kohra-incident-events-${stageName}`,
-      environment: { ...incidentEnv, IOT_ENDPOINT: iotEndpoint },
+      environment: { ...incidentEnv, IOT_ENDPOINT: iotEndpoint, HAZARDS_TABLE: hazardsTableName },
       deadLetterQueue: deadLetters,
       timeout: Duration.seconds(30),
     });
-    const hazardsTableName = `kohra-hazards-${stageName}`;
     const readApi = new NodejsFunction(serving, 'ReadApi', {
       ...bundle,
       entry: fileURLToPath(new URL('services/incident/src/handlers/api.ts', WORKSPACE)),
@@ -157,6 +157,7 @@ export class IncidentStack extends Stack {
       functionName: `kohra-iot-attach-${stageName}`,
       environment: {
         CONSOLE_IOT_POLICY_NAME: `kohra-console-${stageName}`,
+        ADMIN_IOT_POLICY_NAME: `kohra-admin-${stageName}`,
         COGNITO_USER_POOL_ID: userPoolId,
         COGNITO_IDENTITY_POOL_ID: identityPoolId,
       },
@@ -173,6 +174,19 @@ export class IncidentStack extends Stack {
       new PolicyStatement({
         actions: ['dynamodb:Query'],
         resources: [`${incidents.tableArn}/index/${BY_CLUSTER}`],
+      }),
+    );
+    consumer.addToRolePolicy(
+      new PolicyStatement({
+        actions: ['dynamodb:GetItem'],
+        resources: [
+          this.formatArn({
+            service: 'dynamodb',
+            resource: 'table',
+            resourceName: hazardsTableName,
+            arnFormat: ArnFormat.SLASH_RESOURCE_NAME,
+          }),
+        ],
       }),
     );
     consumer.addToRolePolicy(

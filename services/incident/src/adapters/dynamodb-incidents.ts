@@ -21,6 +21,7 @@ import {
 } from '@kohra/core/contracts';
 import {
   compareIncidentsForConsole,
+  type ClusterEndedMarker,
   type IncidentCondition,
   type IncidentQueryResult,
   type IncidentRepository,
@@ -28,6 +29,9 @@ import {
 } from '../domain/incidents';
 import { DomainHttpError } from '../domain/problem';
 import {
+  clusterEndedPk,
+  clusterLinkPk,
+  computeIncidentTtlSeconds,
   emptyIncidentCounts,
   incidentPk,
   incidentStatusPk,
@@ -48,6 +52,18 @@ function isDomainEventName(value: unknown): value is DomainEventName {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function linkedIds(item: unknown): string[] {
+  if (!isRecord(item)) return [];
+  const raw = item['ids'];
+  if (raw instanceof Set) {
+    return [...raw].filter((entry): entry is string => typeof entry === 'string');
+  }
+  if (Array.isArray(raw)) {
+    return raw.filter((entry): entry is string => typeof entry === 'string');
+  }
+  return [];
 }
 
 function parseTimelineEntry(raw: unknown): IncidentTimelineEntry {
@@ -197,6 +213,33 @@ export function createDynamoIncidentRepository(args: {
     args.client ?? DynamoDBDocumentClient.from(new DynamoDBClient({}));
   const { tableName } = args;
 
+  const getIncident = async (id: IncidentId): Promise<IncidentRecord | null> => {
+    const response = await client.send(
+      new GetCommand({
+        TableName: tableName,
+        Key: { PK: incidentPk(id) },
+        ConsistentRead: true,
+      }),
+    );
+    if (!isRecord(response) || !isRecord(response['Item'])) return null;
+    return parseIncidentItem(response['Item']);
+  };
+
+  const linkClusterIncident = async (record: IncidentRecord): Promise<void> => {
+    await client.send(
+      new UpdateCommand({
+        TableName: tableName,
+        Key: { PK: clusterLinkPk(record.clusterId) },
+        UpdateExpression: 'ADD ids :id SET #ttl = :ttl',
+        ExpressionAttributeNames: { '#ttl': 'ttl' },
+        ExpressionAttributeValues: {
+          ':id': new Set([record.id]),
+          ':ttl': record.ttl,
+        },
+      }),
+    );
+  };
+
   const queryByStatus = async (status: IncidentStatus): Promise<IncidentRecord[]> => {
     const records: IncidentRecord[] = [];
     let exclusiveStartKey: Record<string, unknown> | undefined;
@@ -263,9 +306,13 @@ export function createDynamoIncidentRepository(args: {
             ConditionExpression: 'attribute_not_exists(PK)',
           }),
         );
+        await linkClusterIncident(record);
         return 'created';
       } catch (err) {
-        if (isConditionalCheckFailed(err)) return 'already_exists';
+        if (isConditionalCheckFailed(err)) {
+          await linkClusterIncident(record);
+          return 'already_exists';
+        }
         throw err;
       }
     },
@@ -348,7 +395,61 @@ export function createDynamoIncidentRepository(args: {
       }
     },
 
+    async markClusterEnded(marker: ClusterEndedMarker): Promise<void> {
+      await client.send(
+        new PutCommand({
+          TableName: tableName,
+          Item: {
+            PK: clusterEndedPk(marker.clusterId),
+            home: marker.home,
+            at: marker.at,
+            reason: marker.reason,
+            ttl: computeIncidentTtlSeconds(marker.at),
+          },
+        }),
+      );
+    },
+
+    async getClusterEnded(clusterId): Promise<ClusterEndedMarker | null> {
+      const response = await client.send(
+        new GetCommand({
+          TableName: tableName,
+          Key: { PK: clusterEndedPk(clusterId) },
+          ConsistentRead: true,
+        }),
+      );
+      if (!isRecord(response) || !isRecord(response['Item'])) return null;
+      const item = response['Item'];
+      const reason = item['reason'];
+      if (reason !== 'CLEARED' && reason !== 'EXPIRED') return null;
+      return {
+        clusterId,
+        home: Gh5.parse(item['home']),
+        at: EpochMs.parse(item['at']),
+        reason,
+      };
+    },
+
     async listByCluster(clusterId) {
+      const linked = await client.send(
+        new GetCommand({
+          TableName: tableName,
+          Key: { PK: clusterLinkPk(clusterId) },
+          ConsistentRead: true,
+        }),
+      );
+      const ids = linkedIds(isRecord(linked) ? linked['Item'] : undefined);
+      if (ids.length > 0) {
+        const records: IncidentRecord[] = [];
+        for (const id of ids) {
+          const parsed = IncidentId.safeParse(id);
+          if (!parsed.success) continue;
+          const found = await getIncident(parsed.data);
+          if (found) records.push(found);
+        }
+        return records;
+      }
+
       const records: IncidentRecord[] = [];
       let exclusiveStartKey: Record<string, unknown> | undefined;
       do {

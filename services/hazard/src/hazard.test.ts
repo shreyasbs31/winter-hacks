@@ -142,7 +142,9 @@ function memory(): Memory {
         puts.push(stored.cluster.id);
         return Promise.resolve();
       },
-      putDevice: (did, state) => {
+      putDevice: (did, state, _ttl, oldVer) => {
+        const current = devices.get(did);
+        if ((current?.ver ?? 0) !== oldVer) return Promise.reject(new ConflictError());
         devices.set(did, state);
         return Promise.resolve();
       },
@@ -176,7 +178,7 @@ describe('Hazard Service', () => {
     expect(mismatch.accepted).toBeNull();
   });
 
-  it('FR-TRU-01 a future event and a late STOPPED are dropped, and the late window boundary is kept', () => {
+  it('FR-TRU-01 FR-RES-04 a future event and a late STOPPED are dropped, and the late window boundary is kept', () => {
     const sts = td.t + 1_000;
     const future = event({ t: sts + config.val.maxClockSkewS * 1000 + 1, sts });
     const late = event({ t: sts - config.late.stopMaxS * 1000 - 1, sts });
@@ -185,6 +187,20 @@ describe('Hazard Service', () => {
     expect(decodeRecord(raw(late), FLAGS).drop).toBe('late');
     expect(decodeRecord(raw(edge), FLAGS).accepted).not.toBeNull();
     expect(counted([raw(future), raw(late)], 'LateEventDropped')).toBe(2);
+  });
+
+  it('FR-RES-04 a 3-minute-old STOPPED is kept and a 90-second-old HARD_BRAKE is dropped', () => {
+    const sts = td.t + 1_000;
+    const stopped = event({ t: sts - 180_000, sts });
+    const brake = event({
+      type: 'HARD_BRAKE',
+      t: sts - 90_000,
+      sts,
+      decel: 4.2,
+      spdBefore: td.spdBefore,
+    });
+    expect(decodeRecord(raw(stopped), FLAGS).accepted).not.toBeNull();
+    expect(decodeRecord(raw(brake), FLAGS).drop).toBe('late');
   });
 
   it('FR-TRU-01 STOPPED under 25 km/h is dropped, and a test area accepts 15 km/h', () => {
@@ -435,6 +451,53 @@ describe('Hazard Service', () => {
     );
     const confirmed = help.domain.find((entry) => entry.DetailType === 'CrashConfirmed');
     expect(DomainCrashConfirmed.parse(JSON.parse(confirmed?.Detail ?? '')).reason).toBe('SOS_HELP');
+  });
+
+  it('FR-SOS-06 a crash inside a cluster that already has two devices confirms as SECOND_DEVICE', () => {
+    const first = fold([raw(event({ type: 'STOPPED', hz: hz(1), did: 'device-1' }))]);
+    const storedFirst = first.clusterPuts[0]?.stored;
+    if (storedFirst === undefined || first.meta === null)
+      throw new Error('expected the first stop');
+    const second = fold(
+      [
+        raw(
+          event({
+            type: 'STOPPED',
+            hz: hz(2),
+            did: 'device-2',
+            t: td.t + 100,
+            road: { ...td.road, s: td.road.s - 15 },
+          }),
+        ),
+      ],
+      { clusters: [storedFirst], meta: { ...first.meta.next, stored: true } },
+    );
+    expect(second.domain.some((entry) => entry.DetailType === 'CrashConfirmed')).toBe(false);
+    const storedSecond = second.clusterPuts[0]?.stored;
+    if (storedSecond === undefined || second.meta === null) {
+      throw new Error('expected the two-device cluster');
+    }
+    expect(Object.keys(storedSecond.cluster.members)).toHaveLength(2);
+
+    const upgraded = fold(
+      [
+        raw(
+          event({
+            type: 'CRASH',
+            hz: hz(1),
+            did: 'device-1',
+            seq: 2,
+            t: td.t + 200,
+            flags: { ...td.flags, sim: true, manual: true },
+          }),
+        ),
+      ],
+      { clusters: [storedSecond], meta: { ...second.meta.next, stored: true } },
+    );
+    const confirmed = upgraded.domain.find((entry) => entry.DetailType === 'CrashConfirmed');
+    expect(DomainCrashConfirmed.parse(JSON.parse(confirmed?.Detail ?? '')).reason).toBe(
+      'SECOND_DEVICE',
+    );
   });
 
   it('FR-SOS-06 a fog cluster of three devices forms one pileup, and a replay does not form another', () => {

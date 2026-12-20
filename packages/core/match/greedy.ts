@@ -91,7 +91,6 @@ export function createGreedyMatcherImpl(options?: GreedyMatcherOptions): RoadMat
     const { data, roadIndex } = indexState;
     const pos = { lat: input.lat, lon: input.lon };
     const gh5 = encodeGh5(input.lat, input.lon);
-    const hasTileCoverage = roadIndex.hasTile(gh5);
     const inTestArea = testAreasEnabled && isInTestArea(pos, testAreas);
 
     const searchRadiusM = Math.max(
@@ -114,7 +113,7 @@ export function createGreedyMatcherImpl(options?: GreedyMatcherOptions): RoadMat
         stopContext: evaluateStopContextImpl(roadIndex, null, inTestArea, cfg),
         inTestArea,
         effectiveCls: null,
-        hasTileCoverage,
+        hasTileCoverage: roadIndex.hasTile(gh5),
       };
       return snapshot;
     }
@@ -159,7 +158,8 @@ export function createGreedyMatcherImpl(options?: GreedyMatcherOptions): RoadMat
       stopContext,
       inTestArea,
       effectiveCls,
-      hasTileCoverage,
+      // A GPS cell with no tile file still has coverage when a loaded neighbour holds the road.
+      hasTileCoverage: roadIndex.hasTile(gh5) || heldMatch !== null,
     };
     return snapshot;
   };

@@ -1120,7 +1120,7 @@ describe('queue join, queue pos, beacon heartbeat, resume (FR-DET-04..06, FR-TRU
 });
 
 describe('crash, SOS, place merge, test areas, and schema rules (FR-DET-07..09, FR-SIM-10, EC-07)', () => {
-  it('FR-DET-07, FR-DET-08 upgrades active beacon on reportCrash with flags.manual and emits SOS_OK/SOS_HELP', () => {
+  it('FR-DET-07, FR-DET-08, FR-SOS-01 upgrades active beacon on reportCrash with flags.manual and emits SOS_OK/SOS_HELP', () => {
     const detector = createHazardDetector({ nextHzId: makeSeqHzFactory() });
     expect(detector.reportSos(makeSosInput(BASE_TIME_MS, 'SOS_OK'))).toBeNull();
 

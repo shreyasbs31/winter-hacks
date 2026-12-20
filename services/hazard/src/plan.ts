@@ -178,7 +178,7 @@ export function planTile(args: {
     const hz = starterHz(item);
     if (hz !== null && item.kind === 'phone') {
       const did = item.event.did;
-      const current = devicePuts.get(did) ?? args.devices[did] ?? { recentHz: [] };
+      const current = devicePuts.get(did) ?? args.devices[did] ?? { recentHz: [], ver: 0 };
       const fresh = prune(current.recentHz, args.now);
       const already = known.has(hz) || fresh.some((recent) => recent.hz === hz);
       if (!already && fresh.length >= config.rate.maxHazards) {
@@ -187,7 +187,9 @@ export function planTile(args: {
       }
       const next = already ? fresh : [...fresh, { hz, t: tOf(item) }];
       if (!already) known.add(hz);
-      if (canon(next) !== canon(current.recentHz)) devicePuts.set(did, { recentHz: next });
+      if (canon(next) !== canon(current.recentHz)) {
+        devicePuts.set(did, { recentHz: next, ver: current.ver + 1 });
+      }
     }
     applied.push(item);
   }

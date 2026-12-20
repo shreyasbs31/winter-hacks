@@ -15,7 +15,8 @@
     "traceability": "pnpm --filter @kohra/traceability run report",
     "synth": "pnpm --filter @kohra/infra run synth",
     "mock": "pnpm --filter @kohra/mock start",
-    "tunnel": "cloudflared tunnel --url http://localhost:5173"
+    "tunnel": "cloudflared tunnel --url http://localhost:5173",
+    "replay-report": "pnpm --filter @kohra/replay-report start --"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

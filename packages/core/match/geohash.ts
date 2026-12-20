@@ -13,7 +13,7 @@ export function encodeGh5(lat: number, lon: number): string {
   while (hash.length < 5) {
     if (isEven) {
       const mid = (lonMin + lonMax) / 2;
-      if (lon >= mid) {
+      if (lon > mid) {
         ch |= 1 << (4 - bit);
         lonMin = mid;
       } else {
@@ -21,7 +21,7 @@ export function encodeGh5(lat: number, lon: number): string {
       }
     } else {
       const mid = (latMin + latMax) / 2;
-      if (lat >= mid) {
+      if (lat > mid) {
         ch |= 1 << (4 - bit);
         latMin = mid;
       } else {

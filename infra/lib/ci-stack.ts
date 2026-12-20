@@ -74,6 +74,24 @@ export class CiStack extends Stack {
         ],
       }),
     );
+    const hostingBuckets = [
+      'kohra-origin-tiles-*',
+      'kohra-origin-web-*',
+      'kohra-tiles-*',
+      'kohra-web-*',
+    ];
+    this.deployRole.addToPolicy(
+      new iam.PolicyStatement({
+        actions: ['s3:ListBucket'],
+        resources: hostingBuckets.map((name) => `arn:${this.partition}:s3:::${name}`),
+      }),
+    );
+    this.deployRole.addToPolicy(
+      new iam.PolicyStatement({
+        actions: ['s3:GetObject', 's3:PutObject', 's3:DeleteObject'],
+        resources: hostingBuckets.map((name) => `arn:${this.partition}:s3:::${name}/*`),
+      }),
+    );
 
     new CfnOutput(this, 'DeployRoleArn', { value: this.deployRole.roleArn });
   }

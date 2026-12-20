@@ -1,0 +1,11 @@
+# Replay Nuh (TD 13.2, FR-SIM-04). Thresholds live in config.sim; this file names the run.
+id: replay-nuh
+startLat: 28.11291
+startLon: 77.14283
+headingDeg: 186
+visibilityM: 15
+durationS: 50
+trigger: lead-stop
+roadKind: motorway
+vehicles: 30
+reverseVehicles: 0

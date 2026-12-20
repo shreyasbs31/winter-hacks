@@ -20,11 +20,14 @@ describe('Observability stack', () => {
     expect(devApp.observability.dependencies).toEqual([]);
     expect(Object.keys(devApp).sort()).toEqual([
       'ci',
+      'edge',
       'hazard',
       'identity',
       'incident',
       'messaging',
       'observability',
+      'origin',
+      'visibility',
     ]);
     dev.resourceCountIs('AWS::CloudWatch::Dashboard', 1);
     dev.resourceCountIs('AWS::SNS::Topic', 1);

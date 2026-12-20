@@ -11,6 +11,7 @@ import {
   type EventRoad,
   type Gh5,
   type RoadClass,
+  type RoadTile,
   type VehicleProfile,
 } from '@kohra/core/contracts';
 import {
@@ -37,6 +38,7 @@ import {
   type AlertScheduleState,
   type FogHysteresisState,
 } from '@kohra/core/relevance';
+import { levelOf } from '@kohra/core/severity';
 import {
   evaluatePlaces,
   fastHazardExpiryMs,
@@ -103,7 +105,10 @@ export class DriveEngine {
   private outbox: OutboxEntry[] = [];
   private flushingOutbox = false;
   private subscribedTiles = new Set<string>();
+  private tileSyncGen = 0;
   private currentGh5: Gh5 | null = null;
+  private tilesSyncedGh5: Gh5 | null = null;
+  private coverageTiles: RoadTile[] = [];
   private lastVisPos: { readonly lat: number; readonly lon: number; readonly atMs: number } | null =
     null;
   private lastMatch: MatchSnapshot = {
@@ -121,6 +126,9 @@ export class DriveEngine {
   private gpsDegradedSinceMs: number | null = null;
   private offlineSinceMs: number | null = null;
   private netFaultPlayedForOutage = false;
+  private lastNetFaultPlayedAtMs: number | null = null;
+  private gpsFixChain: Promise<void> = Promise.resolve();
+  private mountCheckStartedAtMs: number | null = null;
   private hiddenAtMs: number | null = null;
   private nomapPlayedForFix = false;
   private adviceOverSinceMs: number | null = null;
@@ -229,6 +237,7 @@ export class DriveEngine {
         stage: adapters.stage.stage,
         gh5: null,
         match: null,
+        stopContext: { expected: false },
         lookAheadM: 0,
         inTestArea: false,
         hasTileCoverage: false,
@@ -255,7 +264,7 @@ export class DriveEngine {
     readonly fallback: boolean;
   } {
     const matcherOpts: GreedyMatcherOptions = {
-      tiles: this.adapters.tileStore.getLoadedTiles(),
+      tiles: this.coverageTiles,
       testAreas: this.adapters.testAreas,
       testAreasEnabled: this.adapters.stage.testAreas,
       cfg: config,
@@ -290,6 +299,14 @@ export class DriveEngine {
     const persisted = await this.adapters.storage.loadAll();
     this.outbox = [...persisted.outbox];
     this.traces = [...persisted.traces];
+    this.adapters.clock.restoreOffset(persisted.serverOffsetMs);
+    const nowMs = this.adapters.clock.toServerMs(this.adapters.clock.nowMs());
+    for (const entry of persisted.hazardCache.clusters) {
+      if (entry.cluster.expires > nowMs) this.heldClusters.set(entry.cluster.id, entry);
+    }
+    for (const fast of persisted.hazardCache.fast) {
+      if (fast.expiresAtMs > nowMs) this.heldFastHazards.set(fast.id, fast);
+    }
     this.adapters.audio.setLocale(persisted.locale);
 
     const lock = await this.adapters.lifecycle.acquireTabLock();
@@ -333,6 +350,7 @@ export class DriveEngine {
     }
 
     const debugEnabled = Boolean(opts?.debugParam) || persisted.debugEnabled;
+    if (opts?.debugParam) void this.loadEruda();
 
     this.update({
       screen: initialScreen,
@@ -352,7 +370,7 @@ export class DriveEngine {
         ...this.snap.debug,
         outboxCount: this.outbox.length,
         traceCount: this.traces.length,
-        replayWays: this.adapters.tileStore.listAvailableWays(),
+        replayWays: this.coverageWays(),
       },
     });
   }
@@ -474,7 +492,7 @@ export class DriveEngine {
 
   /** Roads of the loaded tiles, rebuilt only when the set of tiles changes. */
   mapWays(): TraceWays {
-    const tiles = this.adapters.tileStore.getLoadedTiles();
+    const tiles = this.coverageTiles;
     const key = tiles
       .map((t) => t.gh5)
       .sort()
@@ -508,6 +526,7 @@ export class DriveEngine {
     this.traces = [];
     this.heldClusters.clear();
     this.heldFastHazards.clear();
+    void this.persistHazardCache();
     this.update({
       contacts: [],
       visibilitySetting: 'auto',
@@ -612,6 +631,7 @@ export class DriveEngine {
     this.lastSessionSaveAtMs = nowMs;
 
     this.connectMessaging();
+    this.adapters.audio.play({ clipId: 'on', priority: 'status' });
     void this.adapters.clock.refreshOffset().then((offset) => {
       void this.adapters.storage.saveServerOffset(offset);
       this.update({ serverOffsetMs: offset });
@@ -635,28 +655,47 @@ export class DriveEngine {
 
   private beginMountCheck(nowMs: number, wakeLockFallback: boolean, noMotion: boolean): void {
     this.estimator.startMountCheck(nowMs);
+    this.mountCheckStartedAtMs = nowMs;
     this.clearMountTimer();
-    let remaining: number = config.mount.checkS;
     this.update({
       screen: 'mount_check',
-      mountSecondsLeft: remaining,
+      mountSecondsLeft: config.mount.checkS,
       wakeLockFallback,
       noMotion,
       errorBanner: null,
     });
     this.mountTimer = setInterval(() => {
-      remaining -= 1;
-      if (remaining <= 0) {
-        this.clearMountTimer();
-        this.enterDriveScreen(wakeLockFallback, noMotion, false);
-      } else {
-        this.update({ mountSecondsLeft: remaining });
-      }
-    }, 1000);
+      this.finishMountCheckIfReady(wakeLockFallback, noMotion);
+    }, 250);
+  }
+
+  private finishMountCheckIfReady(wakeLockFallback: boolean, noMotion: boolean): void {
+    if (this.snap.screen !== 'mount_check' || this.mountCheckStartedAtMs === null) return;
+    const nowMs = this.adapters.clock.nowMs();
+    const elapsedS = (nowMs - this.mountCheckStartedAtMs) / 1000;
+    const mount = this.estimator.snapshot().mountState;
+    const remaining = Math.max(0, Math.ceil(config.mount.checkS - elapsedS));
+    if (mount.kind === 'down_only' || mount.kind === 'calibrated') {
+      this.clearMountTimer();
+      this.mountCheckStartedAtMs = null;
+      this.enterDriveScreen(wakeLockFallback, noMotion, false);
+      return;
+    }
+    if (elapsedS >= config.mount.checkS * 2) {
+      this.clearMountTimer();
+      this.mountCheckStartedAtMs = null;
+      this.estimator.skipMountCheck();
+      this.enterDriveScreen(wakeLockFallback, noMotion, true);
+      return;
+    }
+    if (remaining !== this.snap.mountSecondsLeft) {
+      this.update({ mountSecondsLeft: remaining });
+    }
   }
 
   skipMountCheck(): void {
     this.clearMountTimer();
+    this.mountCheckStartedAtMs = null;
     this.estimator.skipMountCheck();
     this.enterDriveScreen(this.snap.wakeLockFallback, this.snap.noMotion, true);
   }
@@ -671,7 +710,6 @@ export class DriveEngine {
       gpsHealth: 'ok',
       errorBanner: null,
     });
-    this.adapters.audio.play({ clipId: 'on', priority: 'status' });
   }
 
   async endDrive(): Promise<void> {
@@ -719,6 +757,8 @@ export class DriveEngine {
   private clearPosition(): void {
     this.lastPos = null;
     this.currentGh5 = null;
+    this.tilesSyncedGh5 = null;
+    this.coverageTiles = [];
     this.lastVisPos = null;
     this.matcher.reset();
     this.lastMatch = this.matcher.current();
@@ -807,12 +847,17 @@ export class DriveEngine {
   }
 
   handleMotionSample(sample: RawMotionSample): void {
-    if (this.snap.screen !== 'drive' && this.snap.screen !== 'beacon') return;
+    const onMountCheck = this.snap.screen === 'mount_check';
+    if (!onMountCheck && this.snap.screen !== 'drive' && this.snap.screen !== 'beacon') return;
     if (this.traceRecording) {
       this.traces.push({ kind: 'motion', tMs: sample.tMs, data: sample });
     }
     const serverTMs = this.adapters.clock.toServerMs(sample.tMs);
     const est = this.estimator.pushMotion({ ...sample, tMs: serverTMs });
+    if (onMountCheck) {
+      this.finishMountCheckIfReady(this.snap.wakeLockFallback, this.snap.noMotion);
+      return;
+    }
     if (!this.currentGh5 || !this.lastPos) return;
 
     const events = this.detector.step({
@@ -832,6 +877,10 @@ export class DriveEngine {
   }
 
   handleGpsFix(rawFix: RawGpsFix): void {
+    this.gpsFixChain = this.gpsFixChain.then(() => this.applyGpsFix(rawFix)).catch(() => undefined);
+  }
+
+  private async applyGpsFix(rawFix: RawGpsFix): Promise<void> {
     const position = Pos.safeParse({ lat: rawFix.lat, lon: rawFix.lon, acc: rawFix.accM });
     if (!position.success) return;
     const rawNow = rawFix.tMs;
@@ -839,6 +888,7 @@ export class DriveEngine {
     const pos = position.data;
     this.lastPos = pos;
     if (rawFix.headingDeg !== null) this.lastHeadingDeg = rawFix.headingDeg;
+    if (this.snap.pausedNotice) this.update({ pausedNotice: false });
 
     if (this.traceRecording) {
       this.traces.push({ kind: 'gps', tMs: rawNow, data: rawFix });
@@ -882,6 +932,21 @@ export class DriveEngine {
     const speedKmh = Math.round(speedMs * 3.6);
     const inputLocked = speedMs * 3.6 > config.ui.inputLockKmh;
     const headingForMatch = est.headingDeg ?? rawFix.headingDeg;
+    const gh5 = this.adapters.debugConsole.geohash5(rawFix.lat, rawFix.lon);
+    const neighbors = this.adapters.debugConsole.neighbors9(gh5);
+    const desired = tileFilters(this.adapters.stage.stage, neighbors);
+    const desiredSet = new Set(desired);
+    const missingSubscribe = desired.some((filter) => !this.subscribedTiles.has(filter));
+    const extraSubscribe = [...this.subscribedTiles].some((filter) => !desiredSet.has(filter));
+    if (
+      gh5 !== this.currentGh5 ||
+      missingSubscribe ||
+      extraSubscribe ||
+      this.tilesSyncedGh5 !== gh5
+    ) {
+      this.currentGh5 = gh5;
+      await this.syncTileSubscriptionsAndData(gh5);
+    }
 
     const matchSnap = this.matcher.matchFix({
       lat: rawFix.lat,
@@ -898,12 +963,6 @@ export class DriveEngine {
       this.adapters.audio.play({ clipId: 'nomap', priority: 'status', tone: 'fault' });
     } else if (matchSnap.hasTileCoverage) {
       this.nomapPlayedForFix = false;
-    }
-
-    const gh5 = this.adapters.debugConsole.geohash5(rawFix.lat, rawFix.lon);
-    if (gh5 !== this.currentGh5) {
-      this.currentGh5 = gh5;
-      void this.syncTileSubscriptionsAndData(gh5);
     }
 
     if (this.snap.visibilitySetting === 'auto') {
@@ -993,6 +1052,7 @@ export class DriveEngine {
         ...this.snap.debug,
         gh5,
         match: matchSnap.match,
+        stopContext: matchSnap.stopContext,
         lookAheadM: Math.round(matchSnap.path?.totalLengthM ?? 0),
         inTestArea,
         hasTileCoverage: matchSnap.hasTileCoverage,
@@ -1035,22 +1095,69 @@ export class DriveEngine {
     const neighbors = this.adapters.debugConsole.neighbors9(gh5);
     const desired = new Set(tileFilters(this.adapters.stage.stage, neighbors));
 
+    const gen = ++this.tileSyncGen;
     const toAdd = [...desired].filter((f) => !this.subscribedTiles.has(f));
     const toRemove = [...this.subscribedTiles].filter((f) => !desired.has(f));
-    this.subscribedTiles = desired;
 
     if (toRemove.length > 0) {
-      await this.adapters.messaging.unsubscribe(toRemove).catch(() => undefined);
+      try {
+        await this.adapters.messaging.unsubscribe(toRemove);
+        for (const filter of toRemove) this.subscribedTiles.delete(filter);
+        if (gen !== this.tileSyncGen) return;
+      } catch {
+        // Keep the old filters so the next GPS fix retries unsubscribe.
+      }
     }
     if (toAdd.length > 0) {
-      await this.adapters.messaging.subscribe(toAdd).catch(() => undefined);
+      try {
+        await this.adapters.messaging.subscribe(toAdd);
+        for (const filter of toAdd) this.subscribedTiles.add(filter);
+        if (gen !== this.tileSyncGen) return;
+      } catch {
+        // Leave filters unsubscribed so the next GPS fix retries subscribe.
+      }
     }
 
-    await Promise.all(neighbors.map((tileGh5) => this.adapters.tileStore.getTile(tileGh5)));
-    this.matcher.updateTiles(this.adapters.tileStore.getLoadedTiles());
-    this.update({
-      debug: { ...this.snap.debug, replayWays: this.adapters.tileStore.listAvailableWays() },
+    if (this.tilesSyncedGh5 === gh5) return;
+
+    const loaded: Array<RoadTile | null> = Array.from({ length: neighbors.length }, () => null);
+    let next = 0;
+    let loadFailed = false;
+    const workers = [0, 1, 2].map(async () => {
+      while (next < neighbors.length) {
+        const index = next;
+        next += 1;
+        const tileGh5 = neighbors[index];
+        if (tileGh5 === undefined) return;
+        try {
+          loaded[index] = await this.adapters.tileStore.getTile(tileGh5);
+        } catch {
+          loadFailed = true;
+        }
+      }
     });
+    await Promise.all(workers);
+    if (gen !== this.tileSyncGen) return;
+    this.coverageTiles = loaded.filter((tile): tile is RoadTile => tile !== null);
+    if (!loadFailed) this.tilesSyncedGh5 = gh5;
+    this.matcher.updateTiles(this.coverageTiles);
+    this.update({
+      debug: { ...this.snap.debug, replayWays: this.coverageWays() },
+    });
+  }
+
+  private coverageWays(): readonly {
+    readonly gh5: Gh5;
+    readonly wayId: number;
+    readonly name: string | null;
+  }[] {
+    const ways = new Map<number, { gh5: Gh5; wayId: number; name: string | null }>();
+    for (const tile of this.coverageTiles) {
+      for (const way of tile.ways) {
+        if (!ways.has(way.id)) ways.set(way.id, { gh5: tile.gh5, wayId: way.id, name: way.n });
+      }
+    }
+    return [...ways.values()];
   }
 
   private processDetectorEvents(events: readonly Event[], nowMs: number): void {
@@ -1067,9 +1174,7 @@ export class DriveEngine {
   }
 
   private enterBeaconMode(hz: Hz, kind: 'HARD_BRAKE' | 'STOPPED' | 'CRASH', nowMs: number): void {
-    if (kind !== 'CRASH') {
-      this.adapters.audio.play({ clipId: 'beacon', priority: 'status' });
-    }
+    this.adapters.audio.play({ clipId: 'beacon', priority: 'status' });
     if (this.getOutTimer) {
       clearTimeout(this.getOutTimer);
     }
@@ -1129,7 +1234,7 @@ export class DriveEngine {
 
   reportCrash(): void {
     if (this.snap.inputLocked) return;
-    const nowMs = this.adapters.clock.nowMs();
+    const nowMs = this.adapters.clock.toServerMs(this.adapters.clock.nowMs());
     const { currentGh5: gh5, lastPos: pos } = this;
     if (!gh5 || !pos) {
       this.startAreYouOkFlow(nowMs);
@@ -1173,6 +1278,7 @@ export class DriveEngine {
       priority: 'red_plus',
       tone: 'red_plus',
     });
+    this.adapters.audio.setBeepInterval(config.alert.beepMsAt500);
     this.crashCountdownTimer = setInterval(() => {
       countdown -= 1;
       if (countdown <= 0) {
@@ -1194,6 +1300,7 @@ export class DriveEngine {
       this.crashCountdownTimer = null;
     }
     this.publishSosOutcome('SOS_OK');
+    this.adapters.audio.setBeepInterval(null);
     this.update({
       screen: this.snap.beacon.active && !this.snap.inputLocked ? 'beacon' : 'drive',
     });
@@ -1205,6 +1312,7 @@ export class DriveEngine {
       this.crashCountdownTimer = null;
     }
     this.publishSosOutcome('SOS_HELP');
+    this.adapters.audio.setBeepInterval(null);
     this.update({
       screen: 'sos',
       crashFlow: {
@@ -1223,7 +1331,7 @@ export class DriveEngine {
     if (!gh5 || !pos || !this.snap.crashFlow.sosPos) return;
     const sosEvent = this.detector.reportSos({
       outcome,
-      nowMs: this.adapters.clock.nowMs(),
+      nowMs: this.adapters.clock.toServerMs(this.adapters.clock.nowMs()),
       gh5,
       pos,
       estimate: this.estimator.snapshot(),
@@ -1279,18 +1387,10 @@ export class DriveEngine {
   simulateStop(): void {
     const { currentGh5: gh5, lastPos: pos } = this;
     if (!this.adapters.stage.simulation || !gh5 || !pos) return;
-    const nowMs = this.adapters.clock.nowMs();
+    if (!this.lastMatch.match) return;
+    const nowMs = this.adapters.clock.toServerMs(this.adapters.clock.nowMs());
     const hz = generateUlid(nowMs);
-    const road: EventRoad = this.lastMatch.match
-      ? toEventRoad(this.lastMatch.match)
-      : {
-          way: 123456789,
-          dir: 1,
-          cls: 'motorway',
-          layer: 0,
-          s: 1534.2,
-          name: 'Delhi-Mumbai Expressway',
-        };
+    const road: EventRoad = toEventRoad(this.lastMatch.match);
     const event = Event.parse({
       v: 1,
       hz,
@@ -1324,7 +1424,7 @@ export class DriveEngine {
   simulateResume(): void {
     const { currentGh5: gh5, lastPos: pos } = this;
     if (!this.adapters.stage.simulation || !gh5 || !pos) return;
-    const nowMs = this.adapters.clock.nowMs();
+    const nowMs = this.adapters.clock.toServerMs(this.adapters.clock.nowMs());
     const hz = this.snap.beacon.hz ?? generateUlid(nowMs);
     const event = Event.parse({
       v: 1,
@@ -1379,6 +1479,16 @@ export class DriveEngine {
       },
     });
     return this.traces;
+  }
+
+  exportTraces(): void {
+    this.adapters.debugConsole.downloadJson(
+      `kohra-trace-${String(this.adapters.clock.nowMs())}.json`,
+      {
+        v: 1,
+        samples: this.traces,
+      },
+    );
   }
 
   startRouteReplay(wayId: number, speedKmh: number): void {
@@ -1444,7 +1554,15 @@ export class DriveEngine {
   }
 
   private handleInboundMessage(msg: InboundMessage): void {
-    const nowMs = this.adapters.clock.nowMs();
+    const nowMs = this.adapters.clock.toServerMs(this.adapters.clock.nowMs());
+    const rxMs = this.adapters.clock.toServerMs(msg.rxMs);
+    if (this.traceRecording) {
+      this.traces.push(
+        msg.kind === 'hz'
+          ? { kind: 'hz', tMs: rxMs, data: msg.payload }
+          : { kind: 'state', tMs: rxMs, data: msg.payload },
+      );
+    }
     if (msg.kind === 'hz') {
       const p = msg.payload;
       if (p.type === 'RESUMED') {
@@ -1473,7 +1591,7 @@ export class DriveEngine {
             s: p.road?.s ?? null,
             hdg: p.type === 'TEAM_ON' ? null : p.hdg,
             eventTMs: p.t,
-            receivedAtMs: msg.rxMs,
+            receivedAtMs: rxMs,
             updatedAtMs: p.t,
             expiresAtMs,
           });
@@ -1495,9 +1613,14 @@ export class DriveEngine {
         this.heldClusters.set(cluster.id, {
           cluster,
           home: ts.gh5,
-          receivedAtMs: msg.rxMs,
+          receivedAtMs: rxMs,
         });
         for (const memberHz of cluster.hzs) {
+          const prev = this.alertedTargets.get(memberHz);
+          if (prev && !this.alertedTargets.has(cluster.id)) {
+            this.alertedTargets.set(cluster.id, { ...prev, ref: cluster.id });
+            this.alertedTargets.delete(memberHz);
+          }
           this.heldFastHazards.delete(memberHz);
         }
       }
@@ -1506,6 +1629,8 @@ export class DriveEngine {
         this.maybeDismissAndClear(clearedId);
       }
     }
+
+    void this.persistHazardCache();
 
     if (
       (this.snap.screen === 'drive' || this.snap.screen === 'beacon') &&
@@ -1559,6 +1684,15 @@ export class DriveEngine {
       path: this.lastMatch.path,
       index,
     });
+
+    const liveRefs = new Set<string>();
+    for (const place of places) {
+      liveRefs.add(place.ref);
+      for (const memberHz of place.hzs) liveRefs.add(memberHz);
+    }
+    for (const ref of [...this.alertedTargets.keys()]) {
+      if (!liveRefs.has(ref)) this.maybeDismissAndClear(ref);
+    }
 
     const evaluated = evaluatePlaces({
       places,
@@ -1614,7 +1748,7 @@ export class DriveEngine {
             home: target.home,
             et: target.eventTMs,
             rx: target.receivedAtMs,
-            play: playMs,
+            play: this.adapters.clock.toServerMs(playMs),
             src,
             dist: distM,
             spd: speedMs,
@@ -1721,7 +1855,41 @@ export class DriveEngine {
         alertedAtMs: alertInfo ? alertInfo.lastVoiceAtMs : null,
       });
     }
+    const clusteredHz = new Set<string>();
+    for (const [, entry] of this.heldClusters) {
+      for (const memberHz of entry.cluster.hzs) clusteredHz.add(memberHz);
+    }
+    for (const [, fast] of this.heldFastHazards) {
+      if (fast.expiresAtMs <= nowMs || clusteredHz.has(fast.id)) continue;
+      const lvl = levelOf({ kind: fast.type, gradual: fast.gradual });
+      const hazardPos = { lat: fast.lat, lon: fast.lon };
+      const proj = this.lastMatch.path
+        ? this.matcher.index().projectOnPath(this.lastMatch.path, hazardPos)
+        : null;
+      const alertInfo = this.alertedTargets.get(fast.id);
+      out.push({
+        ref: fast.id,
+        home: fast.home,
+        lvl,
+        head: hazardPos,
+        tail: hazardPos,
+        way: fast.way,
+        dir: fast.dir,
+        layer: fast.layer,
+        alongPathM: proj ? proj.alongM : null,
+        distanceM: haversineDistanceM(pos.lat, pos.lon, fast.lat, fast.lon),
+        warnDistM: warningDistanceM(this.lastSpeedMs, this.snap.profile, lvl),
+        alertedAtMs: alertInfo ? alertInfo.lastVoiceAtMs : null,
+      });
+    }
     return out;
+  }
+
+  private persistHazardCache(): Promise<void> {
+    return this.adapters.storage.saveHazardCache({
+      clusters: [...this.heldClusters.values()],
+      fast: [...this.heldFastHazards.values()],
+    });
   }
 
   private enqueueAndPublish(event: Event): void {
@@ -1790,6 +1958,7 @@ export class DriveEngine {
     if (!connected && !wasOffline) {
       this.offlineSinceMs = nowMs;
       this.netFaultPlayedForOutage = false;
+      this.lastNetFaultPlayedAtMs = null;
       this.startNetFaultTimer();
     } else if (connected && wasOffline) {
       const outageMs = this.offlineSinceMs !== null ? nowMs - this.offlineSinceMs : 0;
@@ -1820,8 +1989,12 @@ export class DriveEngine {
       const elapsedS = (nowMs - this.offlineSinceMs) / 1000;
       const isDriving = this.snap.screen === 'drive' || this.snap.screen === 'beacon';
       if (isDriving && elapsedS >= config.net.faultAfterS && this.snap.speedKmh > 0) {
-        if (!this.netFaultPlayedForOutage) {
+        const dueAgain =
+          this.lastNetFaultPlayedAtMs === null ||
+          (nowMs - this.lastNetFaultPlayedAtMs) / 1000 >= config.net.repeatS;
+        if (!this.netFaultPlayedForOutage || dueAgain) {
           this.netFaultPlayedForOutage = true;
+          this.lastNetFaultPlayedAtMs = nowMs;
           this.adapters.audio.play({ clipId: 'net_lost', priority: 'status', tone: 'fault' });
         }
       }
@@ -1840,7 +2013,9 @@ export class DriveEngine {
     const isDriving =
       this.snap.screen === 'drive' ||
       this.snap.screen === 'beacon' ||
-      this.snap.screen === 'are_you_ok';
+      this.snap.screen === 'are_you_ok' ||
+      this.snap.screen === 'sos' ||
+      this.snap.screen === 'mount_check';
     if (!isDriving) return;
 
     const wakeRes = await this.adapters.wakeLock.acquire();

@@ -45,11 +45,14 @@ function fakeCognito(now: () => number): {
     getIdCalls: () => getIds,
     credentialCalls,
     api: {
-      getId: () => {
+      getId: (identityPoolId, logins) => {
+        void identityPoolId;
+        void logins;
         getIds += 1;
         return Promise.resolve(IDENTITY);
       },
-      getCredentialsForIdentity: (identityId) => {
+      getCredentialsForIdentity: (identityId, logins) => {
+        void logins;
         credentialCalls.push(identityId);
         const n = credentialCalls.length;
         return Promise.resolve({
@@ -462,5 +465,61 @@ describe('iot-client AWS mode (fake Cognito, local broker)', () => {
     await new Promise((resolve) => setTimeout(resolve, 1500));
     expect(getIds).toBe(1);
     expect(opened).toHaveLength(0);
+  });
+
+  it('FR-CON-01 console connect sends the user-pool token in Cognito Logins', async () => {
+    const clock = fakeClock();
+    const loginsSeen: Array<Readonly<Record<string, string>> | undefined> = [];
+    const cognito = fakeCognito(clock.now);
+    const api: CognitoIdentityApi = {
+      getId: (identityPoolId, logins) => {
+        loginsSeen.push(logins);
+        return cognito.api.getId(identityPoolId, logins);
+      },
+      getCredentialsForIdentity: (identityId, logins) => {
+        loginsSeen.push(logins);
+        return cognito.api.getCredentialsForIdentity(identityId, logins);
+      },
+    };
+    const opened: Opened[] = [];
+    const phone = createIotClient({
+      cognito: api,
+      identityStore: memoryIdentityStore(),
+      connectMqtt: viaBroker(broker.url, opened),
+      now: clock.now,
+    });
+    clients.push(phone);
+    await phone.connect(awsStage, { auth: { kind: 'userPool', idToken: 'id-token-1' } });
+    expect(loginsSeen[0]).toEqual({
+      [`cognito-idp.ap-south-1.amazonaws.com/${awsStage.userPoolId}`]: 'id-token-1',
+    });
+    expect(opened).toHaveLength(1);
+  });
+
+  it('FR-SIM-03 simulator IAM connect uses client id sim-* and never calls Cognito', async () => {
+    const clock = fakeClock();
+    const cognito = fakeCognito(clock.now);
+    const opened: Opened[] = [];
+    const phone = createIotClient({
+      cognito: cognito.api,
+      connectMqtt: viaBroker(broker.url, opened),
+      now: clock.now,
+    });
+    clients.push(phone);
+    await phone.connect(awsStage, {
+      auth: {
+        kind: 'iam',
+        clientId: 'sim-1',
+        credentials: {
+          accessKeyId: 'AKIDEXAMPLE',
+          secretAccessKey: 'fake-secret',
+          sessionToken: 'fake-token',
+          expiration: clock.now() + LIFE_MS,
+        },
+      },
+    });
+    expect(cognito.getIdCalls()).toBe(0);
+    expect(broker.clientIds).toEqual(['sim-1']);
+    expect(opened[0]?.opts.transformWsUrl).toBeTypeOf('function');
   });
 });

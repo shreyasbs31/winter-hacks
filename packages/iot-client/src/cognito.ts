@@ -12,10 +12,13 @@ export interface TemporaryCredentials {
   expiration: number;
 }
 
-/** The two unauthenticated Cognito calls of TD 12.4. Tests pass a fake. */
+/** Cognito Identity calls of TD 12.4. Tests pass a fake. Logins are set for console users. */
 export interface CognitoIdentityApi {
-  getId(identityPoolId: string): Promise<string>;
-  getCredentialsForIdentity(identityId: string): Promise<TemporaryCredentials>;
+  getId(identityPoolId: string, logins?: Readonly<Record<string, string>>): Promise<string>;
+  getCredentialsForIdentity(
+    identityId: string,
+    logins?: Readonly<Record<string, string>>,
+  ): Promise<TemporaryCredentials>;
 }
 
 const noAmbientCredentials = (): Promise<never> =>
@@ -24,7 +27,8 @@ const noAmbientCredentials = (): Promise<never> =>
   );
 
 /**
- * GetId and GetCredentialsForIdentity need no signing for unauthenticated identities (TD 12.4).
+ * GetId and GetCredentialsForIdentity need no signing for unauthenticated identities, and the
+ * console's authenticated calls send the user-pool token in Logins rather than AWS keys (TD 12.4).
  * Every setting the Node SDK would otherwise look up in the environment or `~/.aws` is given here,
  * so an AWS profile or access key on the machine is never read or used. One attempt per call: the
  * client's reconnect backoff is the only retry.
@@ -46,14 +50,22 @@ export function createCognitoClient(region: string): CognitoIdentityClient {
 
 export function cognitoIdentityApi(client: CognitoIdentityClient): CognitoIdentityApi {
   return {
-    async getId(identityPoolId) {
-      const out = await client.send(new GetIdCommand({ IdentityPoolId: identityPoolId }));
+    async getId(identityPoolId, logins) {
+      const out = await client.send(
+        new GetIdCommand({
+          IdentityPoolId: identityPoolId,
+          ...(logins === undefined ? {} : { Logins: { ...logins } }),
+        }),
+      );
       if (!out.IdentityId) throw new Error('@kohra/iot-client: GetId returned no IdentityId');
       return out.IdentityId;
     },
-    async getCredentialsForIdentity(identityId) {
+    async getCredentialsForIdentity(identityId, logins) {
       const out = await client.send(
-        new GetCredentialsForIdentityCommand({ IdentityId: identityId }),
+        new GetCredentialsForIdentityCommand({
+          IdentityId: identityId,
+          ...(logins === undefined ? {} : { Logins: { ...logins } }),
+        }),
       );
       const c = out.Credentials;
       if (!c?.AccessKeyId || !c.SecretKey || !c.SessionToken || !c.Expiration) {
